@@ -60,15 +60,26 @@ object RootConfigReader {
     }
 
     private fun readLSPosed(user: Int) {
-        val installs = listOf("$MODULES/zygisk_lsposed", "$MODULES/riru_lsposed").filter(::exists)
+        val installs = listOf("$MODULES/zygisk_lsposed", "$MODULES/riru_lsposed", "$MODULES/zygisk_vector").filter(::exists)
         if (installs.isEmpty()) {
             println(if (exists(DATABASE)) "unrecognized installation" else "absent")
             return
         }
         val disabled = installs.all { exists("$it/disable") }
-        println("policy=" + if (disabled) "disabled" else policyTest())
+        val vector = installs.any { it.endsWith("/zygisk_vector") }
+        // Both frameworks share a database path. Do not guess which owns it when both are installed.
+        if (vector && installs.size != 1) {
+            println("unrecognized installation")
+            return
+        }
+        println("policy=" + when {
+            disabled -> "disabled"
+            vector -> "not-applicable"
+            else -> policyTest()
+        })
+        println("framework=" + if (vector) "Vector" else "LSPosed")
         val rows = try {
-            moduleScopes(user, DATABASE)
+            moduleScopes(user, DATABASE, vector)
         } catch (_: Exception) {
             null
         }
@@ -91,12 +102,13 @@ object RootConfigReader {
         "unknown"
     }
 
-    internal fun moduleScopes(user: Int, database: String): List<String>? {
+    internal fun moduleScopes(user: Int, database: String, vector: Boolean = false): List<String>? {
         // A no-op corruption handler prevents Android's default handler deleting another app's database.
         val flags = SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
         return SQLiteDatabase.openDatabase(database, null, flags) { _ -> }.use { db ->
             val schema = db.version
-            if (schema !in 1..4) return null
+            // Vector schema 5 moves auto-inclusion settings; the saved scope columns are unchanged.
+            if (schema !in 1..(if (vector) 5 else 4)) return null
             // Modules are enabled globally. On secondary profiles expose only modules scoped to that profile.
             val sql = """SELECT m.module_pkg_name, s.app_pkg_name FROM modules AS m
                 LEFT JOIN scope AS s ON s.mid = m.mid AND s.user_id = ?

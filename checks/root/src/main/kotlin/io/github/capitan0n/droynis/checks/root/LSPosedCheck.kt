@@ -20,12 +20,13 @@ class LSPosedCheck(private val root: RootShellProbe, private val packages: Packa
     override val spec = CheckSpec(
         id = "APPS-4304",
         category = Category.APPS,
-        title = "LSPosed modules and their scope",
+        title = "Hooking frameworks and module scope",
         severity = Severity.INFO,
-        explanation = "LSPosed lets a module change how selected apps or the Android framework behave. " +
-            "This lists the saved selections for this profile. The LSPosed policy test checks one rule the framework needs. " +
+        explanation = "LSPosed and Vector let modules change how selected apps or the Android framework behave. " +
+            "This lists enabled modules and their saved app selections for this profile; it does not prove a module is running. " +
+            "Automatic inclusion of future apps is not listed. The LSPosed policy test checks one rule LSPosed needs; it is not applied to Vector. " +
             "Android's SELinux enforcement has its own check.",
-        remediation = Remediation("Open LSPosed › Modules, select a module and review its selected apps. " +
+        remediation = Remediation("Open your LSPosed or Vector manager, select a module and review its selected apps. " +
             "If the LSPosed policy test fails, check the activation message on LSPosed's Overview screen."),
         requires = setOf(Grant.ROOT),
         timeout = 25.seconds,
@@ -34,19 +35,31 @@ class LSPosedCheck(private val root: RootShellProbe, private val packages: Packa
 
     override suspend fun run(context: ScanContext): Outcome {
         val read = root.lsposed()
-        return read.evaluate("LSPosed", if (read is Reading.Value) emptyList() else listOf(read.toEvidence("LSPosed"))) { raw ->
+        return read.evaluate("Hooking framework", if (read is Reading.Value) emptyList() else listOf(read.toEvidence("Hooking framework"))) { raw ->
             val lines = raw.trimEnd('\n', '\r').lines()
             val policy = lines.first().removePrefix("policy=")
-            if (policy !in setOf("allowed", "denied", "unknown", "disabled") || lines.first() != "policy=$policy" || lines.last() != "end") {
-                return@evaluate Outcome.unknown("Could not read the LSPosed configuration")
+            val body = lines.drop(1).dropLast(1)
+            // Older readers omitted the framework row and only supported LSPosed.
+            val namedFramework = body.firstOrNull()?.takeIf { it.startsWith("framework=") }
+            val framework = namedFramework?.removePrefix("framework=") ?: "LSPosed"
+            if (framework !in setOf("LSPosed", "Vector") ||
+                policy !in setOf("allowed", "denied", "unknown", "disabled", "not-applicable") ||
+                (framework == "Vector" && policy !in setOf("not-applicable", "disabled")) ||
+                (framework == "LSPosed" && policy == "not-applicable") ||
+                lines.first() != "policy=$policy" || lines.last() != "end") {
+                return@evaluate Outcome.unknown("Could not read the hooking framework configuration")
             }
-            val evidence = mutableListOf(Evidence("LSPosed policy test", when (policy) {
+            val evidence = mutableListOf(Evidence("Hooking framework", framework, read.source,
+                note = if (policy == "disabled") "configured as disabled; saved scopes follow" else "installation found; runtime activation not verified"))
+            evidence += Evidence("LSPosed policy test", when (policy) {
                 "allowed" -> "required rule allowed"
                 "denied" -> "required rule denied"
                 "disabled" -> "skipped (framework configured as disabled)"
+                "not-applicable" -> "not applicable to Vector"
                 else -> null
-            }, read.source, note = "LSPosed checks whether dex2oat may execute its binary without a domain transition"))
-            val rows = lines.drop(1).dropLast(1)
+            }, read.source, note = if (framework == "Vector") "LSPosed's rule is not a Vector health test"
+                else "LSPosed checks whether dex2oat may execute its binary without a domain transition")
+            val rows = if (namedFramework == null) body else body.drop(1)
             val modules = linkedMapOf<String, MutableList<String>>()
             val complete = rows != listOf("inventory=unknown")
             if (complete) {
@@ -54,7 +67,7 @@ class LSPosedCheck(private val root: RootShellProbe, private val packages: Packa
                     val fields = row.split('\t')
                     if (fields.size != 3 || fields[0] != "module" || !PACKAGE.matches(fields[1]) ||
                         (fields[2].isNotEmpty() && !PACKAGE.matches(fields[2]))) {
-                        return@evaluate Outcome.unknown("Unexpected LSPosed scope data", evidence)
+                        return@evaluate Outcome.unknown("Unexpected hooking framework scope data", evidence)
                     }
                     val targets = modules.getOrPut(fields[1]) { mutableListOf() }
                     if (fields[2].isNotEmpty()) targets += fields[2]
@@ -65,14 +78,16 @@ class LSPosedCheck(private val root: RootShellProbe, private val packages: Packa
                         else appName(it)
                     }
                     evidence += Evidence("Enabled module", appName(pkg), read.source,
-                        note = if (scope.isEmpty()) "no targets selected for this profile" else "Selected: ${scope.joinToString()}",
+                        note = if (scope.isEmpty()) "no targets selected for this profile" else "Configured to affect: ${scope.joinToString()}",
                         packageName = pkg)
                 }
             } else {
                 evidence += Evidence("Enabled modules", null, read.source, note = "scope database unreadable or unsupported")
             }
-            val summary = if (complete) "${count(modules.size, "enabled LSPosed module")} in this configuration"
-                else "Could not read the LSPosed module list"
+            val summary = if (complete) {
+                "${count(modules.size, "enabled $framework module")} in this configuration" +
+                    if (policy == "disabled") "; framework configured as disabled" else ""
+            } else "Could not read the $framework module list"
             when {
                 policy == "denied" -> Outcome.fail("$summary. LSPosed's policy test failed", evidence)
                 !complete || policy == "unknown" -> Outcome.unknown("$summary. " +

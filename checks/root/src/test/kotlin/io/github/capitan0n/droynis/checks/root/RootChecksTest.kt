@@ -189,10 +189,12 @@ class RootChecksTest {
         assertEquals(Status.FAIL, partial.status)
         assertEquals(io.github.capitan0n.droynis.core.Severity.INFO, check.spec.severity)
         assertTrue(partial.summary.contains("2 enabled LSPosed modules"))
-        assertEquals("Selected: System Framework (system), Termux (com.termux)",
+        assertEquals("Configured to affect: System Framework (system), Termux (com.termux)",
             partial.evidence.single { it.packageName == "org.example.mod" }.note)
         assertEquals("no targets selected for this profile", partial.evidence.last().note)
         root.lsp = v("policy=allowed\n$rows\nend")
+        assertEquals(Status.PASS, check.run(context).status)
+        root.lsp = v("policy=allowed\nframework=LSPosed\n$rows\nend")
         assertEquals(Status.PASS, check.run(context).status)
         root.lsp = v("policy=unknown\nend")
         assertEquals(Status.UNKNOWN, check.run(context).status)
@@ -200,6 +202,27 @@ class RootChecksTest {
         assertTrue(check.run(context).summary.contains("policy test failed"))
         for (raw in listOf("policy=allowed\ninventory=unknown\nend", "policy=allowed\n$rows",
                 "policy=allowed\nmodule\tbad/package\tsystem\nend", "unrecognized installation")) {
+            root.lsp = v(raw)
+            assertEquals(Status.UNKNOWN, check.run(context).status)
+        }
+    }
+
+    @Test
+    fun `Vector lists saved scope without applying the LSPosed policy test`() = runTest {
+        val root = FakeRoot()
+        val check = LSPosedCheck(root, packages)
+        root.lsp = v("policy=not-applicable\nframework=Vector\nmodule\torg.example.mod\tcom.termux\nend")
+        val outcome = check.run(context)
+        assertEquals(Status.PASS, outcome.status)
+        assertTrue(outcome.summary.contains("1 enabled Vector module"))
+        assertEquals("Vector", outcome.evidence.first().value)
+        assertEquals("not applicable to Vector", outcome.evidence[1].value)
+        assertEquals("Configured to affect: Termux (com.termux)", outcome.evidence.last().note)
+        root.lsp = v("policy=disabled\nframework=Vector\nmodule\torg.example.mod\tcom.termux\nend")
+        assertTrue(check.run(context).summary.contains("framework configured as disabled"))
+        for (raw in listOf("policy=not-applicable\nframework=Vector\ninventory=unknown\nend",
+                "policy=allowed\nframework=Vector\nend", "policy=not-applicable\nframework=LSPosed\nend",
+                "policy=not-applicable\nframework=Other\nend", "policy=not-applicable\nframework=Vector")) {
             root.lsp = v(raw)
             assertEquals(Status.UNKNOWN, check.run(context).status)
         }

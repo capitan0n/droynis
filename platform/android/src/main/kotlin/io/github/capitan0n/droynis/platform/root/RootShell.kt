@@ -249,9 +249,9 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
     }
 
     override fun lsposed(): Reading<String> {
-        val result = configReader("LSPosed policy and scopes", "lsposed ${Process.myUid() / PER_USER_RANGE}")
+        val result = configReader("Hooking framework configuration and scopes", "lsposed ${Process.myUid() / PER_USER_RANGE}")
         return if (result is Reading.Value && result.value.trim() == "absent") {
-            Reading.Unsupported("no LSPosed installation found", result.source)
+            Reading.Unsupported("no supported LSPosed or Vector installation found", result.source)
         } else result
     }
 

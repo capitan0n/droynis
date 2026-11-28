@@ -163,6 +163,9 @@ object SettingsActions {
     /** `Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS` */
     const val NOTIFICATION_ACCESS = "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"
 
+    /** `Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS`: Do Not Disturb access. */
+    const val DO_NOT_DISTURB_ACCESS = "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS"
+
     /** `Settings.ACTION_INPUT_METHOD_SETTINGS`: on-screen keyboards. */
     const val INPUT_METHODS = "android.settings.INPUT_METHOD_SETTINGS"
 

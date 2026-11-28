@@ -107,7 +107,7 @@
 | APPS-4301 | Apps with root access | Root | Warning | an app other than Droynis may get root |
 | APPS-4302 | Root access over ADB | Root | Warning | Magisk allows ADB to request root, or the ADB shell has an unexpired Magisk 31.1 grant |
 | APPS-4303 | Apps allowed to text premium numbers | Root | Warning | an app's Premium SMS access is set to Always allow |
-| APPS-4304 | LSPosed modules and their scope | Root | Info | LSPosed's policy test denies the required rule (information only) |
+| APPS-4304 | Hooking frameworks and module scope | Root | Info | LSPosed's policy test denies the required rule (information only) |
 
 ## Privacy
 

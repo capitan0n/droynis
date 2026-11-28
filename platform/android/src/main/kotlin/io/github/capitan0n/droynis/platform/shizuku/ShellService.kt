@@ -151,6 +151,7 @@ class ShellService : IShellService.Stub() {
             "print" to listOf("print"),
             "media_projection" to listOf("media_projection"),
             "sensor_privacy" to listOf("sensor_privacy"),
+            "notification --zen" to listOf("notification", "--zen"),
             "tethering" to listOf("tethering"),
             "connectivity tethering" to listOf("connectivity", "tethering"),
             "activity services" to listOf("activity", "services"),

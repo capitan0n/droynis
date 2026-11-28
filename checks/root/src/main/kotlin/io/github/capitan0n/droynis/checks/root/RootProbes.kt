@@ -42,7 +42,7 @@ interface RootShellProbe {
     /** Saved overlay-protection switch in the confirmed Magisk manager's preferences. */
     fun tapjackingProtection(): Reading<Boolean>
 
-    /** LSPosed policy probe and enabled module scopes visible in the scanned profile. */
+    /** LSPosed/Vector identity, saved module scopes, and the LSPosed-only policy probe. */
     fun lsposed(): Reading<String>
 
     /** `magisk --sqlite "SELECT uid, policy, until FROM policies"`; Magisk only. */
