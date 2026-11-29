@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-127 checks. Each one's full explanation and fix are in the app: tap the check.
+129 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -14,10 +14,10 @@
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
 | [Access control](#access-control) | 18 | 2 | 2 | 3 | 25 |
 | [App security](#app-security) | 19 | 9 | 1 | 4 | 33 |
-| [Privacy](#privacy) | 3 | 3 | 1 | – | 7 |
+| [Privacy](#privacy) | 5 | 3 | 1 | – | 9 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 7 | 3 | 2 | 25 |
-| **All** | 78 | 26 | 9 | 14 | 127 |
+| **All** | 80 | 26 | 9 | 14 | 129 |
 
 ## Device integrity
 
@@ -122,6 +122,8 @@
 | APPS-4005 | Notification access | Base | Notice | an app you installed can read all notifications (a warning when it came from outside an app store) |
 | APPS-4008 | Apps that can read your SMS or call log | Base | Notice | an app other than your SMS and phone apps, or one of those installed from outside an app store, can read SMS or the call log (a warning when it came from outside an app store) |
 | APPS-4012 | Apps with location all the time (Android 10+) | Base | Notice | an app you installed may use location all the time (a warning when it came from outside an app store) |
+| APPS-4023 | Apps that request the Advertising ID | Base | Info | an app declares the Advertising ID permission (information only) |
+| APPS-4024 | Advertising ID settings | Base | Info | never (manual review of the Advertising ID in Settings) |
 | APPS-4103 | Apps with access to all files (Android 11+) | ADB | Notice | a user app has all files access |
 | APPS-4107 | Apps that can manage your media (Android 12+) | ADB | Info | a user app may change or delete media without asking (information only) |
 | APPS-4113 | Camera and microphone privacy switches (Android 12+) | ADB | Info | never (reports the camera and microphone privacy switches) |
