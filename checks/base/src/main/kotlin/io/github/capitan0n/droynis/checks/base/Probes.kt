@@ -91,9 +91,21 @@ interface DevicePolicy {
     fun advancedProtection(): Reading<Boolean>
 }
 
+data class EnabledAccessibilityService(
+    val app: AppRef,
+    val component: String,
+    val canReadWindowContent: Boolean,
+    val canPerformGestures: Boolean,
+    /** Null before Android 11, when accessibility screenshots became available. */
+    val canTakeScreenshots: Boolean?,
+)
+
 interface AccessibilityProbe {
+    fun enabledServiceDetails(): Reading<List<EnabledAccessibilityService>>
+
     /** Apps whose accessibility services are currently enabled. */
-    fun enabledServices(): Reading<List<AppRef>>
+    fun enabledServices(): Reading<List<AppRef>> =
+        enabledServiceDetails().map { services -> services.map { it.app }.distinctBy { it.packageName } }
 }
 
 data class InstalledApp(
@@ -347,9 +359,6 @@ interface PermissionProbe {
      * requested), with the ones each holds.
      */
     fun holders(permissions: Set<String>): Reading<Map<String, Set<String>>>
-
-    /** Apps other than Droynis that declare any of [permissions], with the ones each declares. */
-    fun requesters(permissions: Set<String>): Reading<Map<String, Set<String>>>
 }
 
 interface BatteryProbe {

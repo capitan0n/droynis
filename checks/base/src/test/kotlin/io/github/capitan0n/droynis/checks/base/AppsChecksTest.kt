@@ -26,6 +26,7 @@ class AppsChecksTest {
         assertNull(outcome.escalation)
         assertEquals("2 accessibility services enabled: TalkBack and Tasker", outcome.summary)
         assertEquals(2, outcome.evidence.size)
+        assertTrue(outcome.evidence.all { it.note!!.endsWith("Take screenshots: requires Android 11+") })
 
         assertEquals(Status.UNKNOWN, AccessibilityServicesCheck(FakeAccessibility(unavailable()), FakePackages()).status())
     }
@@ -38,7 +39,29 @@ class AppsChecksTest {
         assertEquals(Status.FAIL, outcome.status)
         assertEquals(Severity.WARNING, outcome.escalation)
         assertEquals("2 accessibility services enabled: TalkBack and Tasker; Tasker comes from outside an app store", outcome.summary)
-        assertEquals(listOf("came with the phone", "installed from outside an app store"), outcome.evidence.map { it.note })
+        assertEquals(listOf("came with the phone", "installed from outside an app store"), outcome.evidence.map { it.note?.substringBefore('.') })
+    }
+
+    @Test
+    fun `two services from one app report independent capabilities and share package trust`() = runTest {
+        val probe = object : AccessibilityProbe {
+            override fun enabledServiceDetails() = value(listOf(
+                EnabledAccessibilityService(tasker, "${tasker.packageName}/.Reader", true, false, false),
+                EnabledAccessibilityService(tasker, "${tasker.packageName}/.Controller", false, true, true),
+            ))
+        }
+        val check = AccessibilityServicesCheck(probe, FakePackages())
+        val result = check.outcome()
+        assertEquals("2 accessibility services enabled: Tasker", result.summary)
+        assertNull(result.escalation)
+        assertTrue(result.evidence[0].value!!.contains("/.Reader"))
+        assertTrue(result.evidence[0].note!!.endsWith("Read screen content: yes · Perform gestures: no · Take screenshots: no"))
+        assertTrue(result.evidence[1].value!!.contains("/.Controller"))
+        assertTrue(result.evidence[1].note!!.endsWith("Read screen content: no · Perform gestures: yes · Take screenshots: yes"))
+        assertEquals(listOf(tasker), (probe.enabledServices() as Reading.Value).value)
+        val trusted = check.run(scanContext().copy(trustedApps = setOf(tasker.packageName)))
+        assertEquals(Status.PASS, trusted.status)
+        assertEquals(2, trusted.evidence.size)
     }
 
     @Test
