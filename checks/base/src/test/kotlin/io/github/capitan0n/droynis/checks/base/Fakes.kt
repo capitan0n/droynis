@@ -283,8 +283,12 @@ class FakeBattery(private val exempt: Reading<Set<String>> = value(emptySet())) 
     }
 }
 
-class FakePermissions(private val holders: Reading<Map<String, Set<String>>> = value(emptyMap())) : PermissionProbe {
+class FakePermissions(
+    private val holders: Reading<Map<String, Set<String>>> = value(emptyMap()),
+    private val requesters: Reading<Map<String, Set<String>>> = value(emptyMap()),
+) : PermissionProbe {
     override fun holders(permissions: Set<String>) = holders
+    override fun requesters(permissions: Set<String>) = requesters
 }
 
 class FakeDefaultApps(

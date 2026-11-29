@@ -16,10 +16,11 @@ class PrivacySettingsChecksTest {
             holders = value(mapOf("org.example.granted" to setOf(permission))),
             requesters = value(mapOf("org.example.requester" to setOf(permission))),
         )
-        val result = AdvertisingIdAppsCheck(
-            permissions,
-            FakePackages(labels = mapOf("org.example.requester" to "Example")),
-        ).outcome()
+        val probes = FakeProbes(
+            permissions = permissions,
+            packages = FakePackages(labels = mapOf("org.example.requester" to "Example")),
+        )
+        val result = baseChecks(probes).single { it.spec.id == "APPS-4023" }.outcome()
 
         assertEquals(Status.FAIL, result.status)
         assertEquals("1 app requests the Advertising ID: Example", result.summary)
@@ -31,7 +32,8 @@ class PrivacySettingsChecksTest {
     @Test
     fun `advertising ID settings ask for manual review without inferring ID state`() = runTest {
         val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
-        val check = AdvertisingIdSettingsCheck(FakePackages(value(listOf(play))))
+        val probes = FakeProbes(packages = FakePackages(value(listOf(play))))
+        val check = baseChecks(probes).single { it.spec.id == "APPS-4024" }
         assertEquals(Status.UNKNOWN, check.status())
         assertEquals("Review the Advertising ID in Settings", check.outcome().summary)
         assertEquals(listOf(SettingsActions.PRIVACY), check.spec.remediation.settingsActions)

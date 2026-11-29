@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-125 checks. Each one's full explanation and fix are in the app: tap the check.
+127 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -12,12 +12,12 @@
 | Category | Base | ADB | Shizuku | Root | All |
 |---|---|---|---|---|---|
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
-| [Access control](#access-control) | 18 | 1 | 2 | 2 | 23 |
+| [Access control](#access-control) | 18 | 2 | 2 | 3 | 25 |
 | [App security](#app-security) | 19 | 9 | 1 | 4 | 33 |
 | [Privacy](#privacy) | 3 | 3 | 1 | – | 7 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 7 | 3 | 2 | 25 |
-| **All** | 78 | 25 | 9 | 13 | 125 |
+| **All** | 78 | 26 | 9 | 14 | 127 |
 
 ## Device integrity
 
@@ -70,10 +70,12 @@
 | ACCS-2020 | Remote lock and erase | Base | Notice | no app or known service can lock and erase the phone remotely |
 | ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (manual review of Google theft protection) |
 | ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |
+| ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
 | ACCS-2201 | SIM card PIN (Android 11+) | Shizuku | Notice | a SIM in use has its PIN turned off |
 | ACCS-2202 | Device controls on the lock screen (Android 13+) | Shizuku | Notice | device controls can be used without unlocking the phone |
-| ACCS-2301 | Computers trusted for USB debugging | Root | Notice | a computer is trusted for USB debugging |
+| ACCS-2301 | Computers authorized for ADB | Root | Notice | a computer has a saved ADB authorization |
 | ACCS-2302 | Magisk superuser prompt protections | Root | Notice | user authentication or tapjacking protection is confirmed off for Magisk prompts |
+| ACCS-2303 | Wi-Fi networks trusted for wireless debugging (Android 11+) | Root | Notice | a Wi-Fi access point has a saved wireless debugging approval |
 
 ## App security
 

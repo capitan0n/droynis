@@ -36,4 +36,18 @@ internal class DumpBlock(private val lines: List<String>, private val indent: St
     }
 
     fun field(key: String): String? = fields(key).singleOrNull()?.substringAfter('=')
+
+    /** A scalar, or an array of scalars printed by DualDumpOutputStream for a repeated field. */
+    fun values(key: String): List<String>? {
+        val headers = fields(key)
+        if (headers.isEmpty()) return emptyList()
+        val header = headers.singleOrNull() ?: return null
+        val value = header.substringAfter('=')
+        if (value != "[") return listOf(value)
+
+        val tail = lines.subList(lines.indexOf(header) + 1, lines.size)
+        val end = tail.indexOfFirst { !it.startsWith(indent + " ") }
+        if (end <= 0 || tail[end] != indent + "]") return null
+        return tail.subList(0, end).map { it.removePrefix(indent + " ") }
+    }
 }

@@ -1,0 +1,94 @@
+package io.github.capitan0n.droynis.checks.adb
+
+import io.github.capitan0n.droynis.core.Grant
+import io.github.capitan0n.droynis.core.Reading
+import io.github.capitan0n.droynis.core.ScanContext
+import io.github.capitan0n.droynis.core.Source
+import io.github.capitan0n.droynis.core.Status
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
+
+class DefaultUsbConfigurationCheckTest {
+    private val source = Source("dumpsys usb", Grant.DUMP)
+    private val context = ScanContext(ZonedDateTime.of(2026, 11, 29, 12, 0, 0, 0, ZoneOffset.UTC), sdkInt = 37)
+
+    @Test
+    fun `the AOSP zero mask passes even when a temporary file transfer is active`() = runTest {
+        for (saved in listOf("", "screen_unlocked_functions=NONE", "screen_unlocked_functions=0")) {
+            val outcome = check(Reading.Value(dump(saved, active = "MTP"), source)).run(context)
+            assertEquals(Status.PASS, outcome.status)
+            assertEquals("Charging only / No data transfer", outcome.evidence.single().value)
+        }
+    }
+
+    @Test
+    fun `the saved modes are reported even with no cable connected`() = runTest {
+        val modes = mapOf(
+            "MTP" to "File transfer (MTP)",
+            "PTP" to "Photo transfer (PTP)",
+            "RNDIS" to "USB tethering",
+            "NCM" to "USB tethering",
+            "MIDI" to "MIDI",
+        )
+        for ((key, label) in modes) {
+            val outcome = check(Reading.Value(dump("screen_unlocked_functions=$key"), source)).run(context)
+            assertEquals(Status.FAIL, outcome.status, key)
+            assertEquals(label, outcome.evidence.single().value)
+        }
+    }
+
+    @Test
+    fun `a combined saved default reports both modes`() = runTest {
+        val saved = "screen_unlocked_functions=[\n MTP\n MIDI\n]"
+        val outcome = check(Reading.Value(dump(saved), source)).run(context)
+
+        assertEquals(Status.FAIL, outcome.status)
+        assertEquals("File transfer (MTP) + MIDI", outcome.evidence.single().value)
+    }
+
+    @Test
+    fun `incomplete or unrecognized dumps never pass`() = runTest {
+        val outputs = listOf(
+            dump().dropLast(1),
+            dump().replace("screen_locked=true", "screen_locked=unknown"),
+            dump("screen_unlocked_functions=unknown"),
+            dump("screen_unlocked_functions=[\n PTP"),
+        )
+        for (text in outputs) {
+            val outcome = check(Reading.Value(text, source)).run(context)
+            assertEquals(Status.UNKNOWN, outcome.status)
+            assertNull(outcome.evidence.single().value)
+        }
+        val denied = check(Reading.Unavailable("Permission Denial", source)).run(context)
+        assertEquals(Status.UNKNOWN, denied.status)
+    }
+
+    private fun check(reading: Reading<String>) = DefaultUsbConfigurationCheck(object : Dumpsys {
+        override fun dump(service: String, vararg args: String): Reading<String> {
+            assertEquals("usb", service)
+            assertEquals(0, args.size)
+            return reading
+        }
+    })
+
+    private fun dump(saved: String = "", active: String? = null): String = """
+        USB MANAGER STATE (dumpsys usb):
+        {
+         device_manager={
+          handler={
+           ${active?.let { "current_functions=$it" }.orEmpty()}
+           current_functions_applied=true
+           SAVED_DEFAULT
+           screen_locked=${active == null}
+           connected=${active != null}
+           configured=${active != null}
+           host_connected=false
+          }
+         }
+        }
+    """.trimIndent().replace("   SAVED_DEFAULT", saved.prependIndent("   "))
+}

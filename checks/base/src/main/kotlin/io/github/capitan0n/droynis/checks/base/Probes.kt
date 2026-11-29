@@ -359,6 +359,9 @@ interface PermissionProbe {
      * requested), with the ones each holds.
      */
     fun holders(permissions: Set<String>): Reading<Map<String, Set<String>>>
+
+    /** Apps other than Droynis that declare any of [permissions], with the ones each declares. */
+    fun requesters(permissions: Set<String>): Reading<Map<String, Set<String>>>
 }
 
 interface BatteryProbe {

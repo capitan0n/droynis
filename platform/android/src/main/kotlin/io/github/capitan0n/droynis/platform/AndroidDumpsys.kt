@@ -51,8 +51,8 @@ internal class RoutedDumpsys(
     private val cached = ConcurrentHashMap<String, Pair<Long, Reading<String>>>()
 
     override fun dump(service: String, vararg args: String): Reading<String> {
-        // The Do Not Disturb check only uses package grants. Don't retain the rest of the notification dump.
-        if (service == "notification") return read(service, *args)
+        // Only one check reads each of these dumps, which can also contain unrelated personal details.
+        if (service == "notification" || service == "usb") return read(service, *args)
         val key = (listOf(service) + args).joinToString(" ")
         return synchronized(locks.computeIfAbsent(key) { Any() }) {
             val now = System.nanoTime()

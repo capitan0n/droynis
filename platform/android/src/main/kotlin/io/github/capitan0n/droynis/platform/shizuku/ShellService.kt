@@ -147,6 +147,7 @@ class ShellService : IShellService.Stub() {
         val DUMPSYS_COMMANDS = mapOf(
             "appops" to listOf("appops"),
             "trust" to listOf("trust"),
+            "usb" to listOf("usb"),
             "wifi" to listOf("wifi"),
             "print" to listOf("print"),
             "media_projection" to listOf("media_projection"),
