@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-121 checks. Each one's full explanation and fix are in the app: tap the check.
+124 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -11,13 +11,13 @@
 
 | Category | Base | ADB | Shizuku | Root | All |
 |---|---|---|---|---|---|
-| [Device integrity](#device-integrity) | 16 | – | 2 | 3 | 21 |
+| [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
 | [Access control](#access-control) | 17 | 1 | 2 | 2 | 22 |
-| [App security](#app-security) | 19 | 8 | 1 | 4 | 32 |
+| [App security](#app-security) | 19 | 9 | 1 | 4 | 33 |
 | [Privacy](#privacy) | 3 | 3 | 1 | – | 7 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 7 | 3 | 2 | 25 |
-| **All** | 77 | 24 | 9 | 11 | 121 |
+| **All** | 77 | 25 | 9 | 13 | 124 |
 
 ## Device integrity
 
@@ -44,6 +44,8 @@
 | INTG-1301 | Root modules | Root | Info | an enabled root module is installed (information only) |
 | INTG-1302 | Root boot code others can change | Root | Notice | a boot script root runs, or a folder holding it, is not owned by root or is writable by others |
 | INTG-1303 | Programs staged in shared temp | Root | Notice | a script or executable is staged in /data/local/tmp |
+| INTG-1304 | Memory address randomization (ASLR) | Root | Notice | system-wide ASLR is partial (notice) or disabled (warning) |
+| INTG-1305 | Permissive SELinux domains | Root | Info | a permissive domain is configured (info for a recognized root-shell domain; warning for other domains or global permissive mode) |
 
 ## Access control
 
@@ -103,6 +105,7 @@
 | APPS-4110 | Printing services (Android 9+) | ADB | Info | never (inventory of installed printing services and their switches) |
 | APPS-4111 | Apps allowed to fake location (Android 10+) | ADB | Notice | a user app has mock location access |
 | APPS-4112 | Apps allowed to show full-screen alerts (Android 14+) | ADB | Info | never (reports apps with full-screen alert access) |
+| APPS-4114 | Do Not Disturb access (Android 10+) | ADB | Info | never (lists direct Do Not Disturb grants for the current profile) |
 | APPS-4201 | Passkey and password providers (Android 14+) | Shizuku | Notice | a passkey or password provider from an app you installed is turned on (a warning when it came from outside an app store) |
 | APPS-4301 | Apps with root access | Root | Warning | an app other than Droynis may get root |
 | APPS-4302 | Root access over ADB | Root | Warning | Magisk allows ADB to request root, or the ADB shell has an unexpired Magisk 31.1 grant |

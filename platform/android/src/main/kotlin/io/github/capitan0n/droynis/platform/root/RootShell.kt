@@ -277,6 +277,17 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
             if (exit == 0) Reading.Value(output, source) else failed(exit, output, source)
         }
 
+    override fun aslr(): Reading<String> =
+        read("cat /proc/sys/kernel/randomize_va_space", "cat /proc/sys/kernel/randomize_va_space") { exit, output, source ->
+            if (exit == 0) Reading.Value(output, source) else failed(exit, output, source)
+        }
+
+    override fun permissiveDomains(): Reading<String> =
+        read("getenforce; root context; magiskpolicy --print-rules (live policy, domain inventory)",
+            SelinuxDomainCommands.READ, DUMPSYS_TIMEOUT_MILLIS) { exit, output, source ->
+            if (exit == 0) Reading.Value(output, source) else failed(exit, output, source)
+        }
+
     override fun procNet(table: ProcNet): Reading<String> {
         val path = "/proc/net/${table.file}"
         return read("cat $path", ifExists(path)) { exit, output, source ->

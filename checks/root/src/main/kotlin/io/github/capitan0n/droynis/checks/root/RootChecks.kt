@@ -11,6 +11,8 @@ fun rootChecks(probes: RootProbes): List<Check> = listOf(
     RootModulesCheck(probes.root),
     BootScriptsCheck(probes.root),
     TempFilesCheck(probes.root),
+    AslrCheck(probes.root),
+    SelinuxDomainsCheck(probes.root),
     // Access control
     TrustedComputersCheck(probes.root),
     MagiskPromptCheck(probes.root, probes.keyguard),

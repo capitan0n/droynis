@@ -71,6 +71,12 @@ interface RootShellProbe {
      */
     fun tempFiles(): Reading<String>
 
+    /** `/proc/sys/kernel/randomize_va_space`: 0 off, 1 partial, 2 full. */
+    fun aslr(): Reading<String>
+
+    /** Complete live-policy permissive-domain inventory; an unreadable inventory is never empty. */
+    fun permissiveDomains(): Reading<String>
+
     /** The contents of `/proc/net/<file>`; `Unsupported` when the kernel has no such table. */
     fun procNet(table: ProcNet): Reading<String>
 

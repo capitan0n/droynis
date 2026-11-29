@@ -53,7 +53,7 @@ Most checks need nothing. More access unlocks more checks; each tier also runs t
 | Base | none | everything public Android APIs can read |
 | ADB | two grants from a computer, once | `dumpsys` checks: special app access, Smart Lock, background camera, microphone and location use, Wi-Fi privacy, hotspot security, call forwarding |
 | Shizuku | the [Shizuku](https://github.com/RikkaApps/Shizuku) app | settings Android hides from apps: SELinux, SIM PIN, always-on VPN lockdown, passkey providers, mobile network encryption |
-| Root | opt-in switch in the app | trusted computers, apps with root, root modules, apps listening on the network, premium SMS access, Quick Share visibility |
+| Root | opt-in switch in the app | trusted computers, apps with root, root modules, ASLR, permissive SELinux domains, apps listening on the network, premium SMS access, Quick Share visibility |
 
 **⋮ › Check catalog** shows which tiers are active and how to set up the rest. Shizuku and root run
 only a fixed set of read-only commands, and root stays off until you turn it on.

@@ -58,6 +58,8 @@ class RootChecksTest {
         override fun magiskStrings() = strings
         override fun bootScripts() = bootScripts
         override fun tempFiles() = tempFiles
+        override fun aslr() = Reading.Unavailable("unused", Source("test"))
+        override fun permissiveDomains() = Reading.Unavailable("unused", Source("test"))
         override fun procNet(table: ProcNet) = net.getValue(table)
         override fun premiumSmsPolicy() = premiumSms
         override fun quickShareSettings() = quickShare
@@ -84,7 +86,7 @@ class RootChecksTest {
         ).map { it.spec }
 
         assertEquals(
-            listOf("INTG-1301", "INTG-1302", "INTG-1303", "ACCS-2301", "ACCS-2302", "APPS-4301", "APPS-4302", "APPS-4303", "APPS-4304", "NETW-3301", "NETW-3302"),
+            listOf("INTG-1301", "INTG-1302", "INTG-1303", "INTG-1304", "INTG-1305", "ACCS-2301", "ACCS-2302", "APPS-4301", "APPS-4302", "APPS-4303", "APPS-4304", "NETW-3301", "NETW-3302"),
             specs.map { it.id },
         )
         assertEquals(setOf(Tier.ROOT), specs.map { it.requiredTier }.toSet())
