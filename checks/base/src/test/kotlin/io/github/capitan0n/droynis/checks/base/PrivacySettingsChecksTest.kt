@@ -1,6 +1,7 @@
 package io.github.capitan0n.droynis.checks.base
 
 import io.github.capitan0n.droynis.core.Reading
+import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
 import io.github.capitan0n.droynis.core.Status
 import kotlin.test.Test
@@ -8,6 +9,37 @@ import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 
 class PrivacySettingsChecksTest {
+    @Test
+    fun `advertising ID permission inventory uses declarations even without grants`() = runTest {
+        val permission = AdvertisingIdAppsCheck.AD_ID
+        val permissions = FakePermissions(
+            holders = value(mapOf("org.example.granted" to setOf(permission))),
+            requesters = value(mapOf("org.example.requester" to setOf(permission))),
+        )
+        val result = AdvertisingIdAppsCheck(
+            permissions,
+            FakePackages(labels = mapOf("org.example.requester" to "Example")),
+        ).outcome()
+
+        assertEquals(Status.FAIL, result.status)
+        assertEquals("1 app requests the Advertising ID: Example", result.summary)
+        assertEquals(listOf("org.example.requester"), result.evidence.mapNotNull { it.packageName })
+        assertEquals(Status.PASS, AdvertisingIdAppsCheck(FakePermissions(), FakePackages()).status())
+        assertEquals(Status.UNKNOWN, AdvertisingIdAppsCheck(FakePermissions(requesters = unavailable()), FakePackages()).status())
+    }
+
+    @Test
+    fun `advertising ID settings ask for manual review without inferring ID state`() = runTest {
+        val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
+        val check = AdvertisingIdSettingsCheck(FakePackages(value(listOf(play))))
+        assertEquals(Status.UNKNOWN, check.status())
+        assertEquals("Review the Advertising ID in Settings", check.outcome().summary)
+        assertEquals(listOf(SettingsActions.PRIVACY), check.spec.remediation.settingsActions)
+        assertEquals(Status.UNSUPPORTED, AdvertisingIdSettingsCheck(FakePackages(value(listOf(play.copy(isEnabled = false))))).status())
+        assertEquals(Status.UNSUPPORTED, AdvertisingIdSettingsCheck(FakePackages()).status())
+        assertEquals(Status.UNKNOWN, AdvertisingIdSettingsCheck(FakePackages(unavailable())).status())
+    }
+
     @Test
     fun `pinning only scores when enabled and uses the secure lock default`() = runTest {
         suspend fun status(pinning: String?, exit: String?, secure: Reading<Boolean>) = AppPinningCheck(

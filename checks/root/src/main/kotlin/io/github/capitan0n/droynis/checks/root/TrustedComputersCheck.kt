@@ -31,28 +31,27 @@ class TrustedComputersCheck(private val root: RootShellProbe) : Check {
     override val spec = CheckSpec(
         id = "ACCS-2301",
         category = Category.ACCESS_CONTROL,
-        title = "Computers trusted for USB debugging",
+        title = "Computers authorized for ADB",
         severity = Severity.NOTICE,
-        explanation = "Every computer you once allowed for USB debugging keeps its key on the phone, and " +
-            "gets adb again without asking whenever debugging is on, even after you turn it off and " +
-            "back on. Android 11 and later forget a computer after 7 days without a connection, unless " +
-            "that timeout is turned off. Only root can read the list.",
+        explanation = "Android saves the keys of computers you authorize for USB debugging or pair with " +
+            "wireless debugging. A saved key lets the computer use adb again when debugging is on and " +
+            "the connection is allowed. Android 11 and later expire unused keys after 7 days by default.",
         remediation = Remediation(
-            text = "In Developer options tap \"Revoke USB debugging authorizations\". Your own computer " +
-                "asks again the next time you connect it. If Developer options are off, turn them on first: in About " +
-                "phone, tap Build number seven times.",
+            text = "In Developer options tap \"Revoke USB debugging authorizations\". You will need to " +
+                "authorize or pair your computers again. If Developer options are off, open About phone " +
+                "and tap Build number seven times.",
             settingsActions = listOf(SettingsActions.DEVELOPER_OPTIONS),
             highlightKey = "clear_adb_keys",
         ),
         requires = setOf(Grant.ROOT),
         // Root reads share one shell, so a check may wait for others.
         timeout = 15.seconds,
-        failsWhen = "a computer is trusted for USB debugging",
+        failsWhen = "a computer has a saved ADB authorization",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
         val file = root.adbKeys()
-        return file.evaluate("The list of trusted computers", listOf(file.toEvidence(ADB_KEYS) { if (it == null) "no file" else "read" })) { text ->
+        return file.evaluate("The list of authorized computers", listOf(file.toEvidence(ADB_KEYS) { if (it == null) "no file" else "read" })) { text ->
             val keys = text?.let(::parse).orEmpty()
             val evidence = listOf(Evidence(ADB_KEYS, count(keys.size, "key"), file.source)) + keys.map { key ->
                 // A key's name is usually user@host of the computer: personal, like its fingerprint.
@@ -65,10 +64,10 @@ class TrustedComputersCheck(private val root: RootShellProbe) : Check {
                 )
             }
             if (keys.isEmpty()) {
-                Outcome.pass("No computer is trusted for USB debugging", evidence)
+                Outcome.pass("No computer has a saved ADB authorization", evidence)
             } else {
                 val names = keys.map { it.name ?: "a computer without a name" }
-                Outcome.fail("${count(keys.size, "computer is", "computers are")} trusted for USB debugging: ${names.joinNames()}", evidence)
+                Outcome.fail("${count(keys.size, "computer has", "computers have")} saved ADB authorization: ${names.joinNames()}", evidence)
             }
         }
     }

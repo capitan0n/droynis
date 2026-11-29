@@ -13,6 +13,24 @@ import org.junit.jupiter.params.provider.CsvSource
 
 class AccessControlChecksTest {
 
+    @Test
+    fun `Samsung AT command blocking distinguishes off from missing`() = runTest {
+        val key = "persist.radio.block_atcmd.status"
+        suspend fun status(raw: String?, manufacturer: String = "samsung"): Status {
+            val properties = if (raw == null) emptyMap() else mapOf(key to raw)
+            return AtCommandBlockingCheck(
+                FakeBuildInfo(unavailable(), manufacturer = manufacturer),
+                FakeProperties(value(properties)),
+            ).status()
+        }
+
+        assertEquals(Status.FAIL, status("0"))
+        assertEquals(Status.PASS, status("1"))
+        assertEquals(Status.UNKNOWN, status(null))
+        assertEquals(Status.UNKNOWN, status("unexpected"))
+        assertEquals(Status.UNSUPPORTED, status("0", manufacturer = "Google"))
+    }
+
     @ParameterizedTest(name = "screen_off_timeout={0} -> {1}")
     @CsvSource(
         "15000, PASS, Screen turns off after 15 seconds",

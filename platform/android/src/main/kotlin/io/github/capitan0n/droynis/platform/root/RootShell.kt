@@ -12,6 +12,7 @@ import io.github.capitan0n.droynis.checks.root.RootManager
 import io.github.capitan0n.droynis.checks.root.RootModules
 import io.github.capitan0n.droynis.checks.root.RootShellProbe
 import io.github.capitan0n.droynis.checks.root.TrustedComputersCheck
+import io.github.capitan0n.droynis.checks.root.WirelessDebuggingNetworksCheck
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
@@ -161,6 +162,15 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
                 0 -> Reading.Value(output, source)
                 MISSING -> Reading.Value(null, source)
                 else -> failed(exit, output, source)
+            }
+        }
+
+    override fun adbWifiKeystore(): Reading<String?> =
+        read("read ${WirelessDebuggingNetworksCheck.KEYSTORE}", ADB_WIFI_KEYSTORE) { exit, output, source ->
+            when (exit) {
+                0 -> Reading.Value(output, source)
+                MISSING -> Reading.Value(null, source)
+                else -> Reading.Unavailable("keystore read or conversion failed (exit $exit)", source)
             }
         }
 
@@ -529,16 +539,35 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
             "[ -e \"\$d/remove\" ] && echo ${RootModules.REMOVE}; " +
             "cat \"\$d/module.prop\" 2>/dev/null; echo; done; true"
 
-        /** Exit code [ifExists] uses for a missing file. */
+        /** Exit code optional file readers use for a missing file. */
         const val MISSING = 3
+
+        /** Prints the file named by the shell variable f, converting Android binary XML to text. */
+        const val PRINT_XML = "if [ \"\$(head -c 3 \"\$f\")\" = ABX ]; then abx2xml \"\$f\" -; else cat \"\$f\"; fi"
+
+        // AtomicFile reads a legacy .bak in preference to the base file. A lone .new is an
+        // incomplete write. Confirm absence by listing the directory so access denial isn't empty.
+        val ADB_WIFI_KEYSTORE = """
+            (
+                f=${WirelessDebuggingNetworksCheck.KEYSTORE}
+                entries=${'$'}(ls -1 "${'$'}{f%/*}") || exit 1
+                name="${'$'}{f##*/}"
+                if printf '%s\n' "${'$'}entries" | grep -Fxq "${'$'}name.bak"; then
+                    f="${'$'}f.bak"
+                elif ! printf '%s\n' "${'$'}entries" | grep -Fxq "${'$'}name"; then
+                    if printf '%s\n' "${'$'}entries" | grep -Fxq "${'$'}name.new"; then exit 1; fi
+                    exit $MISSING
+                fi
+                $PRINT_XML || exit 1
+            )
+        """.trimIndent()
 
         /**
          * Prints the premium SMS settings as text. Android 12+ may keep the file as binary XML, which
          * starts with "ABX"; `abx2xml` turns it back into text. Runs in a subshell, so its `exit` ends
          * only this command.
          */
-        val PREMIUM_SMS = "( f=${PremiumSmsCheck.POLICY_FILE}; [ -e \"\$f\" ] || exit $MISSING; " +
-            "if [ \"\$(head -c 3 \"\$f\")\" = ABX ]; then abx2xml \"\$f\" -; else cat \"\$f\"; fi )"
+        val PREMIUM_SMS = "( f=${PremiumSmsCheck.POLICY_FILE}; [ -e \"\$f\" ] || exit $MISSING; $PRINT_XML )"
 
         /**
          * Prints Play services' Quick Share settings files for [user], each after a

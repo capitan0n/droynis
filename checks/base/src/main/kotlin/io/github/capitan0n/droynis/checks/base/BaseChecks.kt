@@ -39,6 +39,7 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     UsbDebuggingCheck(probes.settings, probes.usb),
     WirelessDebuggingCheck(probes.settings),
     AdbAuthorizationTimeoutCheck(probes.settings),
+    AtCommandBlockingCheck(probes.build, probes.properties),
     // App security
     AccessibilityServicesCheck(probes.accessibility, probes.packages),
     DeviceAdminsCheck(probes.policy, probes.packages),

@@ -32,6 +32,7 @@ class RootChecksTest {
 
     private class FakeRoot(
         var keys: Reading<String?> = Reading.Value(null, Source("su")),
+        var wifiKeystore: Reading<String?> = Reading.Value(null, Source("su")),
         var modules: Reading<String> = Reading.Value("", Source("su")),
         var manager: Reading<RootManager> = Reading.Value(RootManager.MAGISK, Source("su")),
         var policies: Reading<String> = Reading.Value("", Source("su")),
@@ -47,6 +48,7 @@ class RootChecksTest {
         var quickShare: Reading<String?> = Reading.Value(null, Source("su")),
     ) : RootShellProbe {
         override fun adbKeys() = keys
+        override fun adbWifiKeystore() = wifiKeystore
         override fun modules() = modules
         override fun manager() = manager
         override fun magiskVersion() = version
@@ -86,7 +88,11 @@ class RootChecksTest {
         ).map { it.spec }
 
         assertEquals(
-            listOf("INTG-1301", "INTG-1302", "INTG-1303", "INTG-1304", "INTG-1305", "ACCS-2301", "ACCS-2302", "APPS-4301", "APPS-4302", "APPS-4303", "APPS-4304", "NETW-3301", "NETW-3302"),
+            listOf(
+                "INTG-1301", "INTG-1302", "INTG-1303", "INTG-1304", "INTG-1305",
+                "ACCS-2301", "ACCS-2302", "ACCS-2303",
+                "APPS-4301", "APPS-4302", "APPS-4303", "APPS-4304", "NETW-3301", "NETW-3302",
+            ),
             specs.map { it.id },
         )
         assertEquals(setOf(Tier.ROOT), specs.map { it.requiredTier }.toSet())
@@ -99,12 +105,56 @@ class RootChecksTest {
         val outcome = TrustedComputersCheck(root).run(context)
 
         assertEquals(Status.FAIL, outcome.status)
-        assertEquals("2 computers are trusted for USB debugging: alexandros@manjaro and a computer without a name", outcome.summary)
+        assertEquals("2 computers have saved ADB authorization: alexandros@manjaro and a computer without a name", outcome.summary)
         assertEquals("fingerprint 69:3E:9A:F8:4D:3D:FC:C7:1E:64:0E:00:5B:DC:5E:2E", outcome.evidence[1].note)
 
         assertEquals(Status.PASS, TrustedComputersCheck(FakeRoot(keys = v(null))).run(context).status)
         assertEquals(Status.PASS, TrustedComputersCheck(FakeRoot(keys = v("\n"))).run(context).status)
         assertEquals(Status.UNKNOWN, TrustedComputersCheck(FakeRoot(keys = Reading.Unavailable("denied", source))).run(context).status)
+    }
+
+    @Test
+    fun `wireless debugging counts unique access points and marks their addresses as personal`() = runTest {
+        val text = """
+            <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+            <keyStore version="1">
+                <adbKey key="AAAA example@host" lastConnection="42" />
+                <wifiAP bssid="12:34:56:78:9A:BC" />
+                <wifiAP bssid="12:34:56:78:9a:bc" />
+                <wifiAP bssid='12:34:56:78:9a:bd'></wifiAP>
+            </keyStore>
+        """.trimIndent()
+        val outcome = WirelessDebuggingNetworksCheck(FakeRoot(wifiKeystore = v(text))).run(context)
+
+        assertEquals(Status.FAIL, outcome.status)
+        assertEquals("2 Wi-Fi access points are trusted for wireless debugging", outcome.summary)
+        assertEquals(listOf("12:34:56:78:9a:bc", "12:34:56:78:9a:bd"), outcome.evidence.filter { it.personal }.map { it.value })
+        assertTrue(outcome.evidence.none { it.value.orEmpty().contains("example@host") })
+    }
+
+    @Test
+    fun `wireless debugging distinguishes an empty allowlist from an unreadable keystore`() = runTest {
+        val root = FakeRoot()
+        val check = WirelessDebuggingNetworksCheck(root)
+        assertEquals(30, check.spec.minSdk)
+        assertEquals(Status.PASS, check.run(context).status)
+        root.wifiKeystore = v("""<keyStore version="1"><adbKey key="AAAA" lastConnection="42" /></keyStore>""")
+        assertEquals(Status.PASS, check.run(context).status)
+        root.wifiKeystore = Reading.Unavailable("denied", source)
+        assertEquals(Status.UNKNOWN, check.run(context).status)
+
+        val unrecognized = listOf(
+            "",
+            """<keyStore version="2" />""",
+            """<keyStore version="1"><wifiAP bssid="invalid" /></keyStore>""",
+            """<keyStore version="1"><wifiAP bssid="12:34:56:78:9a:bc" />""",
+            """<keyStore version="1"><adbKey><wifiAP bssid="12:34:56:78:9a:bc" /></adbKey></keyStore>""",
+            """<!DOCTYPE keyStore SYSTEM "file:///example"><keyStore version="1" />""",
+        )
+        for (text in unrecognized) {
+            root.wifiKeystore = v(text)
+            assertEquals(Status.UNKNOWN, check.run(context).status)
+        }
     }
 
     @Test

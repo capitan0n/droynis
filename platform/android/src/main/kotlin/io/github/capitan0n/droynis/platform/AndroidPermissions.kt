@@ -11,16 +11,27 @@ import io.github.capitan0n.droynis.checks.base.PermissionProbe
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
 
-/** Which apps hold a permission right now. Needs QUERY_ALL_PACKAGES to see every app. */
+/** Which apps declare or hold a permission. Needs QUERY_ALL_PACKAGES to see every app. */
 internal class AndroidPermissions(private val context: Context) : PermissionProbe {
 
-    // Every granted permission of every app, read once per scan for all the checks that ask.
-    private val cache = ScanCache<Map<String, Set<String>>>()
+    private data class AppPermissions(val requested: Set<String>, val granted: Set<String>)
+
+    // Read PackageManager once per scan for all the checks that ask.
+    private val cache = ScanCache<Map<String, AppPermissions>>()
 
     override fun holders(permissions: Set<String>): Reading<Map<String, Set<String>>> =
-        when (val all = cache.get(::readGranted)) {
+        matching(permissions, AppPermissions::granted)
+
+    override fun requesters(permissions: Set<String>): Reading<Map<String, Set<String>>> =
+        matching(permissions, AppPermissions::requested)
+
+    private fun matching(
+        permissions: Set<String>,
+        select: (AppPermissions) -> Set<String>,
+    ): Reading<Map<String, Set<String>>> =
+        when (val all = cache.get(::readPermissions)) {
             is Reading.Value -> Reading.Value(
-                all.value.mapValues { (_, held) -> held intersect permissions }.filterValues { it.isNotEmpty() },
+                all.value.mapValues { (_, app) -> select(app) intersect permissions }.filterValues { it.isNotEmpty() },
                 all.source,
             )
             is Reading.Unsupported -> all
@@ -30,13 +41,13 @@ internal class AndroidPermissions(private val context: Context) : PermissionProb
     /** Drops the permissions kept for one scan. */
     fun clearCache() = cache.clear()
 
-    private fun readGranted(): Reading<Map<String, Set<String>>> {
+    private fun readPermissions(): Reading<Map<String, AppPermissions>> {
         val source = Source("PackageManager.getInstalledPackages(GET_PERMISSIONS)")
         return probe(source) {
-            val granted = installedPackages()
+            val apps = installedPackages()
                 .filter { it.packageName != context.packageName }
-                .associate { it.packageName to it.granted() }
-            Reading.Value(granted, source)
+                .associate { it.packageName to AppPermissions(it.requestedPermissions.orEmpty().toSet(), it.granted()) }
+            Reading.Value(apps, source)
         }
     }
 

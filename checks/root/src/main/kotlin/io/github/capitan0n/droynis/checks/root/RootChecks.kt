@@ -16,6 +16,7 @@ fun rootChecks(probes: RootProbes): List<Check> = listOf(
     // Access control
     TrustedComputersCheck(probes.root),
     MagiskPromptCheck(probes.root, probes.keyguard),
+    WirelessDebuggingNetworksCheck(probes.root),
     // App security
     RootAppsCheck(probes.root, probes.packages),
     AdbRootCheck(probes.root),

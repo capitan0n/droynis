@@ -28,6 +28,9 @@ interface RootShellProbe {
     /** `/data/misc/adb/adb_keys`, one public key per line; `Value(null)` when the file doesn't exist. */
     fun adbKeys(): Reading<String?>
 
+    /** Android's wireless debugging keystore as text, or `Value(null)` when there is no saved file. */
+    fun adbWifiKeystore(): Reading<String?>
+
     /** Installed root modules, in the format [RootModules.parse] reads. */
     fun modules(): Reading<String>
 

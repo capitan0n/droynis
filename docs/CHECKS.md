@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-124 checks. Each one's full explanation and fix are in the app: tap the check.
+125 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -12,12 +12,12 @@
 | Category | Base | ADB | Shizuku | Root | All |
 |---|---|---|---|---|---|
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
-| [Access control](#access-control) | 17 | 1 | 2 | 2 | 22 |
+| [Access control](#access-control) | 18 | 1 | 2 | 2 | 23 |
 | [App security](#app-security) | 19 | 9 | 1 | 4 | 33 |
 | [Privacy](#privacy) | 3 | 3 | 1 | – | 7 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 7 | 3 | 2 | 25 |
-| **All** | 77 | 25 | 9 | 13 | 124 |
+| **All** | 78 | 25 | 9 | 13 | 125 |
 
 ## Device integrity
 
@@ -66,6 +66,7 @@
 | ACCS-2013 | USB debugging authorization timeout (Android 11+) | Base | Notice | computers allowed for USB debugging keep their access for more than 7 days without connecting, or for good |
 | ACCS-2014 | Unlock required after app pinning | Base | Notice | app pinning is on and unpinning does not require unlocking |
 | ACCS-2015 | Add users from the lock screen | Base | Notice | the lock-screen switch for adding users is on and the profile can add users |
+| ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
 | ACCS-2020 | Remote lock and erase | Base | Notice | no app or known service can lock and erase the phone remotely |
 | ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (manual review of Google theft protection) |
 | ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |

@@ -195,6 +195,7 @@ class AndroidPlatformTest {
         assertFalse(platform.root.open())
         assertFalse(Grant.ROOT in platform.detectGrants())
         assertTrue(platform.root.adbKeys() is Reading.Unavailable)
+        assertTrue(platform.root.adbWifiKeystore() is Reading.Unavailable)
     }
 
     private fun assertValue(reading: Reading<*>) {
