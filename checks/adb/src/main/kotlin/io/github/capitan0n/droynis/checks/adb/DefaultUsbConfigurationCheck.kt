@@ -17,6 +17,7 @@ import kotlin.time.Duration.Companion.seconds
 class DefaultUsbConfigurationCheck(
     private val dumpsys: Dumpsys,
     private val usbDefaultFromRoot: () -> Reading<String>,
+    private val usbDefaultFromShizuku: () -> Reading<String>,
 ) : Check {
     override val spec = CheckSpec(
         id = "ACCS-2102",
@@ -48,24 +49,28 @@ class DefaultUsbConfigurationCheck(
             is Reading.Unavailable -> dump
             is Reading.Unsupported -> dump
         }
-        val default = if (fromDump is Reading.Value || !context.capabilities.has(Grant.ROOT)) {
-            fromDump
-        } else {
-            when (val saved = usbDefaultFromRoot()) {
-                is Reading.Value -> {
-                    val mode = UsbDefaultDump.mode(listOf(saved.value))
-                    if (mode == null) Reading.Unavailable("unrecognized saved USB functions", saved.source)
-                    else Reading.Value(mode, saved.source)
-                }
-                is Reading.Unavailable -> saved
-                is Reading.Unsupported -> saved
-            }
+        var default = fromDump
+        if (default !is Reading.Value && context.capabilities.has(Grant.SHIZUKU)) {
+            default = savedMode(usbDefaultFromShizuku())
+        }
+        if (default !is Reading.Value && context.capabilities.has(Grant.ROOT)) {
+            default = savedMode(usbDefaultFromRoot())
         }
         val evidence = listOf(default.toEvidence(spec.title) { it.label })
         return default.evaluate(spec.title, evidence) { mode ->
             val summary = "USB default is ${mode.label}"
             if (mode.chargingOnly) Outcome.pass(summary, evidence) else Outcome.fail(summary, evidence)
         }
+    }
+
+    private fun savedMode(saved: Reading<String>): Reading<UsbDefaultDump.Mode> = when (saved) {
+        is Reading.Value -> {
+            val mode = UsbDefaultDump.mode(listOf(saved.value))
+            if (mode == null) Reading.Unavailable("unrecognized saved USB functions", saved.source)
+            else Reading.Value(mode, saved.source)
+        }
+        is Reading.Unavailable -> saved
+        is Reading.Unsupported -> saved
     }
 }
 
@@ -84,10 +89,15 @@ private object UsbDefaultDump {
 
     fun parse(text: String): Mode? {
         val lines = dumpLines(text).filter { it.isNotBlank() }
-        if (lines.size < 5 || lines[0] != "USB MANAGER STATE (dumpsys usb):" ||
-            lines[1] != "{" || lines.last() != "}") return null
+        if (lines.size < 5 || lines.first() != "USB MANAGER STATE (dumpsys usb):" ||
+            lines.last() != "}") return null
 
-        val root = DumpBlock(lines.subList(2, lines.lastIndex), lines[2].takeWhile { it == ' ' })
+        // Samsung may print its USB host flag before the structured state.
+        val start = if (samsungHostFlag(lines[1])) 2 else 1
+        if (lines[start] != "{") return null
+        val body = lines.subList(start + 1, lines.lastIndex)
+        val indent = body.firstOrNull { !samsungHostFlag(it) }?.takeWhile { it == ' ' } ?: return null
+        val root = DumpBlock(body, indent)
         val device = root.records("device_manager")?.singleOrNull() ?: return null
         val handler = device.records("handler")?.singleOrNull() ?: return null
         // AOSP emits one entry per set bit. Zero omits the field, between these fields in a full dump.
@@ -95,6 +105,9 @@ private object UsbDefaultDump {
                 .any { handler.field(it)?.toBooleanStrictOrNull() == null }) return null
         return mode(handler.values(DEFAULT) ?: return null)
     }
+
+    private fun samsungHostFlag(line: String): Boolean =
+        line.trim() == "mIsHostConnected=false" || line.trim() == "mIsHostConnected=true"
 
     fun mode(values: List<String>): Mode? {
         val functions = values.flatMap { it.split(',') }.map { it.trim().lowercase() }

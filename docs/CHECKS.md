@@ -40,7 +40,7 @@
 | INTG-1090 | Storage space | Base | Notice | more than 80% of the internal storage is in use |
 | INTG-1091 | Unencrypted SD card or USB drive | Base | Notice | an SD card or USB drive is mounted as portable storage, which Android doesn't encrypt |
 | INTG-1201 | SELinux mode | Shizuku | Critical | SELinux is permissive or disabled |
-| INTG-1202 | Spoofed boot properties | Shizuku | Warning | a security-relevant ro.boot.* property differs from the kernel command line (a props spoofer) |
+| INTG-1202 | Spoofed boot properties | Shizuku | Warning | a boot property disagrees with the kernel command line or Android Keystore |
 | INTG-1301 | Root modules | Root | Info | an enabled root module is installed (information only) |
 | INTG-1302 | Root boot code others can change | Root | Notice | a boot script root runs, or a folder holding it, is not owned by root or is writable by others |
 | INTG-1303 | Programs staged in shared temp | Root | Notice | a script or executable is staged in /data/local/tmp |

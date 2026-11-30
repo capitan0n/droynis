@@ -112,6 +112,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val dumpsys: Dumpsys = routedDumpsys
     override val samsungWifiSettings = settings.takeIf { Build.MANUFACTURER.equals("samsung", ignoreCase = true) }
     override fun supportsPasspoint() = app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_PASSPOINT)
+    override fun usbDefaultFromShizuku(): Reading<String> = shizuku.usbDefault()
     override fun usbDefaultFromRoot(): Reading<String> = root.usbDefault()
     override fun hotspotConfigurationFromRoot(): Reading<HotspotDump.Hotspot> = root.hotspotConfiguration()
     override fun canAddUsers(): Reading<Boolean> {

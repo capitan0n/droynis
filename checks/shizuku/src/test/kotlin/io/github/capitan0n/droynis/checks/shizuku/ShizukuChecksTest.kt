@@ -1,5 +1,10 @@
 package io.github.capitan0n.droynis.checks.shizuku
 
+import io.github.capitan0n.droynis.checks.base.AttestationProbe
+import io.github.capitan0n.droynis.checks.base.KeyAttestation
+import io.github.capitan0n.droynis.checks.base.RootOfTrust
+import io.github.capitan0n.droynis.checks.base.SecurityLevel
+import io.github.capitan0n.droynis.checks.base.VerifiedBootState
 import io.github.capitan0n.droynis.checks.base.CellularProbe
 import io.github.capitan0n.droynis.checks.base.CellularSecurity
 import io.github.capitan0n.droynis.checks.base.InstalledApp
@@ -48,7 +53,15 @@ class ShizukuChecksTest {
         override fun all() = Reading.Value(map, shellSource)
     }
 
-    private fun bootProps(cmdline: Reading<String>, getprop: Reading<Map<String, String>>) =
+    private val noAttestation = object : AttestationProbe {
+        override fun attest() = Reading.Unavailable("Keystore unavailable", shellSource)
+    }
+
+    private fun bootProps(
+        cmdline: Reading<String>,
+        getprop: Reading<Map<String, String>>,
+        keystore: AttestationProbe = noAttestation,
+    ) =
         BootPropertiesCheck(
             object : PrivilegedShell {
                 override fun selinuxMode() = Reading.Value("Enforcing", shellSource)
@@ -57,6 +70,7 @@ class ShizukuChecksTest {
             object : SystemProperties {
                 override fun all() = getprop
             },
+            keystore,
         )
 
     private fun settings(app: Reading<String?>, lockdown: Reading<String?>) = object : SystemSettings {
@@ -104,6 +118,7 @@ class ShizukuChecksTest {
             override val shell = shell(Reading.Value("Enforcing", shellSource))
             override val cellular = cellular(privileged = Reading.Value(emptyList(), shellSource))
             override val properties = props(emptyMap())
+            override val attestation = noAttestation
         }
         val specs = shizukuChecks(probes).map { it.spec }
 
@@ -154,6 +169,35 @@ class ShizukuChecksTest {
         // Properties unreadable though the command line is fine.
         val cmdline = Reading.Value("androidboot.verifiedbootstate=orange", shellSource)
         assertEquals(Status.UNKNOWN, bootProps(cmdline, Reading.Unavailable("getprop failed", shellSource)).run(context).status)
+    }
+
+    @Test
+    fun `Keystore compares bootloader lock and verified boot when Shizuku cannot read the kernel`() = runTest {
+        val cmdline = Reading.Unavailable("Permission denied", shellSource)
+        val keystoreSource = Source("Android Keystore")
+        val keystore = object : AttestationProbe {
+            override fun attest() = Reading.Value(
+                KeyAttestation(4, SecurityLevel.TRUSTED_ENVIRONMENT, RootOfTrust(true, VerifiedBootState.VERIFIED), null),
+                keystoreSource,
+            )
+        }
+        val reported = mapOf(
+            "ro.boot.verifiedbootstate" to "green",
+            "ro.boot.flash.locked" to "1",
+            "ro.boot.vbmeta.device_state" to "locked",
+        )
+        val match = bootProps(cmdline, Reading.Value(reported, shellSource), keystore).run(context)
+        assertEquals(Status.PASS, match.status)
+        assertTrue(match.summary.contains("Android Keystore"))
+        assertTrue(match.evidence.any { it.source == keystoreSource && it.value == "locked, verified (green)" })
+
+        val inconsistent = reported + ("ro.boot.vbmeta.device_state" to "unlocked")
+        val mismatch = bootProps(cmdline, Reading.Value(inconsistent, shellSource), keystore).run(context)
+        assertEquals(Status.FAIL, mismatch.status)
+        assertTrue(mismatch.evidence.any { it.value == "ro.boot.vbmeta.device_state=unlocked, Android Keystore=locked" })
+
+        val partial = Reading.Value(mapOf("ro.boot.verifiedbootstate" to "green"), shellSource)
+        assertEquals(Status.UNKNOWN, bootProps(cmdline, partial, keystore).run(context).status)
     }
 
     @Test

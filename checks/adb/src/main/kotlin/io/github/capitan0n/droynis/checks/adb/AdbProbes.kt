@@ -26,6 +26,7 @@ interface AdbProbes {
     fun supportsPasspoint(): Boolean
     fun hasPrintServices(): Reading<Boolean>
     fun supportedPrivacySensors(): Reading<Set<PrivacySensor>>
+    fun usbDefaultFromShizuku(): Reading<String>
     fun usbDefaultFromRoot(): Reading<String>
     fun hotspotConfigurationFromRoot(): Reading<HotspotDump.Hotspot>
 

@@ -55,7 +55,7 @@ object RootConfigReader {
         exitProcess(0)
     }
 
-    private fun readUsbDefault(): String {
+    internal fun readUsbDefault(): String {
         val mask = readService("usb", "android.hardware.usb.IUsbManager", "getScreenUnlockedFunctions") as Long
         if (mask == 0L) return "none"
         var remaining = mask

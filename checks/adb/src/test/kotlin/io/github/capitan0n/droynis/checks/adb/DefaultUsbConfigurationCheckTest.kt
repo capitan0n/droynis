@@ -82,16 +82,35 @@ class DefaultUsbConfigurationCheckTest {
         assertEquals(Status.UNKNOWN, check(unrecognized, Reading.Value("none", fallback)).run(context).status)
     }
 
+    @Test
+    fun `Samsung USB host preamble preserves the saved default`() = runTest {
+        for ((saved, verdict) in listOf("" to Status.PASS, "screen_unlocked_functions=PTP" to Status.FAIL)) {
+            val samsung = dump(saved).replace("usb):\n{", "usb):\n mIsHostConnected=false\n{")
+            assertEquals(verdict, check(Reading.Value(samsung, source)).run(context).status)
+        }
+    }
+
+    @Test
+    fun `Shizuku can read the saved configuration after an unrecognized dump`() = runTest {
+        val shell = Source("USB saved functions", Grant.SHIZUKU)
+        val shizuku = context.copy(capabilities = Capabilities(setOf(Grant.SHIZUKU)))
+        val unread = Reading.Value("Unrecognized USB dump", source)
+        val outcome = check(unread, fromShizuku = Reading.Value("PTP", shell)).run(shizuku)
+        assertEquals(Status.FAIL, outcome.status)
+        assertEquals(shell, outcome.evidence.single().source)
+    }
+
     private fun check(
         reading: Reading<String>,
         fallback: Reading<String> = Reading.Unavailable("no root", source),
+        fromShizuku: Reading<String> = Reading.Unavailable("no Shizuku", source),
     ) = DefaultUsbConfigurationCheck(object : Dumpsys {
         override fun dump(service: String, vararg args: String): Reading<String> {
             assertEquals("usb", service)
             assertEquals(0, args.size)
             return reading
         }
-    }, { fallback })
+    }, { fallback }, { fromShizuku })
 
     private fun dump(saved: String = "", active: String? = null): String = """
         USB MANAGER STATE (dumpsys usb):

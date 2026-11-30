@@ -9,7 +9,7 @@ import io.github.capitan0n.droynis.core.Check
 fun shizukuChecks(probes: ShizukuProbes): List<Check> = listOf(
     // Device integrity
     SelinuxCheck(probes.shell),
-    BootPropertiesCheck(probes.shell, probes.properties),
+    BootPropertiesCheck(probes.shell, probes.properties, probes.attestation),
     // Access control
     SimPinCheck(probes.cellular),
     LockScreenControlsCheck(probes.settings),
