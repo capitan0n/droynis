@@ -213,7 +213,9 @@ class RootChecksTest {
         assertEquals(Status.UNSUPPORTED, check.run(context).status)
         root.version = v(31100)
         root.tapjack = v(true)
-        assertEquals(Status.UNSUPPORTED, check.run(context).status)
+        val modern = check.run(context)
+        assertEquals(Status.UNSUPPORTED, modern.status)
+        assertEquals("removed", modern.evidence.single { it.label == "Interactive root prompts" }.value)
         root.version = v(30700)
         root.tapjack = v(false)
         assertEquals(Status.FAIL, check.run(context).status)
@@ -257,6 +259,48 @@ class RootChecksTest {
             root.lsp = v(raw)
             assertEquals(Status.UNKNOWN, check.run(context).status)
         }
+    }
+
+    @Test
+    fun `mixed hooking installations report their configuration without assigning shared scopes`() = runTest {
+        val root = FakeRoot().apply { lsp = v("mixed\ttrue\tfalse") }
+        val result = LSPosedCheck(root, packages).run(context)
+        assertEquals(Status.UNKNOWN, result.status)
+        assertEquals("configured as enabled", result.evidence.single { it.label == "LSPosed" }.value)
+        assertEquals("configured as disabled", result.evidence.single { it.label == "Vector" }.value)
+        assertNull(result.evidence.single { it.label == "Module scopes" }.value)
+    }
+
+    @Test
+    fun `mixed hooking installations list shared scopes and apply only the enabled LSPosed policy test`() = runTest {
+        val root = FakeRoot()
+        val check = LSPosedCheck(root, packages)
+        val module = "module\torg.example.mod\tcom.termux"
+        root.lsp = v("policy=allowed\nmixed\ttrue\tfalse\n$module\nend")
+        val outcome = check.run(context)
+        assertEquals(Status.PASS, outcome.status)
+        assertEquals("configured as enabled", outcome.evidence.single { it.label == "LSPosed" }.value)
+        assertEquals("configured as disabled", outcome.evidence.single { it.label == "Vector" }.value)
+        assertEquals("Shared configuration", outcome.evidence.single { it.label == "Module scopes" }.value)
+        assertEquals("Configured to affect: Termux (com.termux)",
+            outcome.evidence.single { it.packageName == "org.example.mod" }.note)
+
+        root.lsp = v("policy=denied\nmixed\ttrue\tfalse\n$module\nend")
+        assertEquals(Status.FAIL, check.run(context).status)
+        root.lsp = v("policy=not-applicable\nmixed\tfalse\ttrue\n$module\nend")
+        assertEquals(Status.PASS, check.run(context).status)
+        root.lsp = v("policy=disabled\nmixed\tfalse\tfalse\n$module\nend")
+        assertEquals(Status.PASS, check.run(context).status)
+
+        root.lsp = v("policy=allowed\nmixed\ttrue\ttrue\n$module\nend")
+        val bothEnabled = check.run(context)
+        assertEquals(Status.UNKNOWN, bothEnabled.status)
+        assertEquals("Shared configuration", bothEnabled.evidence.single { it.label == "Module scopes" }.value)
+        root.lsp = v("policy=allowed\nmixed\ttrue\tfalse\ninventory=unknown\nend")
+        val unreadable = check.run(context)
+        assertEquals(Status.UNKNOWN, unreadable.status)
+        assertEquals("configured as enabled", unreadable.evidence.single { it.label == "LSPosed" }.value)
+        assertNull(unreadable.evidence.single { it.label == "Module scopes" }.value)
     }
 
     @Test

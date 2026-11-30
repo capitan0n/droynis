@@ -6,6 +6,7 @@ import io.github.capitan0n.droynis.checks.base.DefaultAppsProbe
 import io.github.capitan0n.droynis.checks.base.DevicePolicy
 import io.github.capitan0n.droynis.checks.base.PackageInventory
 import io.github.capitan0n.droynis.checks.base.PermissionProbe
+import io.github.capitan0n.droynis.checks.base.SystemSettings
 import io.github.capitan0n.droynis.core.Reading
 
 /**
@@ -25,10 +26,14 @@ interface AdbProbes {
     fun supportsPasspoint(): Boolean
     fun hasPrintServices(): Reading<Boolean>
     fun supportedPrivacySensors(): Reading<Set<PrivacySensor>>
+    fun usbDefaultFromRoot(): Reading<String>
+    fun hotspotConfigurationFromRoot(): Reading<HotspotDump.Hotspot>
 
     val dumpsys: Dumpsys
     val packages: PackageInventory
     val permissions: PermissionProbe
+    /** Samsung's Wi-Fi preferences are stored separately from the Android Wi-Fi dump. */
+    val samsungWifiSettings: SystemSettings?
 
     /** Advanced Protection changes which saved networks Android 17 joins by itself. */
     val policy: DevicePolicy

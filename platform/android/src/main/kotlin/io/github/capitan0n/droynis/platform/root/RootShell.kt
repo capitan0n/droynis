@@ -2,6 +2,7 @@ package io.github.capitan0n.droynis.platform.root
 
 import android.content.Context
 import android.os.Process
+import io.github.capitan0n.droynis.checks.adb.HotspotDump
 import io.github.capitan0n.droynis.checks.root.LSPosedCheck
 import io.github.capitan0n.droynis.checks.root.MagiskStrings
 import io.github.capitan0n.droynis.checks.root.PremiumSmsCheck
@@ -265,13 +266,37 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         } else result
     }
 
+    fun usbDefault(): Reading<String> =
+        configReader("UsbManager.getScreenUnlockedFunctions()", "usb ${Process.myUid() / PER_USER_RANGE}")
+
+    fun hotspotConfiguration(): Reading<HotspotDump.Hotspot> {
+        return when (val read = configReader("WifiManager.getSoftApConfiguration()", "hotspot ${Process.myUid() / PER_USER_RANGE}")) {
+            is Reading.Unavailable -> read
+            is Reading.Unsupported -> read
+            is Reading.Value -> {
+                val fields = read.value.trim().split('\t')
+                val security = fields.getOrNull(0)?.toIntOrNull()
+                val password = fields.getOrNull(1)?.toBooleanStrictOrNull()
+                val autoShutdown = fields.getOrNull(2)?.toBooleanStrictOrNull()
+                val timeout = fields.getOrNull(3)?.toLongOrNull()
+                val samsungDefault = fields.getOrNull(4)?.toIntOrNull()?.takeIf { it >= 0 }
+                if (fields.size != 5 || security == null || password == null || autoShutdown == null || timeout == null) {
+                    Reading.Unavailable("unrecognized saved hotspot settings", read.source)
+                } else {
+                    Reading.Value(HotspotDump.Hotspot(security, password, autoShutdown, timeout, samsungDefault), read.source)
+                }
+            }
+        }
+    }
+
     private fun configReader(label: String, arguments: String): Reading<String> {
         val apk = app.applicationInfo.sourceDir.orEmpty()
         val main = RootConfigReader::class.java.name
         if (!APK_PATH.matches(apk) || !CLASS_NAME.matches(main)) {
             return Reading.Unavailable("unexpected app path", Source("su: $label", Grant.ROOT))
         }
-        val command = "CLASSPATH='$apk' /system/bin/app_process /system/bin $main $arguments"
+        // The helper's stdout is a protocol. Runtime startup diagnostics belong on stderr.
+        val command = "CLASSPATH='$apk' /system/bin/app_process /system/bin $main $arguments 2>/dev/null"
         return read(label, command, TELEPHONY_TIMEOUT_MILLIS) { exit, output, source ->
             if (exit == 0) Reading.Value(output, source) else Reading.Unavailable("root reader failed (exit $exit)", source)
         }
@@ -533,11 +558,15 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
             "else stat -c \"F %a %U %s %Y %n\" \"\$f\"; fi; done; true"
 
         /** Lists /data/adb/modules in the format [RootModules.parse] reads. */
-        val MODULES = "for d in /data/adb/modules/*; do [ -d \"\$d\" ] || continue; " +
+        val MODULES = "( " +
+            "if [ -e /data/adb/modules ]; then " +
+            "[ -d /data/adb/modules ] && ls -1 /data/adb/modules >/dev/null || exit 1; " +
+            "elif [ -d /data/adb ]; then ls -1 /data/adb >/dev/null || exit 1; fi; " +
+            "for d in /data/adb/modules/*; do [ -d \"\$d\" ] || continue; " +
             "echo \"${RootModules.MODULE}\${d##*/}\"; " +
             "[ -e \"\$d/disable\" ] && echo ${RootModules.DISABLED}; " +
             "[ -e \"\$d/remove\" ] && echo ${RootModules.REMOVE}; " +
-            "cat \"\$d/module.prop\" 2>/dev/null; echo; done; true"
+            "cat \"\$d/module.prop\" 2>/dev/null; echo; done; true )"
 
         /** Exit code optional file readers use for a missing file. */
         const val MISSING = 3
@@ -592,7 +621,9 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         val TABLES = setOf("global", "secure", "system")
         val KEY = Regex("[a-z0-9_.-]{1,100}")
         /** Run as `dumpsys <command>`: fixed strings only, never text from elsewhere. */
-        val DUMPSYS_SERVICES = setOf("appops", "trust", "usb", "wifi", "print", "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services", "telephony.registry", "user")
+        val DUMPSYS_SERVICES = setOf("appops", "trust", "usb", "wifi", "print", "notification --zen",
+            "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services",
+            "telephony.registry", "user")
 
         /** Manager apps by package; a hidden (renamed) Magisk app is not among them. */
         val MANAGER_APPS = linkedMapOf(

@@ -1,5 +1,6 @@
 package io.github.capitan0n.droynis.checks.adb
 
+import io.github.capitan0n.droynis.core.Capabilities
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
@@ -67,13 +68,30 @@ class DefaultUsbConfigurationCheckTest {
         assertEquals(Status.UNKNOWN, denied.status)
     }
 
-    private fun check(reading: Reading<String>) = DefaultUsbConfigurationCheck(object : Dumpsys {
+    @Test
+    fun `root reads the saved configuration if the USB dump cannot be parsed`() = runTest {
+        val rooted = context.copy(capabilities = Capabilities(setOf(Grant.ROOT)))
+        val fallback = Source("USB saved functions", Grant.ROOT)
+        val unrecognized = Reading.Value("Unrecognized USB dump", source)
+
+        for ((value, status) in listOf("none" to Status.PASS, "mtp" to Status.FAIL, "unknown" to Status.UNKNOWN)) {
+            val outcome = check(unrecognized, Reading.Value(value, fallback)).run(rooted)
+            assertEquals(status, outcome.status)
+            assertEquals(fallback, outcome.evidence.single().source)
+        }
+        assertEquals(Status.UNKNOWN, check(unrecognized, Reading.Value("none", fallback)).run(context).status)
+    }
+
+    private fun check(
+        reading: Reading<String>,
+        fallback: Reading<String> = Reading.Unavailable("no root", source),
+    ) = DefaultUsbConfigurationCheck(object : Dumpsys {
         override fun dump(service: String, vararg args: String): Reading<String> {
             assertEquals("usb", service)
             assertEquals(0, args.size)
             return reading
         }
-    })
+    }, { fallback })
 
     private fun dump(saved: String = "", active: String? = null): String = """
         USB MANAGER STATE (dumpsys usb):

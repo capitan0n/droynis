@@ -13,6 +13,9 @@ object SettingsActions {
     /** `Settings.ACTION_SECURITY_SETTINGS` */
     const val SECURITY = "android.settings.SECURITY_SETTINGS"
 
+    /** SIM card lock screen on AOSP and Samsung builds that export it. */
+    const val SIM_CARD_LOCK = "com.android.settings/.Settings\$IccLockSettingsActivity"
+
     /**
      * `Settings.ACTION_PRIVACY_SETTINGS`: Privacy, with Permission manager, from Android 10. Android 8
      * and 9 open Backup with it, so [minSdk] skips it there.
@@ -37,6 +40,8 @@ object SettingsActions {
 
     /** `Settings.ACTION_WIFI_SETTINGS` */
     const val WIFI = "android.settings.WIFI_SETTINGS"
+    /** Samsung's Advanced Wi-Fi activity. Fall back to WIFI if the firmware keeps it private. */
+    const val SAMSUNG_ADVANCED_WIFI = "com.android.settings/.Settings\$ConfigureWifiSettingsActivity"
 
     /**
      * Not in the public SDK (`Settings.ACTION_WIFI_SAVED_NETWORK_SETTINGS`): the Saved networks
@@ -214,6 +219,12 @@ object SettingsActions {
 
     /** `Settings.ACTION_DEVICE_INFO_SETTINGS`: About phone. */
     const val DEVICE_INFO = "android.settings.DEVICE_INFO_SETTINGS"
+
+    /** Samsung's Software update menu, where the Settings app exports it. */
+    const val SAMSUNG_SOFTWARE_UPDATE = "com.android.settings/.Settings\$SoftwareUpdateSettingsActivity"
+
+    /** `Settings.ACTION_SYSTEM_UPDATE_SETTINGS`: system software updates. */
+    const val SYSTEM_UPDATE = "android.settings.SYSTEM_UPDATE_SETTINGS"
 
     /** `Settings.ACTION_SETTINGS`: the fallback when nothing more specific opens. */
     const val SETTINGS = "android.settings.SETTINGS"

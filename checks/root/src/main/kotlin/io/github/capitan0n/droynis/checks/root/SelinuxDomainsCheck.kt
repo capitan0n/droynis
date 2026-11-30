@@ -18,8 +18,9 @@ import kotlin.time.Duration.Companion.seconds
 /** A complete policy inventory, never a list of just the processes that happen to be running. */
 data class PermissiveDomains(val mode: String, val rootDomain: String, val domains: List<String>) {
     companion object {
-        private val NAME = Regex("[A-Za-z_][A-Za-z0-9_]{0,254}")
-        private val CONTEXT = Regex("u:r:([A-Za-z_][A-Za-z0-9_]{0,254}):s0(?::[A-Za-z0-9_,.-]+)?")
+        private const val SYMBOL = "[A-Za-z_][A-Za-z0-9_.-]{0,254}"
+        private val NAME = Regex(SYMBOL)
+        private val CONTEXT = Regex("u:r:($SYMBOL):s0(?::[A-Za-z0-9_,.-]+)?")
 
         fun parse(raw: String): PermissiveDomains? {
             val lines = raw.trimEnd('\r', '\n').lines()

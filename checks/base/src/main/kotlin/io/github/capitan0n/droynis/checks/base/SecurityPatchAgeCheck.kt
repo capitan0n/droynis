@@ -8,6 +8,7 @@ import io.github.capitan0n.droynis.core.Outcome
 import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.Severity
+import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Source
 import io.github.capitan0n.droynis.core.evaluate
 import io.github.capitan0n.droynis.core.toEvidence
@@ -27,9 +28,10 @@ class SecurityPatchAgeCheck(private val build: BuildInfo) : Check {
             "older than about 90 days has missed at least one, and publicly known vulnerabilities " +
             "stay open.",
         remediation = Remediation(
-            text = "Install pending system updates (Settings › System › Software update; the location " +
-                "varies by vendor). If the vendor no longer ships updates, the device is end-of-life: " +
+            text = "Install pending system updates from Software update in Settings. On some phones " +
+                "it is under System. If the vendor no longer ships updates, the device is end-of-life: " +
                 "plan to replace it or move to a maintained OS that supports relocking the bootloader.",
+            settingsActions = listOf(SettingsActions.SAMSUNG_SOFTWARE_UPDATE, SettingsActions.SYSTEM_UPDATE),
         ),
         failsWhen = "the security patch is older than 90 days (critical when over a year old)",
     )

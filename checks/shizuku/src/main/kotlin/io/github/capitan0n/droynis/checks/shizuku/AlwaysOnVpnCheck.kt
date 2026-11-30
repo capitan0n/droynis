@@ -33,8 +33,8 @@ class AlwaysOnVpnCheck(
             "without it, apps quietly use the normal network. Apps can't see which app is the always-on " +
             "VPN, but the shell user Shizuku runs as can.",
         remediation = Remediation(
-            text = "Open Settings › Network & internet › VPN, tap the gear next to your VPN, and turn on " +
-                "both \"Always-on VPN\" and \"Block connections without VPN\".",
+            text = "If you use an always-on VPN, open Settings › Network & internet › VPN, tap the gear " +
+                "next to it, and turn on \"Block connections without VPN\".",
             settingsActions = listOf(SettingsActions.VPN),
         ),
         requires = setOf(Grant.SHIZUKU),
@@ -49,7 +49,7 @@ class AlwaysOnVpnCheck(
             lockdown.settingEvidence(ALWAYS_ON_VPN_LOCKDOWN),
         )
         return app.evaluate("The always-on VPN app", evidence) { pkg ->
-            if (pkg.isNullOrBlank()) return@evaluate Outcome.unsupported("No always-on VPN is set", evidence)
+            if (pkg.isNullOrBlank()) return@evaluate Outcome.pass("No always-on VPN is set", evidence)
             val name = packages.label(pkg.trim())
             lockdown.evaluate("The VPN lockdown switch", evidence) { raw ->
                 when (switchState(raw)) {

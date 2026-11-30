@@ -171,6 +171,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     private var scanJob: Job? = null
+    private var initialScanStarted = false
 
     /** Whether Droynis already scanned again for the Shizuku that runs now. */
     private var rescannedForShizuku = false
@@ -178,6 +179,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     /** Shizuku started or stopped, answered the permission request, or connected the shell. */
     private val onShizukuChanged: () -> Unit = {
         viewModelScope.launch {
+            if (!initialScanStarted) return@launch
             val status = refreshShizuku()
             when (status.state) {
                 // Shizuku just became usable (started, or Droynis was allowed): scan so its checks run.
@@ -194,6 +196,13 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     init {
         platform.root.enabled = prefs.getBoolean(KEY_ROOT, false)
         platform.shizuku.addListener(onShizukuChanged)
+    }
+
+    /** Called when the dashboard has drawn, so the first audit does not compete with startup. */
+    fun startInitialScan() {
+        if (initialScanStarted) return
+        initialScanStarted = true
+        val application = getApplication<Application>()
         scan()
         refreshTrustedLabels()
         // Brings the schedule back after a force stop, which cancels it; a matching job is left alone.

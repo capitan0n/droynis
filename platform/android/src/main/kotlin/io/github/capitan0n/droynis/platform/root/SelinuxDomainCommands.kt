@@ -28,23 +28,25 @@ internal object SelinuxDomainCommands {
             }
             printf 'mode=%s\nroot_context=%s\n' "${'$'}mode" "${'$'}root_context"
             "${'$'}tool" --print-rules | policy_awk '
-                function name(s) { return s ~ /^[A-Za-z_][A-Za-z0-9_]*${'$'}/ && length(s) <= 255 }
+                function name(s) { return s ~ /^[A-Za-z_][A-Za-z0-9_.-]*${'$'}/ && length(s) <= 255 }
                 NF == 0 { next }
                 ${'$'}1 == "attribute" {
-                    if (NF != 2 || !name(${'$'}2)) bad = 1
+                    if (NF != 2 || !name(${'$'}2)) bad = "invalid attribute declaration"
                     if (${'$'}2 == "domain") domain_attribute = 1
                     next
                 }
                 ${'$'}1 == "type" {
-                    if (NF < 4 || !name(${'$'}2) || ${'$'}3 != "{" || ${'$'}NF != "}") { bad = 1; next }
+                    if (NF < 4 || !name(${'$'}2) || ${'$'}3 != "{" || ${'$'}NF != "}") {
+                        bad = "invalid type declaration"; next
+                    }
                     for (i = 4; i < NF; ++i) {
-                        if (!name(${'$'}i)) bad = 1
+                        if (!name(${'$'}i)) bad = "invalid type attribute"
                         if (${'$'}i == "domain") domains[${'$'}2] = 1
                     }
                     next
                 }
                 ${'$'}1 == "permissive" {
-                    if (NF != 2 || !name(${'$'}2)) bad = 1
+                    if (NF != 2 || !name(${'$'}2)) bad = "invalid permissive declaration"
                     permissive[${'$'}2] = 1
                     next
                 }
@@ -52,11 +54,16 @@ internal object SelinuxDomainCommands {
                     rules += 1
                     next
                 }
-                { bad = 1 }
+                { if (!bad) bad = "unrecognized statement on line " NR }
                 END {
-                    if (bad || !domain_attribute || !domains["init"] || rules == 0) exit 1
+                    if (bad) { print "policy inventory: " bad; exit 1 }
+                    if (!domain_attribute || !domains["init"] || rules == 0) {
+                        print "policy inventory: missing domain definitions or rules"; exit 1
+                    }
                     for (d in permissive) {
-                        if (!domains[d] || ++count > 512) exit 1
+                        if (!domains[d] || ++count > 512) {
+                            print "policy inventory: invalid or excessive permissive domains"; exit 1
+                        }
                     }
                     print "policy=complete"
                     for (d in permissive) printf "domain\t%s\n", d

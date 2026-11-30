@@ -14,7 +14,10 @@ import io.github.capitan0n.droynis.core.evaluate
 import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.seconds
 
-class DefaultUsbConfigurationCheck(private val dumpsys: Dumpsys) : Check {
+class DefaultUsbConfigurationCheck(
+    private val dumpsys: Dumpsys,
+    private val usbDefaultFromRoot: () -> Reading<String>,
+) : Check {
     override val spec = CheckSpec(
         id = "ACCS-2102",
         category = Category.ACCESS_CONTROL,
@@ -36,7 +39,7 @@ class DefaultUsbConfigurationCheck(private val dumpsys: Dumpsys) : Check {
 
     override suspend fun run(context: ScanContext): Outcome {
         val dump = dumpsys.dump("usb")
-        val default = when (dump) {
+        val fromDump = when (dump) {
             is Reading.Value -> {
                 val mode = UsbDefaultDump.parse(dump.value)
                 if (mode == null) Reading.Unavailable("unrecognized USB default", dump.source)
@@ -44,6 +47,19 @@ class DefaultUsbConfigurationCheck(private val dumpsys: Dumpsys) : Check {
             }
             is Reading.Unavailable -> dump
             is Reading.Unsupported -> dump
+        }
+        val default = if (fromDump is Reading.Value || !context.capabilities.has(Grant.ROOT)) {
+            fromDump
+        } else {
+            when (val saved = usbDefaultFromRoot()) {
+                is Reading.Value -> {
+                    val mode = UsbDefaultDump.mode(listOf(saved.value))
+                    if (mode == null) Reading.Unavailable("unrecognized saved USB functions", saved.source)
+                    else Reading.Value(mode, saved.source)
+                }
+                is Reading.Unavailable -> saved
+                is Reading.Unsupported -> saved
+            }
         }
         val evidence = listOf(default.toEvidence(spec.title) { it.label })
         return default.evaluate(spec.title, evidence) { mode ->
@@ -77,7 +93,10 @@ private object UsbDefaultDump {
         // AOSP emits one entry per set bit. Zero omits the field, between these fields in a full dump.
         if (listOf("current_functions_applied", "screen_locked", "connected", "configured", "host_connected")
                 .any { handler.field(it)?.toBooleanStrictOrNull() == null }) return null
-        val values = handler.values(DEFAULT) ?: return null
+        return mode(handler.values(DEFAULT) ?: return null)
+    }
+
+    fun mode(values: List<String>): Mode? {
         val functions = values.flatMap { it.split(',') }.map { it.trim().lowercase() }
         if (functions.isEmpty() || functions == listOf("none") || functions == listOf("0")) return charging
         val modes = functions.map { labels[it] ?: return null }

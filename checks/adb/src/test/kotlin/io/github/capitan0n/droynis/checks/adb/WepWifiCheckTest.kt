@@ -34,12 +34,12 @@ class WepWifiCheckTest {
     private suspend fun outcome(text: String) = check(Reading.Value(text, source)).run(context)
 
     @Test
-    fun `needs dump only, from Android 12, and opens the saved networks`() {
+    fun `needs dump only, from Android 11, and opens the saved networks`() {
         val spec = check(Reading.Value("", source)).spec
         assertEquals("NETW-3105", spec.id)
         assertEquals(setOf(Grant.DUMP), spec.requires)
         assertEquals(Tier.ADB, spec.requiredTier)
-        assertEquals(31, spec.minSdk)
+        assertEquals(30, spec.minSdk)
         assertEquals(listOf(SettingsActions.WIFI_SAVED_NETWORKS, SettingsActions.WIFI), spec.remediation.settingsActions)
     }
 

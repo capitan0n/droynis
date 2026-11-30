@@ -1,5 +1,6 @@
 package io.github.capitan0n.droynis.checks.adb
 
+import io.github.capitan0n.droynis.checks.base.SystemSettings
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.Check
 import io.github.capitan0n.droynis.core.CheckSpec
@@ -11,49 +12,76 @@ import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
-import io.github.capitan0n.droynis.core.evaluate
 import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.seconds
 
-class PasspointCheck(private val dumpsys: Dumpsys, private val supported: () -> Boolean) : Check {
+class PasspointCheck(
+    private val dumpsys: Dumpsys,
+    private val samsungWifiSettings: SystemSettings? = null,
+    private val supported: () -> Boolean,
+) : Check {
     override val spec = CheckSpec(
         id = "NETW-3107",
         category = Category.NETWORK,
         title = "Hotspot 2.0 (Passpoint)",
-        severity = Severity.INFO,
-        explanation = "Passpoint lets your phone join participating Wi-Fi networks using a saved provider " +
-            "profile. This shows the switch and, when readable for this user, each provider's auto-join setting.",
-        remediation = Remediation("Review Passpoint subscriptions in Wi-Fi settings and remove providers you no longer use.",
-            settingsActions = listOf(SettingsActions.WIFI_SAVED_NETWORKS, SettingsActions.WIFI)),
+        severity = Severity.NOTICE,
+        explanation = "Passpoint lets your phone automatically join participating Wi-Fi networks using trusted " +
+            "provider profiles. Keeping it enabled allows automatic connections through those profiles. " +
+            "Review the switch and any saved providers if you do not use this feature.",
+        remediation = Remediation(
+            "On Samsung, open Wi-Fi › More options (⋮) › Advanced › Hotspot 2.0 and turn it off if you do not use it. " +
+                "On other phones, look for Passpoint in Wi-Fi preferences.",
+            settingsActions = if (samsungWifiSettings != null) {
+                listOf(SettingsActions.SAMSUNG_ADVANCED_WIFI, SettingsActions.WIFI)
+            } else {
+                listOf(SettingsActions.WIFI)
+            },
+            highlightKey = if (samsungWifiSettings != null) "wifi_hotspot20_enable" else null,
+        ),
         requires = setOf(Grant.DUMP),
         timeout = 20.seconds,
-        failsWhen = "never (reports the Passpoint switch and readable provider settings)",
+        failsWhen = "Hotspot 2.0 (Passpoint) is enabled",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
         if (!supported()) return Outcome.unsupported("This device does not advertise Hotspot 2.0 support")
+        val samsung = if (context.sdkInt in 30..32) samsungWifiSettings?.secure("wifi_hotspot20_enable") else null
+        // Samsung stores explicit off/on as 0/1 and carrier defaults off/on as 2/3.
+        val samsungEnabled = when ((samsung as? Reading.Value)?.value?.trim()) {
+            "0", "2" -> false
+            "1", "3" -> true
+            else -> null
+        }
         val dump = dumpsys.dump(WifiMacCheck.SERVICE)
-        return dump.evaluate("Hotspot 2.0", if (dump is Reading.Value) emptyList() else listOf(dump.toEvidence("Wi-Fi service"))) {
-            val lines = dumpLines(it)
-            val enabled = PasspointDump.enabled(lines)
-            val providers = PasspointDump.providers(lines, context.appUid?.div(100_000))
-            val evidence = buildList {
-                add(Evidence("Hotspot 2.0", enabled?.let { on -> if (on) "on" else "off" }, dump.source))
-                add(Evidence("Saved provider profiles", providers?.size?.toString(), dump.source,
-                    note = if (providers == null) "not readable for this profile" else null))
-                providers?.forEach { (domain, autoJoin) ->
-                    add(Evidence("Provider", domain, dump.source, personal = true, note = when (autoJoin) {
-                        true -> "auto-join allowed"
-                        false -> "auto-join off"
-                        null -> "auto-join setting unreadable"
-                    }))
-                }
+        if (dump !is Reading.Value && samsungEnabled == null) {
+            val evidence = listOf(dump.toEvidence("Wi-Fi service")) + listOfNotNull(
+                samsung?.toEvidence("Samsung Hotspot 2.0") { it ?: "not set" },
+            )
+            if (dump is Reading.Unsupported) {
+                return Outcome.unsupported("Hotspot 2.0 is unavailable (${dump.reason})", evidence)
             }
-            when (enabled) {
-                null -> Outcome.unknown("The Hotspot 2.0 switch could not be read", evidence)
-                true -> Outcome.pass("Hotspot 2.0 is on", evidence)
-                false -> Outcome.pass("Hotspot 2.0 is off", evidence)
+            return Outcome.unknown("The Hotspot 2.0 switch could not be read", evidence)
+        }
+        val lines = (dump as? Reading.Value)?.let { dumpLines(it.value) }.orEmpty()
+        val enabled = samsungEnabled ?: PasspointDump.enabled(lines)
+        val switchSource = if (samsungEnabled != null) requireNotNull(samsung).source else dump.source
+        val providers = PasspointDump.providers(lines, context.appUid?.div(100_000))
+        val evidence = buildList {
+            add(Evidence("Hotspot 2.0", enabled?.let { on -> if (on) "on" else "off" }, switchSource))
+            add(Evidence("Saved provider profiles", providers?.size?.toString(), dump.source,
+                note = if (providers == null) "not readable for this profile" else null))
+            providers?.forEach { (domain, autoJoin) ->
+                add(Evidence("Provider", domain, dump.source, personal = true, note = when (autoJoin) {
+                    true -> "auto-join allowed"
+                    false -> "auto-join off"
+                    null -> "auto-join setting unreadable"
+                }))
             }
+        }
+        return when (enabled) {
+            null -> Outcome.unknown("The Hotspot 2.0 switch could not be read", evidence)
+            true -> Outcome.fail("Hotspot 2.0 is on", evidence)
+            false -> Outcome.pass("Hotspot 2.0 is off", evidence)
         }
     }
 }
@@ -70,6 +98,13 @@ internal object PasspointDump {
         for (i in lines.indices) {
             if (lines[i] == "Dump of PasspointManager" && lines.getOrNull(i + 1)?.startsWith("mEnabled: ") == true) {
                 values += lines[i + 1].substringAfter(": ").toBooleanStrictOrNull() ?: return null
+            }
+            if (lines[i] == "Dump of PasspointManager" &&
+                lines.getOrNull(i + 1)?.startsWith("mRequestANQPEnabled ") == true &&
+                lines.getOrNull(i + 2)?.startsWith("mIsPasspointEnabled ") == true &&
+                lines.getOrNull(i + 3) == begin
+            ) {
+                values += lines[i + 2].substringAfter(' ').toBooleanStrictOrNull() ?: return null
             }
             if (lines[i].startsWith("WifiPasspointState ") && lines.getOrNull(i - 1)?.startsWith("WifiScoringState ") == true) {
                 values += lines[i].substringAfter(' ').toBooleanStrictOrNull() ?: return null

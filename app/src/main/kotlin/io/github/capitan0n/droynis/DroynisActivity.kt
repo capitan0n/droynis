@@ -21,8 +21,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.SettingsTarget
@@ -38,6 +47,7 @@ import io.github.capitan0n.droynis.ui.theme.ThemeMode
 class DroynisActivity : ComponentActivity(), AppActions {
 
     private val viewModel: DroynisViewModel by viewModels()
+    private var readyViewModel by mutableStateOf<DroynisViewModel?>(null)
 
     // The Storage Access Framework picks the file, so Droynis needs no storage permission.
     private val createMarkdown = createDocument(ReportFormat.MARKDOWN)
@@ -58,10 +68,26 @@ class DroynisActivity : ComponentActivity(), AppActions {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Created here rather than in the first composition, so the first scan runs while the first
-        // frame is being drawn.
-        val viewModel = viewModel
         setContent {
+            val viewModel = readyViewModel
+            if (viewModel == null) {
+                DroynisTheme(darkTheme = isSystemInDarkTheme()) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                }
+                return@setContent
+            }
+            DisposableEffect(viewModel) {
+                val firstDraw = window.decorView.doOnPreDraw { view ->
+                    view.post {
+                        if (!isDestroyed && !isFinishing) viewModel.startInitialScan()
+                    }
+                }
+                onDispose { firstDraw.removeListener() }
+            }
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val accent by viewModel.accent.collectAsStateWithLifecycle()
             val appIcon by viewModel.appIcon.collectAsStateWithLifecycle()
@@ -94,18 +120,24 @@ class DroynisActivity : ComponentActivity(), AppActions {
                 )
             }
         }
+        // Let Compose paint a first frame before constructing the audit view model.
+        window.decorView.doOnPreDraw { view ->
+            view.post {
+                if (!isDestroyed && !isFinishing) readyViewModel = viewModel
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
         // The user may have allowed or blocked notifications in Settings meanwhile.
-        viewModel.refreshSchedule()
+        readyViewModel?.refreshSchedule()
     }
 
     /** Opened from a scheduled scan's notification: scan again, so the app shows what it says. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(ScanNotifier.EXTRA_RESCAN, false)) viewModel.scan()
+        if (intent.getBooleanExtra(ScanNotifier.EXTRA_RESCAN, false)) readyViewModel?.scan()
     }
 
     override fun scan() = viewModel.scan()
@@ -190,6 +222,13 @@ class DroynisActivity : ComponentActivity(), AppActions {
             Intent(Intent.ACTION_MAIN).setComponent(component)
         } else {
             Intent(target.target)
+        }
+        if (target.target == SettingsActions.SYSTEM_UPDATE) {
+            val updater = packageManager.queryIntentActivities(
+                intent, PackageManager.MATCH_DEFAULT_ONLY or PackageManager.MATCH_SYSTEM_ONLY,
+            ).filter { it.priority > 0 && it.activityInfo?.exported == true }
+                .maxByOrNull { it.priority }?.activityInfo ?: return null
+            intent.setClassName(updater.packageName, updater.name)
         }
         target.highlightKey?.let { key ->
             intent.putExtra(SettingsActions.EXTRA_FRAGMENT_ARG_KEY, key)

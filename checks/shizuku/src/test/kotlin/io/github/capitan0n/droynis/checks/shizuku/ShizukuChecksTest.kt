@@ -12,6 +12,7 @@ import io.github.capitan0n.droynis.checks.base.SystemSettings
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
+import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
 import io.github.capitan0n.droynis.core.Source
 import io.github.capitan0n.droynis.core.Status
@@ -198,10 +199,22 @@ class ShizukuChecksTest {
     }
 
     @Test
-    fun `no always-on vpn is not applicable, and an unreadable one is unknown`() = runTest {
-        assertEquals(Status.UNSUPPORTED, vpn(value(null)).run(context).status)
-        assertEquals(Status.UNSUPPORTED, vpn(value("")).run(context).status)
+    fun `verified absence of an always-on VPN passes and an unreadable setting is unknown`() = runTest {
+        val absent = vpn(value(null)).run(context)
+        assertEquals(Status.PASS, absent.status)
+        assertEquals("No always-on VPN is set", absent.summary)
+        assertEquals(Status.PASS, vpn(value("")).run(context).status)
         assertEquals(Status.UNKNOWN, vpn(Reading.Unavailable("access denied", shellSource)).run(context).status)
+    }
+
+    @Test
+    fun `SIM PIN remediation opens SIM card lock before general security settings`() {
+        val remediation = SimPinCheck(cellular()).spec.remediation
+        val route = SettingsActions.route(remediation.settingsActions, sdkInt = 30)
+        assertEquals(SettingsActions.SIM_CARD_LOCK, route.targets.first().target)
+        assertTrue(route.targets.first().isComponent)
+        assertEquals(SettingsActions.SECURITY, route.targets[1].target)
+        assertTrue("Other security settings › Set up SIM card lock › Lock SIM card" in remediation.text)
     }
 
     @Test

@@ -113,6 +113,14 @@ class KernelHardeningChecksTest {
     }
 
     @Test
+    fun `qualified vendor domain names are accepted and reported`() = runTest {
+        val result = SelinuxDomainsCheck(root(domains = value(inventory("vendor.example-service")))).run(context)
+        assertEquals(Status.FAIL, result.status)
+        assertEquals(Severity.WARNING, result.escalation)
+        assertEquals("vendor.example-service", result.evidence.single { it.label == "Permissive domain" }.value)
+    }
+
+    @Test
     fun `unavailable incomplete and unrecognized domain inventories stay unknown`() = runTest {
         assertEquals(Status.UNKNOWN, SelinuxDomainsCheck(root()).run(context).status)
         for (raw in listOf("", "end", inventory().removeSuffix("end"), inventory().replace("policy=complete", "policy=unknown"),

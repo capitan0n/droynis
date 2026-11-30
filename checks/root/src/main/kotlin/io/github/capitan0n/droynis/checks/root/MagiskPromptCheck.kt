@@ -36,7 +36,13 @@ class MagiskPromptCheck(private val root: RootShellProbe, private val keyguard: 
         if (manager.value != RootManager.MAGISK) return Outcome.unsupported("This check applies to Magisk")
         val version = root.magiskVersion()
         if (version !is Reading.Value || version.value !in 25200..31100) return Outcome.unknown("Unrecognized Magisk prompt model")
-        if (version.value == 31100) return Outcome.unsupported("Magisk 31.1 grants root in advance and has no interactive root prompts")
+        if (version.value == 31100) {
+            return Outcome.unsupported(
+                "Magisk 31.1 grants root in advance. Prompt protections no longer apply",
+                listOf(version.toEvidence("Magisk version") { "31.1" },
+                    Evidence("Interactive root prompts", "removed", version.source, note = "Review grants in APPS-4301")),
+            )
+        }
         if (context.appUid?.div(100_000) != 0) return Outcome.unsupported("Check Magisk's prompts from the owner profile")
 
         val settings = root.magiskSettings()

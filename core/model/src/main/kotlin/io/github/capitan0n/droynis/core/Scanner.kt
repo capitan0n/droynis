@@ -36,8 +36,7 @@ data class ScanContext(
 }
 
 /**
- * Runs checks concurrently and isolates them: a check that throws or exceeds its timeout yields
- * UNKNOWN instead of failing the scan.
+ * Isolates checks so a throw or a timeout yields UNKNOWN instead of failing the scan.
  *
  * Limits of in-process isolation: a blocking binder call cannot be interrupted, so a timed-out
  * check keeps its worker thread until the call returns (the scan does not wait for it). Native
@@ -54,7 +53,19 @@ class Scanner(private val workDispatcher: CoroutineDispatcher = Dispatchers.IO) 
      * would otherwise hold back every result and count its wait as the check's time.
      */
     fun scan(checks: List<Check>, context: ScanContext): Flow<Finding> = channelFlow {
-        for (check in checks) {
+        // Root, Shizuku and ADB checks can all share one blocking root shell. Start each
+        // check's timer only when its turn comes. Base probes can also fall back to that
+        // shell, so start them after the privileged phase on a root scan.
+        val parallel = if (context.capabilities.has(Grant.ROOT)) {
+            val (privileged, base) = checks.partition { it.spec.requiredTier != Tier.BASE }
+            for (check in privileged.sortedByDescending { it.spec.requiredTier }) {
+                send(execute(check, context))
+            }
+            base
+        } else {
+            checks
+        }
+        for (check in parallel) {
             launch { send(execute(check, context)) }
         }
     }.flowOn(workDispatcher)

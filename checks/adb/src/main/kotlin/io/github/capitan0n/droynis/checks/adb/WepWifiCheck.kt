@@ -46,8 +46,7 @@ class WepWifiCheck(private val dumpsys: Dumpsys) : Check {
                 "networks. If you must use one, use a VPN on it.",
             settingsActions = listOf(SettingsActions.WIFI_SAVED_NETWORKS, SettingsActions.WIFI),
         ),
-        // Read with OpenWifiCheck's parser, which needs the security parameters list of Android 12.
-        minSdk = 31,
+        minSdk = 30,
         requires = setOf(Grant.DUMP),
         timeout = 20.seconds,
         failsWhen = "a saved Wi-Fi network uses WEP",
@@ -58,7 +57,7 @@ class WepWifiCheck(private val dumpsys: Dumpsys) : Check {
         if (dump !is Reading.Value) {
             return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
         }
-        val networks = when (val result = SavedNetworksDump.parse(dump.value)) {
+        val networks = when (val result = SavedNetworksDump.parse(dump.value, context.sdkInt)) {
             is SavedNetworksDump.Result.Failed -> return Outcome.unknown(
                 "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
                 listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
@@ -67,15 +66,16 @@ class WepWifiCheck(private val dumpsys: Dumpsys) : Check {
         }
         // Networks apps added for now are not the user's saved networks, as in OpenWifiCheck.
         val saved = networks.filterNot { it.ephemeral }
-        val wep = saved.filter { SavedNetworksDump.TYPE_WEP in it.securityTypes }
+        val wep = saved.filter { it.usesWep == true }
+        val unread = saved.count { it.usesWep == null }
 
         val evidence = buildList {
             add(Evidence("Saved Wi-Fi networks", saved.size.toString(), dump.source))
             add(Evidence("Using WEP", wep.size.toString(), dump.source))
+            if (unread > 0) add(Evidence("WEP status unverified", unread.toString(), dump.source))
             // A network's name can say where you live, work or travel.
             wep.forEach {
-                val note = if (it.autojoin) "joins automatically" else "doesn't join automatically"
-                add(Evidence("WEP network", it.ssid, dump.source, note = note, personal = true))
+                add(Evidence("WEP network", it.ssid, dump.source, note = it.autojoinNote, personal = true))
             }
         }
         if (wep.isNotEmpty()) {
@@ -85,10 +85,10 @@ class WepWifiCheck(private val dumpsys: Dumpsys) : Check {
                 evidence,
             )
         }
-        return if (saved.isEmpty()) {
-            Outcome.pass("No saved Wi-Fi networks", evidence)
-        } else {
-            Outcome.pass("No saved Wi-Fi network uses WEP", evidence)
+        return when {
+            saved.isEmpty() -> Outcome.pass("No saved Wi-Fi networks", evidence)
+            unread > 0 -> Outcome.unknown("Could not rule out WEP for ${count(unread, "saved Wi-Fi network")}", evidence)
+            else -> Outcome.pass("No saved Wi-Fi network uses WEP", evidence)
         }
     }
 }

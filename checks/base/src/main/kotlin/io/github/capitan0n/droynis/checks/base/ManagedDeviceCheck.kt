@@ -28,7 +28,7 @@ class ManagedDeviceCheck(
     override val spec = CheckSpec(
         id = "INTG-1031",
         category = Category.DEVICE_INTEGRITY,
-        title = "Managed by an organization",
+        title = "Not managed by an organization",
         severity = Severity.INFO,
         explanation = "A device owner controls the whole phone: it can install and remove apps, read which " +
             "apps you use, route your traffic, add certificates and erase everything, and settings it locks " +

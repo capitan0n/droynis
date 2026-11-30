@@ -31,10 +31,11 @@ class SimPinCheck(private val cellular: CellularProbe) : Check {
             "email passwords. With the PIN on, the SIM stays locked after every restart until the PIN is " +
             "entered. Most operators ship SIMs with a PIN, but it is easy to turn off.",
         remediation = Remediation(
-            text = "Turn on the SIM card lock (Settings › Security › SIM card lock, or Security & privacy › More " +
-                "security settings; the place varies by vendor) and change the PIN from the one printed on the " +
-                "SIM's card. Keep the PUK code somewhere safe: three wrong PINs lock the SIM until it is entered.",
-            settingsActions = listOf(SettingsActions.SECURITY),
+            text = "On Samsung, open Settings › Security and privacy (or Biometrics and security) › " +
+                "Other security settings › Set up SIM card lock › Lock SIM card. On other phones, search Settings " +
+                "for SIM card lock. If you still use the default PIN, change it after enabling the lock. " +
+                "Keep your carrier's PUK code handy in case the SIM locks after incorrect PIN attempts.",
+            settingsActions = listOf(SettingsActions.SIM_CARD_LOCK, SettingsActions.SECURITY),
         ),
         minSdk = 30,
         requires = setOf(Grant.SHIZUKU),

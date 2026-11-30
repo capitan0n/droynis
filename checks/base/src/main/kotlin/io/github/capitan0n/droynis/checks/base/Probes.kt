@@ -427,6 +427,8 @@ data class BiometricState(
     val strongCode: Int,
     /** The biometric sensors the phone declares (`FEATURE_FINGERPRINT`, `FEATURE_FACE`, `FEATURE_IRIS`). */
     val hardware: Set<BiometricModality>,
+    /** The device can offer camera-based face unlock outside the public biometric API. */
+    val mayHaveUnreportedFaceUnlock: Boolean = false,
 )
 
 interface BiometricProbe {

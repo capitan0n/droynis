@@ -30,7 +30,7 @@
 | INTG-1020 | Storage encryption | Base | Critical | storage is unencrypted, or encrypted only with the default key |
 | INTG-1021 | StrongBox security chip (Android 9+) | Base | Notice | the phone has no StrongBox security chip for keys |
 | INTG-1030 | Advanced Protection (Android 16+) | Base | Info | Advanced Protection is off |
-| INTG-1031 | Managed by an organization | Base | Info | a device or profile owner manages this user, or an organization owns the phone (information only; a warning when the owner came from outside an app store) |
+| INTG-1031 | Not managed by an organization | Base | Info | a device or profile owner manages this user, or an organization owns the phone (information only; a warning when the owner came from outside an app store) |
 | INTG-1040 | Bootloader lock | Base | Critical | the bootloader is unlocked or verified boot isn't passing (hardware key attestation, boot properties as a fallback) |
 | INTG-1041 | OEM unlocking | Base | Notice | the OEM unlocking switch is on (not applicable once the bootloader is unlocked) |
 | INTG-1050 | Root access | Base | Critical | an su binary, a root manager (Magisk, KernelSU, APatch…) or Xposed/LSPosed is found, or Droynis itself was given a root shell |
@@ -67,7 +67,7 @@
 | ACCS-2014 | Unlock required after app pinning | Base | Notice | app pinning is on and unpinning does not require unlocking |
 | ACCS-2015 | Add users from the lock screen | Base | Notice | the lock-screen switch for adding users is on and the profile can add users |
 | ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
-| ACCS-2020 | Remote lock and erase | Base | Notice | no app or known service can lock and erase the phone remotely |
+| ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
 | ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (manual review of Google theft protection) |
 | ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |
 | ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
@@ -166,12 +166,12 @@
 | NETW-3012 | Added system CA certificates | Base | Warning | a CA certificate was added to the system store, which every app trusts (by a root module or a modified system) |
 | NETW-3013 | Active tethering | Base | Info | the phone is sharing a connection (information only) |
 | NETW-3101 | Wi-Fi MAC randomization (Android 10+) | ADB | Notice | the current Wi-Fi connection or a saved network uses the phone's own MAC address |
-| NETW-3102 | Open Wi-Fi networks that join automatically (Android 12+) | ADB | Notice | a saved open, Enhanced Open or WEP network joins automatically |
-| NETW-3103 | Hotspot security (Android 14+) | ADB | Notice | the hotspot has no password (a warning), or doesn't turn off by itself when no device is connected |
-| NETW-3104 | Hidden Wi-Fi networks (Android 12+) | ADB | Notice | a saved Wi-Fi network is hidden, so the phone calls out its name when it looks for Wi-Fi |
-| NETW-3105 | Saved Wi-Fi networks with broken encryption (Android 12+) | ADB | Notice | a saved Wi-Fi network uses WEP |
+| NETW-3102 | Open Wi-Fi networks that join automatically (Android 11+) | ADB | Notice | a saved open, Enhanced Open or WEP network joins automatically |
+| NETW-3103 | Hotspot security (Android 11+) | ADB | Notice | the hotspot has no password (a warning), or doesn't turn off by itself when no device is connected |
+| NETW-3104 | Hidden Wi-Fi networks (Android 11+) | ADB | Notice | a saved Wi-Fi network is hidden, so the phone calls out its name when it looks for Wi-Fi |
+| NETW-3105 | Saved Wi-Fi networks with broken encryption (Android 11+) | ADB | Notice | a saved Wi-Fi network uses WEP |
 | NETW-3106 | Call forwarding | ADB | Warning | a SIM in use forwards all calls to another number |
-| NETW-3107 | Hotspot 2.0 (Passpoint) | ADB | Info | never (reports the Passpoint switch and readable provider settings) |
+| NETW-3107 | Hotspot 2.0 (Passpoint) | ADB | Notice | Hotspot 2.0 (Passpoint) is enabled |
 | NETW-3201 | Always-on VPN lockdown | Shizuku | Notice | an always-on VPN lets traffic out while it is down |
 | NETW-3202 | Mobile network encryption (Android 14+) | Shizuku | Notice | the phone accepts mobile connections without encryption (Require encryption is off) |
 | NETW-3203 | Mobile network security alerts (Android 15+) | Shizuku | Notice | the phone doesn't warn about signs of a fake cell tower (Network notifications are off) |
