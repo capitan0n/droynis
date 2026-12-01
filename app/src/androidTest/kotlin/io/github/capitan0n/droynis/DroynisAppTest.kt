@@ -26,6 +26,7 @@ import io.github.capitan0n.droynis.ui.CHECKS_LIST_TAG
 import io.github.capitan0n.droynis.ui.CHECKS_SEARCH_TAG
 import io.github.capitan0n.droynis.ui.DEVICE_LIST_TAG
 import io.github.capitan0n.droynis.ui.HELP_LIST_TAG
+import io.github.capitan0n.droynis.ui.REPORTS_LIST_TAG
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -87,7 +88,11 @@ class DroynisAppTest {
         compose.onNodeWithContentDescription(text(R.string.net_show_addresses)).assertExists()
 
         compose.onNodeWithText(text(R.string.tab_reports)).performClick()
+        val reports = compose.onNodeWithTag(REPORTS_LIST_TAG)
+        compose.onNodeWithText(text(R.string.report_history_title)).assertExists()
+        reports.performScrollToNode(hasText(text(R.string.tools_report)))
         compose.onNodeWithText(text(R.string.tools_report)).assertExists()
+        reports.performScrollToNode(hasText(text(R.string.tools_schedule)))
         compose.onNodeWithText(text(R.string.tools_schedule)).assertExists()
 
         compose.onNodeWithText(text(R.string.tab_help)).performClick()

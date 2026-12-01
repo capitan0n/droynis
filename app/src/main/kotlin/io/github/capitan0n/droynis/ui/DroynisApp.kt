@@ -138,6 +138,13 @@ interface AppActions {
     /** Whether reports leave out IP addresses, DNS and proxy servers and trusted computers. */
     fun setHidePersonal(hide: Boolean)
 
+    fun setRememberPreviousScan(enabled: Boolean)
+    fun setArchiveScheduledScans(enabled: Boolean)
+    fun saveReportBaseline(name: String, replaceId: String?, scanTime: Long)
+    fun renameReportBaseline(id: String, name: String)
+    fun deleteReportBaseline(id: String)
+    fun exportSavedReport(id: String)
+
     /** Shows Shizuku's own dialog asking the user to allow Droynis. */
     fun requestShizuku()
 
@@ -454,7 +461,7 @@ fun DroynisApp(
                                 },
                             )
                             Tab.DEVICE -> DeviceScreen(state = state, actions = actions)
-                            Tab.REPORTS -> ReportsScreen(state = state, actions = actions)
+                            Tab.REPORTS -> ReportsScreen(state = state, catalog = catalog, actions = actions)
                             Tab.HELP -> HelpScreen(
                                 checkCount = catalog.size,
                                 appVersion = appVersion,

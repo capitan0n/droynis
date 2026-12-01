@@ -53,7 +53,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.capitan0n.droynis"
+        applicationId = "io.github.capitan0n.droynis.report"
         minSdk = 26
         targetSdk = 37
         // Written out: the release workflow and F-Droid read both from this file.

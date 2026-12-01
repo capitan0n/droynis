@@ -52,6 +52,13 @@ class DroynisActivity : ComponentActivity(), AppActions {
     // The Storage Access Framework picks the file, so Droynis needs no storage permission.
     private val createMarkdown = createDocument(ReportFormat.MARKDOWN)
     private val createJson = createDocument(ReportFormat.JSON)
+    private var pendingSavedReportId: String? = null
+    private val createSavedJson =
+        registerForActivityResult(ActivityResultContracts.CreateDocument(ReportFormat.JSON.mimeType)) { uri ->
+            val id = pendingSavedReportId
+            pendingSavedReportId = null
+            if (uri != null && id != null) viewModel.writeSavedReport(uri, id)
+        }
 
     // Android 13+ asks the user before an app may notify; only the scheduled scan's switch asks.
     private val requestNotifications =
@@ -68,6 +75,7 @@ class DroynisActivity : ComponentActivity(), AppActions {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        pendingSavedReportId = savedInstanceState?.getString(STATE_SAVED_REPORT)
         setContent {
             val viewModel = readyViewModel
             if (viewModel == null) {
@@ -128,6 +136,11 @@ class DroynisActivity : ComponentActivity(), AppActions {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_SAVED_REPORT, pendingSavedReportId)
+    }
+
     override fun onResume() {
         super.onResume()
         // The user may have allowed or blocked notifications in Settings meanwhile.
@@ -140,7 +153,7 @@ class DroynisActivity : ComponentActivity(), AppActions {
         if (intent.getBooleanExtra(ScanNotifier.EXTRA_RESCAN, false)) readyViewModel?.scan()
     }
 
-    override fun scan() = viewModel.scan()
+    override fun scan() = viewModel.scan(rememberForReports = true)
 
     override fun refreshTools() = viewModel.refreshTools()
 
@@ -159,6 +172,33 @@ class DroynisActivity : ComponentActivity(), AppActions {
     override fun untrustAll() = viewModel.untrustAll()
 
     override fun setHidePersonal(hide: Boolean) = viewModel.setHidePersonal(hide)
+
+    override fun setRememberPreviousScan(enabled: Boolean) = viewModel.setRememberPreviousScan(enabled)
+
+    override fun setArchiveScheduledScans(enabled: Boolean) = viewModel.setArchiveScheduledScans(enabled)
+
+    override fun saveReportBaseline(name: String, replaceId: String?, scanTime: Long) =
+        viewModel.saveReportBaseline(name, replaceId, scanTime)
+
+    override fun renameReportBaseline(id: String, name: String) = viewModel.renameReportBaseline(id, name)
+
+    override fun deleteReportBaseline(id: String) = viewModel.deleteReportBaseline(id)
+
+    override fun exportSavedReport(id: String) {
+        if (pendingSavedReportId != null) return
+        val name = viewModel.savedReportFileName(id)
+        if (name == null) {
+            viewModel.message(R.string.report_history_export_missing)
+            return
+        }
+        pendingSavedReportId = id
+        try {
+            createSavedJson.launch(name)
+        } catch (_: ActivityNotFoundException) {
+            pendingSavedReportId = null
+            viewModel.message(R.string.report_save_failed)
+        }
+    }
 
     override fun requestShizuku() = viewModel.requestShizuku()
 
@@ -365,6 +405,7 @@ class DroynisActivity : ComponentActivity(), AppActions {
     }
 
     private companion object {
+        const val STATE_SAVED_REPORT = "saved_report_export_id"
         /** `ClipDescription.EXTRA_IS_SENSITIVE` (API 33); the literal also works on older releases. */
         const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
     }

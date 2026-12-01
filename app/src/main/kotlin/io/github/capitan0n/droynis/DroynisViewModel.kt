@@ -15,6 +15,12 @@ import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.Scanner
 import io.github.capitan0n.droynis.core.Trust
+import io.github.capitan0n.droynis.history.ReportBaseline
+import io.github.capitan0n.droynis.history.ReportHistory
+import io.github.capitan0n.droynis.history.ReportHistoryStore
+import io.github.capitan0n.droynis.history.ReportSnapshot
+import io.github.capitan0n.droynis.history.exportFileName
+import io.github.capitan0n.droynis.history.exportJson
 import io.github.capitan0n.droynis.platform.PermissionOverview
 import io.github.capitan0n.droynis.platform.root.RootState
 import io.github.capitan0n.droynis.platform.root.RootStatus
@@ -48,6 +54,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -93,6 +100,14 @@ data class UiState(
     val root: RootStatus? = null,
     /** Reports leave out IP addresses, DNS and proxy servers and trusted computers; on by default. */
     val hidePersonal: Boolean = true,
+    /** Private report history, loaded from disk independently of scheduled scans. */
+    val reportHistory: ReportHistory? = null,
+    val reportHistoryUnavailable: Boolean = false,
+    /** The last completed full foreground scan, and the saved scan it should be compared with. */
+    val currentReportScan: ReportSnapshot? = null,
+    val previousReportScan: ReportSnapshot? = null,
+    /** Original result of the full scan, before any check is re-read or muted from the dashboard. */
+    internal val completedReportResult: ScanResult? = null,
     /** How often Droynis scans in the background; off by default. */
     val schedule: ScanInterval = ScanInterval.OFF,
     /** Every scheduled scan notifies; off by default, and the only thing that asks for the permission. */
@@ -170,6 +185,14 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     /** One-off messages for the snackbar. */
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    private val reportHistoryLoaded = viewModelScope.launch(Dispatchers.IO) {
+        try {
+            ReportHistoryStore.update(application) { it }
+        } catch (_: IOException) {
+            _state.update { if (it.reportHistory == null) it.copy(reportHistoryUnavailable = true) else it }
+        }
+    }
+
     private var scanJob: Job? = null
     private var initialScanStarted = false
 
@@ -196,6 +219,11 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     init {
         platform.root.enabled = prefs.getBoolean(KEY_ROOT, false)
         platform.shizuku.addListener(onShizukuChanged)
+        viewModelScope.launch {
+            ReportHistoryStore.history.filterNotNull().collect { history ->
+                _state.update { it.copy(reportHistory = history, reportHistoryUnavailable = false) }
+            }
+        }
     }
 
     /** Called when the dashboard has drawn, so the first audit does not compete with startup. */
@@ -226,7 +254,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         SharedPlatform.release(platform)
     }
 
-    fun scan() {
+    fun scan(rememberForReports: Boolean = false) {
         val previous = scanJob
         previous?.cancel()
         // Off the main thread from start to end: when the app opens, the main thread is busy drawing
@@ -258,12 +286,39 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
             // Cosmetic only: a scan takes a fraction of a second, too short to see that it ran.
             delay(MIN_VISIBLE_SCAN - started.elapsedNow())
             val findings = catalog.mapNotNull { _state.value.findings[it.id] }
-            _state.update {
-                val index = HardeningIndex.of(findings, it.muted)
-                it.copy(scanning = false, result = ScanResult(context, findings, index))
-            }
+            val result = ScanResult(context, findings, HardeningIndex.of(findings, _state.value.muted))
+            completeReportScan(result, rememberForReports)
             // What the next scheduled scan compares against: the results the user has seen.
             _state.value.result?.let { recordBaseline(it) }
+        }
+    }
+
+    private suspend fun completeReportScan(result: ScanResult, rememberForReports: Boolean) {
+        reportHistoryLoaded.join()
+        val current = ReportSnapshot.of(result)
+        var previous: ReportSnapshot? = null
+        try {
+            ReportHistoryStore.update(getApplication()) { history ->
+                previous = history.latest
+                if (history.rememberPrevious && (rememberForReports || history.latest == null)) {
+                    history.copy(latest = current)
+                } else {
+                    history
+                }
+            }
+        } catch (_: IOException) {
+            if (previous != null || _state.value.reportHistory?.rememberPrevious == true) {
+                message(R.string.report_history_write_failed)
+            }
+        }
+        _state.update {
+            it.copy(
+                scanning = false,
+                result = result.copy(index = HardeningIndex.of(result.findings, it.muted)),
+                currentReportScan = current,
+                previousReportScan = previous.takeIf { ReportHistoryStore.history.value?.rememberPrevious == true },
+                completedReportResult = result,
+            )
         }
     }
 
@@ -461,6 +516,62 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         message(if (hide) R.string.personal_hidden else R.string.personal_included)
     }
 
+    fun setRememberPreviousScan(enabled: Boolean) = editReportHistory { history, state ->
+        if (enabled == history.rememberPrevious) history
+        else history.copy(rememberPrevious = enabled, latest = state.currentReportScan.takeIf { enabled })
+    }
+
+    fun setArchiveScheduledScans(enabled: Boolean) = editReportHistory { history, _ ->
+        history.copy(archiveScheduled = enabled)
+    }
+
+    fun saveReportBaseline(name: String, replaceId: String?, scanTime: Long) =
+        editReportHistory { history, state ->
+            val label = name.trim()
+            val result = state.completedReportResult
+            if (state.scanning || result == null || state.currentReportScan?.scan?.takenAt != scanTime || label.isEmpty() ||
+                label.length > ReportHistory.MAX_NAME_LENGTH
+            ) {
+                message(R.string.report_history_scan_changed)
+                return@editReportHistory history
+            }
+            val baselines = history.baselines
+            val replaceIndex = baselines.indexOfFirst { it.id == replaceId }
+            val slotAvailable = if (replaceId == null) history.hasFreeSlot else replaceIndex >= 0
+            if (!slotAvailable) {
+                message(R.string.report_history_archive_changed)
+                return@editReportHistory history
+            }
+            val facts = reportFacts(state.device ?: platform.build.device())
+            val baseline = ReportBaseline.capture(label, result, facts)
+            history.copy(baselines = if (replaceIndex < 0) baselines + baseline else {
+                baselines.toMutableList().apply { set(replaceIndex, baseline) }
+            })
+        }
+
+    fun renameReportBaseline(id: String, name: String) = editReportHistory { history, _ ->
+        val label = name.trim()
+        if (label.isEmpty() || label.length > ReportHistory.MAX_NAME_LENGTH) history
+        else history.copy(baselines = history.baselines.map { if (it.id == id) it.copy(name = label) else it })
+    }
+
+    fun deleteReportBaseline(id: String) = editReportHistory { history, _ ->
+        history.copy(baselines = history.baselines.filterNot { it.id == id })
+    }
+
+    private fun editReportHistory(change: (ReportHistory, UiState) -> ReportHistory) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ReportHistoryStore.update(getApplication()) { history -> change(history, _state.value) }
+                if (ReportHistoryStore.history.value?.rememberPrevious == false) {
+                    _state.update { it.copy(previousReportScan = null) }
+                }
+            } catch (_: IOException) {
+                message(R.string.report_history_write_failed)
+            }
+        }
+    }
+
     /** The "What's new" dialog was closed: not shown again for this version. */
     fun dismissWhatsNew() {
         WhatsNew.markSeen(prefs)
@@ -510,6 +621,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
             try {
                 val summary = ScheduledScans.runScan(app)
                 when {
+                    summary.archiveWriteFailed -> message(R.string.report_history_write_failed)
                     !schedule.notify -> scheduledResult(summary.score, summary.newIssues)?.let { _messages.tryEmit(it) }
                     !ScanNotifier.canNotify(app) -> message(R.string.schedule_notifications_off)
                 }
@@ -606,16 +718,35 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     /** Writes the report to a document the user picked. */
     fun writeReport(uri: Uri, format: ReportFormat) {
         val text = report(format) ?: return
-        val resolver = getApplication<Application>().contentResolver
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                val bytes = text.toByteArray()
-                // "wt" truncates a file the user picked over; a few document providers only take "w",
-                // which is safe for the new, empty file the picker creates.
-                write(resolver, uri, "wt", bytes) || write(resolver, uri, "w", bytes)
-            }
-            message(if (saved) R.string.report_saved else R.string.report_save_failed)
+            saveReportDocument(uri, text)
         }
+    }
+
+    fun savedReportFileName(id: String): String? =
+        ReportHistoryStore.history.value?.baselines?.firstOrNull { it.id == id }?.exportFileName()
+
+    fun writeSavedReport(uri: Uri, id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                ReportHistoryStore.update(getApplication()) { it }
+                val baseline = ReportHistoryStore.history.value?.baselines?.firstOrNull { it.id == id }
+                if (baseline == null) message(R.string.report_history_export_missing)
+                else saveReportDocument(uri, baseline.exportJson())
+            } catch (_: IOException) {
+                message(R.string.report_save_failed)
+            }
+        }
+    }
+
+    private suspend fun saveReportDocument(uri: Uri, text: String) {
+        val resolver = getApplication<Application>().contentResolver
+        val saved = withContext(Dispatchers.IO) {
+            val bytes = text.toByteArray()
+            // "wt" truncates an existing document, while some providers only accept "w".
+            write(resolver, uri, "wt", bytes) || write(resolver, uri, "w", bytes)
+        }
+        message(if (saved) R.string.report_saved else R.string.report_save_failed)
     }
 
     /** False on any failure: a document provider's own exception must not crash the app. */

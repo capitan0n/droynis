@@ -36,26 +36,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.capitan0n.droynis.R
 import io.github.capitan0n.droynis.ReportFormat
 import io.github.capitan0n.droynis.UiState
+import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.schedule.ScanInterval
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** What leaves the phone or runs later: report export and the scheduled scan. */
+const val REPORTS_LIST_TAG = "reports_list"
+
 @Composable
-fun ReportsScreen(state: UiState, actions: AppActions) {
+fun ReportsScreen(state: UiState, catalog: List<CheckSpec>, actions: AppActions) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag(REPORTS_LIST_TAG),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item { ReportHistoryCard(state, catalog, actions) }
         item { ReportCard(reportReady = state.result != null, hidePersonal = state.hidePersonal, actions = actions) }
         item { ScheduleCard(state, actions) }
     }
@@ -164,6 +168,17 @@ private fun ScheduleCard(state: UiState, actions: AppActions) {
             }
         }
         if (state.schedule == ScanInterval.OFF) return@SectionCard
+        state.reportHistory?.let { history ->
+            Spacer(Modifier.height(6.dp))
+            ScheduleSwitch(
+                title = stringResource(R.string.schedule_archive),
+                summary = stringResource(
+                    if (history.hasFreeSlot) R.string.schedule_archive_body else R.string.schedule_archive_full,
+                ),
+                checked = history.archiveScheduled,
+                onChange = actions::setArchiveScheduledScans,
+            )
+        }
         // Without this, scans that wait for the app to open look like notifications that don't work.
         val heldBack = when {
             state.backgroundRestricted -> R.string.schedule_background_restricted
