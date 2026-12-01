@@ -14,11 +14,8 @@ import io.github.capitan0n.droynis.core.toEvidence
 
 /**
  * Android doesn't let apps read whether Google's or the phone maker's find-my-device service is on,
- * so a PASS needs a device admin that declares both the lock and the erase policy and answers to the
- * owner: a known find-my-device service, an app the user installed, or the device owner (MDM). A
- * preinstalled admin outside that list, such as Samsung's Knox Guard financing lock, may answer to
- * the maker, a carrier or a lender, so it never makes a PASS. A known service that may be on is
- * UNKNOWN, never PASS.
+ * so a PASS needs a known find-my-device service registered as a device admin with both policies.
+ * A generic device admin or device owner may have local lock and wipe powers without remote access.
  */
 class RemoteLockCheck(private val policy: DevicePolicy, private val packages: PackageInventory) : Check {
 
@@ -30,7 +27,8 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
         explanation = "If the phone is lost or stolen, a find-my-device service lets you locate, lock and " +
             "erase it from another device. Android doesn't let apps see whether Google's or the phone " +
             "maker's service is turned on, so Droynis looks for an app allowed to lock and erase the " +
-            "phone, and for the built-in services it knows.",
+            "phone, and for known recovery services. A regular device admin's lock and erase permissions " +
+            "do not establish that you can reach it remotely.",
         remediation = Remediation(
             text = "Turn on your phone's find-my-device service: with Google services, Settings › Google › " +
                 "All services › Find Hub, and Theft protection next to it; on Samsung, Find My Mobile. " +
@@ -38,7 +36,7 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
                 "the phone. Once you have seen it turned on, you can mute this check.",
             settingsActions = listOf(SettingsActions.SECURITY),
         ),
-        failsWhen = "no app or known service can lock and erase the phone remotely",
+        failsWhen = "no known remote recovery service or device admin with lock and erase permissions is detected",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -50,30 +48,29 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
             evidence += admins.toEvidence("Device admins")
             return Outcome.unknown("The list of device admins could not be read", evidence)
         }
-        val installed = (apps as? Reading.Value)?.value?.associateBy { it.packageName }
-
         // A profile owner's "erase" removes only the work profile, not the phone's data.
         val capable = admins.value.filter { it.canLock == true && it.canWipe == true && (it.isDeviceOwner || !it.isProfileOwner) }
-        val yours = capable.filter {
-            it.isDeviceOwner || it.app.packageName in KNOWN_SERVICES || installed?.get(it.app.packageName)?.isSystem == false
+        val recovery = capable.filter {
+            it.app.packageName in KNOWN_SERVICES &&
+                !(it.app.packageName == PLAY_SERVICES && it.app.label.contains("microG", ignoreCase = true))
         }
-        val unclear = capable - yours.toSet()
+        val unclear = capable - recovery.toSet()
         evidence += if (admins.value.isEmpty()) {
             listOf(Evidence("Device admins", "none", admins.source))
         } else {
             admins.value.map { admin ->
-                val owner = if (admin in unclear) "; came with the phone, so it may answer to the maker, a carrier or a lender" else ""
+                val remote = if (admin in unclear) "; remote access unverified" else ""
                 Evidence(
                     "Device admin",
                     "${admin.app.label} (${admin.app.packageName})",
                     admins.source,
-                    note = admin.abilities() + owner,
+                    note = admin.abilities() + remote,
                     packageName = admin.app.packageName,
                 )
             }
         }
-        if (yours.isNotEmpty()) {
-            return Outcome.pass("${yours.map { it.app.label }.joinNames()} can lock and erase this phone", evidence)
+        if (recovery.isNotEmpty()) {
+            return Outcome.pass("${recovery.map { it.app.label }.joinNames()} can lock and erase this phone", evidence)
         }
 
         if (apps !is Reading.Value) {
@@ -104,8 +101,7 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
         }
         if (unclear.isNotEmpty()) {
             return Outcome.unknown(
-                "${unclear.map { it.app.label }.joinNames()} can lock and erase this phone, but came with it: " +
-                    "Droynis can't tell whether it answers to you",
+                "${unclear.map { it.app.label }.joinNames()} can lock and erase this phone locally; remote access is unverified",
                 evidence,
             )
         }
@@ -116,7 +112,7 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
                 evidence,
             )
         }
-        return Outcome.fail("Nothing on this phone can lock or erase it remotely", evidence)
+        return Outcome.fail("No known remote recovery service was found", evidence)
     }
 
     private fun AdminApp.abilities(): String = when {

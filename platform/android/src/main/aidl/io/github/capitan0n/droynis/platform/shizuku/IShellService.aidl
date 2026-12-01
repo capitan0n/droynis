@@ -33,4 +33,7 @@ interface IShellService {
      * UsageDump's format: one line per app, never the events themselves.
      */
     String usage(long sinceMillis) = 6;
+
+    /** USB functions saved for screen unlock, independent of the current connection. */
+    String usbDefault() = 7;
 }

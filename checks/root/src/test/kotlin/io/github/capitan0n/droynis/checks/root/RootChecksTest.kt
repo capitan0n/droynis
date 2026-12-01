@@ -32,6 +32,7 @@ class RootChecksTest {
 
     private class FakeRoot(
         var keys: Reading<String?> = Reading.Value(null, Source("su")),
+        var wifiKeystore: Reading<String?> = Reading.Value(null, Source("su")),
         var modules: Reading<String> = Reading.Value("", Source("su")),
         var manager: Reading<RootManager> = Reading.Value(RootManager.MAGISK, Source("su")),
         var policies: Reading<String> = Reading.Value("", Source("su")),
@@ -47,6 +48,7 @@ class RootChecksTest {
         var quickShare: Reading<String?> = Reading.Value(null, Source("su")),
     ) : RootShellProbe {
         override fun adbKeys() = keys
+        override fun adbWifiKeystore() = wifiKeystore
         override fun modules() = modules
         override fun manager() = manager
         override fun magiskVersion() = version
@@ -58,6 +60,8 @@ class RootChecksTest {
         override fun magiskStrings() = strings
         override fun bootScripts() = bootScripts
         override fun tempFiles() = tempFiles
+        override fun aslr() = Reading.Unavailable("unused", Source("test"))
+        override fun permissiveDomains() = Reading.Unavailable("unused", Source("test"))
         override fun procNet(table: ProcNet) = net.getValue(table)
         override fun premiumSmsPolicy() = premiumSms
         override fun quickShareSettings() = quickShare
@@ -84,7 +88,11 @@ class RootChecksTest {
         ).map { it.spec }
 
         assertEquals(
-            listOf("INTG-1301", "INTG-1302", "INTG-1303", "ACCS-2301", "ACCS-2302", "APPS-4301", "APPS-4302", "APPS-4303", "APPS-4304", "NETW-3301", "NETW-3302"),
+            listOf(
+                "INTG-1301", "INTG-1302", "INTG-1303", "INTG-1304", "INTG-1305",
+                "ACCS-2301", "ACCS-2302", "ACCS-2303",
+                "APPS-4301", "APPS-4302", "APPS-4303", "APPS-4304", "NETW-3301", "NETW-3302",
+            ),
             specs.map { it.id },
         )
         assertEquals(setOf(Tier.ROOT), specs.map { it.requiredTier }.toSet())
@@ -97,12 +105,56 @@ class RootChecksTest {
         val outcome = TrustedComputersCheck(root).run(context)
 
         assertEquals(Status.FAIL, outcome.status)
-        assertEquals("2 computers are trusted for USB debugging: alexandros@manjaro and a computer without a name", outcome.summary)
+        assertEquals("2 computers have saved ADB authorization: alexandros@manjaro and a computer without a name", outcome.summary)
         assertEquals("fingerprint 69:3E:9A:F8:4D:3D:FC:C7:1E:64:0E:00:5B:DC:5E:2E", outcome.evidence[1].note)
 
         assertEquals(Status.PASS, TrustedComputersCheck(FakeRoot(keys = v(null))).run(context).status)
         assertEquals(Status.PASS, TrustedComputersCheck(FakeRoot(keys = v("\n"))).run(context).status)
         assertEquals(Status.UNKNOWN, TrustedComputersCheck(FakeRoot(keys = Reading.Unavailable("denied", source))).run(context).status)
+    }
+
+    @Test
+    fun `wireless debugging counts unique access points and marks their addresses as personal`() = runTest {
+        val text = """
+            <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+            <keyStore version="1">
+                <adbKey key="AAAA example@host" lastConnection="42" />
+                <wifiAP bssid="12:34:56:78:9A:BC" />
+                <wifiAP bssid="12:34:56:78:9a:bc" />
+                <wifiAP bssid='12:34:56:78:9a:bd'></wifiAP>
+            </keyStore>
+        """.trimIndent()
+        val outcome = WirelessDebuggingNetworksCheck(FakeRoot(wifiKeystore = v(text))).run(context)
+
+        assertEquals(Status.FAIL, outcome.status)
+        assertEquals("2 Wi-Fi access points are trusted for wireless debugging", outcome.summary)
+        assertEquals(listOf("12:34:56:78:9a:bc", "12:34:56:78:9a:bd"), outcome.evidence.filter { it.personal }.map { it.value })
+        assertTrue(outcome.evidence.none { it.value.orEmpty().contains("example@host") })
+    }
+
+    @Test
+    fun `wireless debugging distinguishes an empty allowlist from an unreadable keystore`() = runTest {
+        val root = FakeRoot()
+        val check = WirelessDebuggingNetworksCheck(root)
+        assertEquals(30, check.spec.minSdk)
+        assertEquals(Status.PASS, check.run(context).status)
+        root.wifiKeystore = v("""<keyStore version="1"><adbKey key="AAAA" lastConnection="42" /></keyStore>""")
+        assertEquals(Status.PASS, check.run(context).status)
+        root.wifiKeystore = Reading.Unavailable("denied", source)
+        assertEquals(Status.UNKNOWN, check.run(context).status)
+
+        val unrecognized = listOf(
+            "",
+            """<keyStore version="2" />""",
+            """<keyStore version="1"><wifiAP bssid="invalid" /></keyStore>""",
+            """<keyStore version="1"><wifiAP bssid="12:34:56:78:9a:bc" />""",
+            """<keyStore version="1"><adbKey><wifiAP bssid="12:34:56:78:9a:bc" /></adbKey></keyStore>""",
+            """<!DOCTYPE keyStore SYSTEM "file:///example"><keyStore version="1" />""",
+        )
+        for (text in unrecognized) {
+            root.wifiKeystore = v(text)
+            assertEquals(Status.UNKNOWN, check.run(context).status)
+        }
     }
 
     @Test
@@ -161,7 +213,9 @@ class RootChecksTest {
         assertEquals(Status.UNSUPPORTED, check.run(context).status)
         root.version = v(31100)
         root.tapjack = v(true)
-        assertEquals(Status.UNSUPPORTED, check.run(context).status)
+        val modern = check.run(context)
+        assertEquals(Status.UNSUPPORTED, modern.status)
+        assertEquals("removed", modern.evidence.single { it.label == "Interactive root prompts" }.value)
         root.version = v(30700)
         root.tapjack = v(false)
         assertEquals(Status.FAIL, check.run(context).status)
@@ -189,10 +243,12 @@ class RootChecksTest {
         assertEquals(Status.FAIL, partial.status)
         assertEquals(io.github.capitan0n.droynis.core.Severity.INFO, check.spec.severity)
         assertTrue(partial.summary.contains("2 enabled LSPosed modules"))
-        assertEquals("Selected: System Framework (system), Termux (com.termux)",
+        assertEquals("Configured to affect: System Framework (system), Termux (com.termux)",
             partial.evidence.single { it.packageName == "org.example.mod" }.note)
         assertEquals("no targets selected for this profile", partial.evidence.last().note)
         root.lsp = v("policy=allowed\n$rows\nend")
+        assertEquals(Status.PASS, check.run(context).status)
+        root.lsp = v("policy=allowed\nframework=LSPosed\n$rows\nend")
         assertEquals(Status.PASS, check.run(context).status)
         root.lsp = v("policy=unknown\nend")
         assertEquals(Status.UNKNOWN, check.run(context).status)
@@ -200,6 +256,69 @@ class RootChecksTest {
         assertTrue(check.run(context).summary.contains("policy test failed"))
         for (raw in listOf("policy=allowed\ninventory=unknown\nend", "policy=allowed\n$rows",
                 "policy=allowed\nmodule\tbad/package\tsystem\nend", "unrecognized installation")) {
+            root.lsp = v(raw)
+            assertEquals(Status.UNKNOWN, check.run(context).status)
+        }
+    }
+
+    @Test
+    fun `mixed hooking installations report their configuration without assigning shared scopes`() = runTest {
+        val root = FakeRoot().apply { lsp = v("mixed\ttrue\tfalse") }
+        val result = LSPosedCheck(root, packages).run(context)
+        assertEquals(Status.UNKNOWN, result.status)
+        assertEquals("configured as enabled", result.evidence.single { it.label == "LSPosed" }.value)
+        assertEquals("configured as disabled", result.evidence.single { it.label == "Vector" }.value)
+        assertNull(result.evidence.single { it.label == "Module scopes" }.value)
+    }
+
+    @Test
+    fun `mixed hooking installations list shared scopes and apply only the enabled LSPosed policy test`() = runTest {
+        val root = FakeRoot()
+        val check = LSPosedCheck(root, packages)
+        val module = "module\torg.example.mod\tcom.termux"
+        root.lsp = v("policy=allowed\nmixed\ttrue\tfalse\n$module\nend")
+        val outcome = check.run(context)
+        assertEquals(Status.PASS, outcome.status)
+        assertEquals("configured as enabled", outcome.evidence.single { it.label == "LSPosed" }.value)
+        assertEquals("configured as disabled", outcome.evidence.single { it.label == "Vector" }.value)
+        assertEquals("Shared configuration", outcome.evidence.single { it.label == "Module scopes" }.value)
+        assertEquals("Configured to affect: Termux (com.termux)",
+            outcome.evidence.single { it.packageName == "org.example.mod" }.note)
+
+        root.lsp = v("policy=denied\nmixed\ttrue\tfalse\n$module\nend")
+        assertEquals(Status.FAIL, check.run(context).status)
+        root.lsp = v("policy=not-applicable\nmixed\tfalse\ttrue\n$module\nend")
+        assertEquals(Status.PASS, check.run(context).status)
+        root.lsp = v("policy=disabled\nmixed\tfalse\tfalse\n$module\nend")
+        assertEquals(Status.PASS, check.run(context).status)
+
+        root.lsp = v("policy=allowed\nmixed\ttrue\ttrue\n$module\nend")
+        val bothEnabled = check.run(context)
+        assertEquals(Status.UNKNOWN, bothEnabled.status)
+        assertEquals("Shared configuration", bothEnabled.evidence.single { it.label == "Module scopes" }.value)
+        root.lsp = v("policy=allowed\nmixed\ttrue\tfalse\ninventory=unknown\nend")
+        val unreadable = check.run(context)
+        assertEquals(Status.UNKNOWN, unreadable.status)
+        assertEquals("configured as enabled", unreadable.evidence.single { it.label == "LSPosed" }.value)
+        assertNull(unreadable.evidence.single { it.label == "Module scopes" }.value)
+    }
+
+    @Test
+    fun `Vector lists saved scope without applying the LSPosed policy test`() = runTest {
+        val root = FakeRoot()
+        val check = LSPosedCheck(root, packages)
+        root.lsp = v("policy=not-applicable\nframework=Vector\nmodule\torg.example.mod\tcom.termux\nend")
+        val outcome = check.run(context)
+        assertEquals(Status.PASS, outcome.status)
+        assertTrue(outcome.summary.contains("1 enabled Vector module"))
+        assertEquals("Vector", outcome.evidence.first().value)
+        assertEquals("not applicable to Vector", outcome.evidence[1].value)
+        assertEquals("Configured to affect: Termux (com.termux)", outcome.evidence.last().note)
+        root.lsp = v("policy=disabled\nframework=Vector\nmodule\torg.example.mod\tcom.termux\nend")
+        assertTrue(check.run(context).summary.contains("framework configured as disabled"))
+        for (raw in listOf("policy=not-applicable\nframework=Vector\ninventory=unknown\nend",
+                "policy=allowed\nframework=Vector\nend", "policy=not-applicable\nframework=LSPosed\nend",
+                "policy=not-applicable\nframework=Other\nend", "policy=not-applicable\nframework=Vector")) {
             root.lsp = v(raw)
             assertEquals(Status.UNKNOWN, check.run(context).status)
         }

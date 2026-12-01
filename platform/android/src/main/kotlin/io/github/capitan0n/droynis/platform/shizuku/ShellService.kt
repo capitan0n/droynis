@@ -3,6 +3,7 @@ package io.github.capitan0n.droynis.platform.shizuku
 import android.os.ParcelFileDescriptor
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
+import io.github.capitan0n.droynis.platform.root.RootConfigReader
 import java.io.IOException
 import java.io.Reader
 import java.util.concurrent.TimeUnit
@@ -41,6 +42,15 @@ class ShellService : IShellService.Stub() {
     override fun selinuxMode(): String = run(listOf(GETENFORCE)).trim()
 
     override fun telephony(): String = TelephonyReader.read()
+
+    override fun usbDefault(): String = try {
+        RootConfigReader.readUsbDefault()
+    } catch (e: ReflectiveOperationException) {
+        val cause = e.cause ?: e
+        throw IllegalStateException("could not read saved USB functions: ${cause.javaClass.simpleName}")
+    } catch (e: LinkageError) {
+        throw IllegalStateException("the USB service getter is unavailable")
+    }
 
     override fun usage(sinceMillis: Long): String {
         require(sinceMillis >= 0) { "invalid start time" }
@@ -147,10 +157,12 @@ class ShellService : IShellService.Stub() {
         val DUMPSYS_COMMANDS = mapOf(
             "appops" to listOf("appops"),
             "trust" to listOf("trust"),
+            "usb" to listOf("usb"),
             "wifi" to listOf("wifi"),
             "print" to listOf("print"),
             "media_projection" to listOf("media_projection"),
             "sensor_privacy" to listOf("sensor_privacy"),
+            "notification --zen" to listOf("notification", "--zen"),
             "tethering" to listOf("tethering"),
             "connectivity tethering" to listOf("connectivity", "tethering"),
             "activity services" to listOf("activity", "services"),

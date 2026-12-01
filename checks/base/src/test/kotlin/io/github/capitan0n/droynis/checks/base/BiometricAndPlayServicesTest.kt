@@ -53,6 +53,16 @@ class BiometricAndPlayServicesTest {
     }
 
     @Test
+    fun `documented camera face unlock prevents a pass when public features omit it`() = runTest {
+        val state = (biometrics(NONE_ENROLLED, NONE_ENROLLED, FINGERPRINT) as Reading.Value)
+            .value.copy(mayHaveUnreportedFaceUnlock = true)
+        val outcome = biometric(value(state))
+
+        assertEquals(Status.UNKNOWN, outcome.status)
+        assertTrue("Face recognition" in outcome.summary)
+    }
+
+    @Test
     fun `no rated sensor is N-A, but face hardware without one is a hidden Class 1 face unlock`() = runTest {
         assertEquals(Status.UNSUPPORTED, biometric(biometrics(NO_HARDWARE, NO_HARDWARE)).status)
 

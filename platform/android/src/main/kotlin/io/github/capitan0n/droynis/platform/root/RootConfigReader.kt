@@ -3,6 +3,9 @@ package io.github.capitan0n.droynis.platform.root
 import android.annotation.SuppressLint
 import android.content.res.AssetManager
 import android.database.sqlite.SQLiteDatabase
+import android.hardware.usb.UsbManager
+import android.os.Build
+import android.os.IBinder
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -27,6 +30,8 @@ object RootConfigReader {
         try {
             when (args.firstOrNull()) {
                 "lsposed" -> readLSPosed(user)
+                "usb" -> println(readUsbDefault())
+                "hotspot" -> println(readHotspotConfiguration())
                 "tapjack" -> {
                     val pkg = args.getOrNull(2) ?: exitProcess(1)
                     require(pkg.contains('.') && LSPosedCheck.PACKAGE.matches(pkg))
@@ -50,6 +55,66 @@ object RootConfigReader {
         exitProcess(0)
     }
 
+    internal fun readUsbDefault(): String {
+        val mask = readService("usb", "android.hardware.usb.IUsbManager", "getScreenUnlockedFunctions") as Long
+        if (mask == 0L) return "none"
+        var remaining = mask
+        val modes = mutableListOf<String>()
+        for (name in listOf("MTP", "PTP", "RNDIS", "NCM", "MIDI")) {
+            val bit = try {
+                UsbManager::class.java.getField("FUNCTION_$name").getLong(null)
+            } catch (_: NoSuchFieldException) {
+                continue
+            }
+            if (remaining and bit != 0L) {
+                modes += name
+                remaining = remaining and bit.inv()
+            }
+        }
+        return if (remaining == 0L) modes.joinToString(",") else "unknown"
+    }
+
+    private fun readHotspotConfiguration(): String {
+        val config = readService("wifi", "android.net.wifi.IWifiManager", "getSoftApConfiguration")
+            ?: error("no saved hotspot configuration")
+        val type = config.javaClass
+        val security = type.getMethod("getSecurityType").invoke(config) as Int
+        // Only the presence of a passphrase leaves this process.
+        val hasPassword = !(type.getMethod("getPassphrase").invoke(config) as String?).isNullOrEmpty()
+        val autoShutdown = type.getMethod("isAutoShutdownEnabled").invoke(config) as Boolean
+        val timeout = type.getMethod("getShutdownTimeoutMillis").invoke(config) as Long
+        val samsungDefault = if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+            samsungHotspotDefaultMinutes()
+        } else {
+            null
+        }
+        return "$security\t$hasPassword\t$autoShutdown\t$timeout\t${samsungDefault ?: "?"}"
+    }
+
+    private fun samsungHotspotDefaultMinutes(): Int? = try {
+        val csc = Class.forName("com.samsung.android.feature.SemCscFeature")
+        val instance = csc.getMethod("getInstance").invoke(null)
+        // Samsung's idle timer reads this carrier setting in seconds with a 20-minute default.
+        val seconds = csc.getMethod("getInteger", String::class.java, Int::class.javaPrimitiveType)
+            .invoke(instance, "CscFeature_Wifi_ConfigMobileApDefaultTimeOut", 1200) as Int
+        seconds.takeIf { it >= 0 }?.div(60)
+    } catch (_: ReflectiveOperationException) {
+        null
+    } catch (_: LinkageError) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
+
+    private fun readService(name: String, interfaceName: String, getter: String): Any? {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+            .invoke(null, name) as? IBinder ?: error("service unavailable")
+        val api = Class.forName(interfaceName)
+        val manager = Class.forName("$interfaceName\$Stub").getMethod("asInterface", IBinder::class.java)
+            .invoke(null, binder)
+        return api.getMethod(getter).invoke(manager)
+    }
+
     // Only ENOENT means missing. An unreadable or incompatible layout must never become an empty result.
     private fun exists(path: String): Boolean = try {
         Os.stat(path)
@@ -60,15 +125,28 @@ object RootConfigReader {
     }
 
     private fun readLSPosed(user: Int) {
-        val installs = listOf("$MODULES/zygisk_lsposed", "$MODULES/riru_lsposed").filter(::exists)
+        val installs = listOf("$MODULES/zygisk_lsposed", "$MODULES/riru_lsposed", "$MODULES/zygisk_vector").filter(::exists)
         if (installs.isEmpty()) {
             println(if (exists(DATABASE)) "unrecognized installation" else "absent")
             return
         }
-        val disabled = installs.all { exists("$it/disable") }
-        println("policy=" + if (disabled) "disabled" else policyTest())
+        val vectorPath = "$MODULES/zygisk_vector"
+        val vector = vectorPath in installs
+        val enabled = installs.filterNot { exists("$it/disable") }
+        val lsposedEnabled = enabled.any { it != vectorPath }
+        println("policy=" + when {
+            lsposedEnabled -> policyTest()
+            vectorPath in enabled -> "not-applicable"
+            else -> "disabled"
+        })
+        if (vector && installs.size > 1) {
+            println("mixed\t$lsposedEnabled\t${vectorPath in enabled}")
+        } else {
+            println("framework=" + if (vector) "Vector" else "LSPosed")
+        }
         val rows = try {
-            moduleScopes(user, DATABASE)
+            // Vector's reader also accepts the older LSPosed schema versions in the shared file.
+            moduleScopes(user, DATABASE, vector)
         } catch (_: Exception) {
             null
         }
@@ -91,12 +169,13 @@ object RootConfigReader {
         "unknown"
     }
 
-    internal fun moduleScopes(user: Int, database: String): List<String>? {
+    internal fun moduleScopes(user: Int, database: String, vector: Boolean = false): List<String>? {
         // A no-op corruption handler prevents Android's default handler deleting another app's database.
         val flags = SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
         return SQLiteDatabase.openDatabase(database, null, flags) { _ -> }.use { db ->
             val schema = db.version
-            if (schema !in 1..4) return null
+            // Vector schema 5 moves auto-inclusion settings; the saved scope columns are unchanged.
+            if (schema !in 1..(if (vector) 5 else 4)) return null
             // Modules are enabled globally. On secondary profiles expose only modules scoped to that profile.
             val sql = """SELECT m.module_pkg_name, s.app_pkg_name FROM modules AS m
                 LEFT JOIN scope AS s ON s.mid = m.mid AND s.user_id = ?

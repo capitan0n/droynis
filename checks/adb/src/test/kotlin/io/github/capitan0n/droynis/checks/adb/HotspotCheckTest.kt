@@ -1,5 +1,7 @@
 package io.github.capitan0n.droynis.checks.adb
 
+import io.github.capitan0n.droynis.checks.base.SystemSettings
+import io.github.capitan0n.droynis.core.Capabilities
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Outcome
 import io.github.capitan0n.droynis.core.Reading
@@ -23,21 +25,70 @@ class HotspotCheckTest {
     private val source = Source("dumpsys wifi", Grant.DUMP)
     private val context = ScanContext(ZonedDateTime.of(2026, 11, 2, 12, 0, 0, 0, ZoneOffset.UTC), sdkInt = 37)
 
-    private fun check(dump: Reading<String>) = HotspotCheck(
+    private fun check(
+        dump: Reading<String>,
+        saved: Reading<HotspotDump.Hotspot> = Reading.Unavailable("unreadable", source),
+        samsung: SystemSettings? = null,
+    ) = HotspotCheck(
         object : Dumpsys {
             override fun dump(service: String, vararg args: String) = dump.also { assertEquals("wifi", service) }
         },
+        hotspotConfigurationFromRoot = { saved },
+        samsungWifiSettings = samsung,
     )
 
     private suspend fun outcome(text: String): Outcome = check(Reading.Value(text, source)).run(context)
 
     @Test
-    fun `needs dump only, from Android 14`() {
+    fun `declares an ADB-tier check from Android 11`() {
         val spec = check(Reading.Value("", source)).spec
         assertEquals("NETW-3103", spec.id)
         assertEquals(setOf(Grant.DUMP), spec.requires)
         assertEquals(Tier.ADB, spec.requiredTier)
-        assertEquals(34, spec.minSdk)
+        assertEquals(30, spec.minSdk)
+    }
+
+    @Test
+    fun `Android 11 evaluates the saved root configuration independently of active tethering`() = runTest {
+        val android11 = context.copy(sdkInt = 30)
+        val root = android11.copy(capabilities = Capabilities(setOf(Grant.ROOT)))
+        val savedSource = Source("saved hotspot settings", Grant.ROOT)
+        val unavailableDump = Reading.Unavailable("saved settings absent from dump", source)
+        val secure = HotspotDump.Hotspot(HotspotDump.WPA2_PSK, true, true, -1)
+        val open = secure.copy(securityType = HotspotDump.OPEN, hasPassword = false)
+
+        val passing = check(unavailableDump, Reading.Value(secure, savedSource)).run(root)
+        assertEquals(Status.PASS, passing.status)
+        assertEquals(savedSource, passing.evidence.first().source)
+        assertEquals(Status.FAIL, check(unavailableDump, Reading.Value(open, savedSource)).run(root).status)
+        assertEquals(Status.UNKNOWN, check(unavailableDump).run(root).status)
+        assertEquals(Status.UNSUPPORTED, check(unavailableDump, Reading.Value(secure, savedSource)).run(android11).status)
+    }
+
+    @Test
+    fun `Samsung idle timeout takes effect even with the framework timer off`() = runTest {
+        val legacy = context.copy(sdkInt = 30, capabilities = Capabilities(setOf(Grant.ROOT)))
+        val samsungSource = Source("Samsung secure settings")
+        val framework = HotspotDump.Hotspot(HotspotDump.WPA2_PSK, true, false, -1)
+        suspend fun run(minutes: String?, config: HotspotDump.Hotspot = framework): Outcome {
+            val samsung = singleSecureSetting("wifi_ap_timeout_setting", Reading.Value(minutes, samsungSource))
+            return check(Reading.Unavailable("not in dump", source), Reading.Value(config, source), samsung).run(legacy)
+        }
+
+        val enabled = run("20")
+        assertEquals(Status.PASS, enabled.status)
+        assertEquals("after 20 minutes with no device connected", enabled.evidence.last().note)
+        assertEquals(samsungSource, enabled.evidence.last().source)
+        assertEquals(Status.FAIL, run("0").status)
+        assertEquals(Status.UNKNOWN, run(null).status)
+        assertEquals(Status.UNKNOWN, run("-1").status)
+        val carrierDefault = framework.copy(samsungDefaultMinutes = 20)
+        assertEquals(Status.PASS, run(null, carrierDefault).status)
+        assertEquals("after 20 minutes with no device connected", run(null, carrierDefault).evidence.last().note)
+        assertEquals(Status.FAIL, run("0", carrierDefault).status)
+        assertEquals(Status.UNKNOWN, run("-1", carrierDefault).status)
+        assertEquals(Status.PASS, run("0", framework.copy(autoShutdown = true)).status)
+        assertEquals(Severity.WARNING, run(null, framework.copy(securityType = HotspotDump.OPEN, hasPassword = false)).escalation)
     }
 
     @Test

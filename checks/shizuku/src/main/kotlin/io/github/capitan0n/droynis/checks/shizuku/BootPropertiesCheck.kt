@@ -1,6 +1,9 @@
 package io.github.capitan0n.droynis.checks.shizuku
 
+import io.github.capitan0n.droynis.checks.base.AttestationProbe
+import io.github.capitan0n.droynis.checks.base.SecurityLevel
 import io.github.capitan0n.droynis.checks.base.SystemProperties
+import io.github.capitan0n.droynis.checks.base.VerifiedBootState
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.Check
 import io.github.capitan0n.droynis.core.CheckSpec
@@ -11,18 +14,14 @@ import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.Severity
-import io.github.capitan0n.droynis.core.evaluate
+import io.github.capitan0n.droynis.core.Source
+import kotlin.time.Duration.Companion.seconds
 
-/**
- * Compares the security-relevant `ro.boot.*` properties apps read against the real values the
- * bootloader passed on the kernel command line. They are set from the command line at boot and
- * always match on an untouched phone; a boot-time spoofer (Magisk's `resetprop`, a Play-Integrity
- * module) rewrites the properties to hide an unlocked bootloader, but can't touch the command line,
- * so a mismatch is a sign of exactly that.
- */
+/** Compares properties with kernel boot parameters or the boot state reported by Android Keystore. */
 class BootPropertiesCheck(
     private val shell: PrivilegedShell,
     private val properties: SystemProperties,
+    private val attestation: AttestationProbe,
 ) : Check {
 
     override val spec = CheckSpec(
@@ -30,64 +29,95 @@ class BootPropertiesCheck(
         category = Category.DEVICE_INTEGRITY,
         title = "Spoofed boot properties",
         severity = Severity.WARNING,
-        explanation = "Android copies the bootloader's state into ro.boot.* properties at boot: whether the " +
-            "bootloader is unlocked, whether verified boot passed, and on Samsung whether the Knox warranty " +
-            "fuse is blown. Modules that hide root rewrite these to look clean, which lets other apps trust a " +
-            "phone whose bootloader is actually open. The kernel command line keeps the real values, and only " +
-            "a shell can read it.",
+        explanation = "Android exposes bootloader lock and verified boot in ro.boot.* properties. " +
+            "Droynis compares those properties and Samsung's Knox warranty bit with the kernel command line. " +
+            "When the kernel cannot provide a comparison, Android Keystore can report bootloader lock and verified boot.",
         remediation = Remediation(
-            text = "A mismatch means a module is faking the bootloader state. Decide whether you want that: it " +
-                "is how some apps are made to trust a rooted phone. To see the true state, remove the " +
-                "props-spoofing module (often a Play Integrity or \"MagiskHide props\" module) and scan again; " +
-                "the real values are what the kernel command line shows here.",
+            text = "Review the two values shown for each disagreement. If you have a module that changes " +
+                "boot properties, disable it and scan again.",
         ),
         requires = setOf(Grant.SHIZUKU),
-        failsWhen = "a security-relevant ro.boot.* property differs from the kernel command line (a props spoofer)",
+        timeout = 20.seconds,
+        failsWhen = "a boot property disagrees with the kernel command line or Android Keystore",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
         val cmdline = shell.kernelCmdline()
         val props = properties.all()
-        val propMap = (props as? Reading.Value)?.value.orEmpty()
+        val reads = listOf(
+            Evidence("Kernel command line", (cmdline as? Reading.Value)?.let { "read" }, cmdline.source, note = readNote(cmdline)),
+            Evidence("Boot properties (getprop)", (props as? Reading.Value)?.let { "read" }, props.source, note = readNote(props)),
+        )
+        if (props !is Reading.Value) return Outcome.unknown("Could not read the boot properties", reads)
 
-        return cmdline.evaluate("The kernel command line", evidenceFor(cmdline, props, emptyList())) { raw ->
-            if (props !is Reading.Value) {
-                return@evaluate Outcome.unknown("The boot properties could not be read to compare them", evidenceFor(cmdline, props, emptyList()))
-            }
-            val kernel = KernelCmdline.parse(raw)
-            val compared = BOOT_KEYS.mapNotNull { key ->
-                val onKernel = kernel["$ANDROIDBOOT$key"]?.trim()
-                val onProps = propMap["$RO_BOOT$key"]?.trim()
-                if (onKernel != null && onProps != null) Compared(key, onProps, onKernel) else null
-            }
-            val evidence = evidenceFor(cmdline, props, compared)
-            val mismatches = compared.filter { !it.value.equals(it.kernel, ignoreCase = true) }
-            when {
-                mismatches.isNotEmpty() -> Outcome.fail(
-                    "Boot state apps see is faked: ${mismatches.joinToString("; ") { "${it.label} shows ${it.value} but the kernel says ${it.kernel}" }}",
-                    evidence,
-                )
-                compared.isNotEmpty() -> Outcome.pass("Boot properties match the kernel command line", evidence)
-                // The command line was read but held none of the keys (some phones move them to /proc/bootconfig).
-                else -> Outcome.unknown("The kernel command line held none of the boot keys to compare", evidence)
-            }
+        val kernel = (cmdline as? Reading.Value)?.let { KernelCmdline.parse(it.value) }.orEmpty()
+        val compared = BOOT_KEYS.mapNotNull { key ->
+            val fromKernel = kernel["$ANDROIDBOOT$key"]?.trim()?.takeIf { it.isNotEmpty() }
+            val fromProps = props.value["$RO_BOOT$key"]?.trim()?.takeIf { it.isNotEmpty() }
+            if (fromKernel != null && fromProps != null) Comparison(key, fromProps, fromKernel) else null
+        }
+        if (compared.isEmpty()) return compareKeystore(props.value, reads, cmdline)
+
+        val evidence = compared.map { it.evidence(cmdline.source, "$ANDROIDBOOT${it.key}") }
+        val mismatches = compared.filter { !it.agrees }
+        return if (mismatches.isEmpty()) {
+            Outcome.pass("Boot properties match the kernel command line", evidence)
+        } else {
+            Outcome.fail("Boot properties disagree with the kernel: " +
+                mismatches.joinToString(", ") { "${it.label} shows ${it.value} but the kernel says ${it.reference}" }, evidence)
         }
     }
 
-    private fun evidenceFor(cmdline: Reading<String>, props: Reading<Map<String, String>>, compared: List<Compared>): List<Evidence> {
-        if (compared.isEmpty()) {
-            return listOf(
-                Evidence("Kernel command line", (cmdline as? Reading.Value)?.let { "read" }, cmdline.source, note = readNote(cmdline)),
-                Evidence("Boot properties (getprop)", (props as? Reading.Value)?.let { "read" }, props.source, note = readNote(props)),
-            )
+    private fun compareKeystore(
+        props: Map<String, String>,
+        reads: List<Evidence>,
+        cmdline: Reading<String>,
+    ): Outcome {
+        val reading = attestation.attest()
+        val reported = (reading as? Reading.Value)?.value
+        val root = reported?.takeIf { it.securityLevel != SecurityLevel.SOFTWARE }?.rootOfTrust
+        val evidence = reads + Evidence(
+            "Android Keystore boot state",
+            root?.let { "${if (it.deviceLocked) "locked" else "unlocked"}, ${it.verifiedBootState.label}" },
+            reading.source,
+            note = when {
+                root != null -> "Local Keystore report; certificate chain not independently validated. Covers lock and verified boot."
+                reported != null -> "No hardware boot-state record"
+                else -> readNote(reading)
+            },
+        )
+        if (root == null) {
+            val summary = "Could not compare boot properties with the kernel or Android Keystore"
+            return if (cmdline is Reading.Unsupported) Outcome.unsupported(summary, evidence)
+            else Outcome.unknown(summary, evidence)
         }
-        return compared.map {
-            Evidence(
-                FRIENDLY[it.key] ?: it.key,
-                "${RO_BOOT}${it.key}=${it.value}, ${ANDROIDBOOT}${it.key}=${it.kernel}",
-                cmdline.source,
-                note = if (it.value.equals(it.kernel, ignoreCase = true)) null else "property faked",
+
+        val bootColor = when (root.verifiedBootState) {
+            VerifiedBootState.VERIFIED -> "green"
+            VerifiedBootState.SELF_SIGNED -> "yellow"
+            VerifiedBootState.UNVERIFIED -> "orange"
+            VerifiedBootState.FAILED -> "red"
+        }
+        val expected = mapOf(
+            "verifiedbootstate" to (bootColor to setOf("green", "yellow", "orange", "red")),
+            "flash.locked" to ((if (root.deviceLocked) "1" else "0") to setOf("0", "1")),
+            "vbmeta.device_state" to ((if (root.deviceLocked) "locked" else "unlocked") to setOf("locked", "unlocked")),
+        )
+        val compared = expected.mapNotNull { (key, reference) ->
+            val value = props["$RO_BOOT$key"]?.trim()?.lowercase()
+            value?.takeIf { it in reference.second }?.let { Comparison(key, it, reference.first) }
+        }
+        val checked = evidence + compared.map { it.evidence(reading.source, "Android Keystore") }
+        val mismatches = compared.filter { !it.agrees }
+        return when {
+            mismatches.isNotEmpty() -> Outcome.fail(
+                "Boot properties disagree with Android Keystore: " +
+                    mismatches.joinToString(", ") { "${it.label} shows ${it.value} but Keystore reports ${it.reference}" },
+                checked,
             )
+            compared.any { it.key == "verifiedbootstate" } && compared.any { it.key != "verifiedbootstate" } ->
+                Outcome.pass("Boot properties agree with Android Keystore on lock and verified boot", checked)
+            else -> Outcome.unknown("Could not compare both bootloader lock and verified boot with Android Keystore", checked)
         }
     }
 
@@ -97,8 +127,16 @@ class BootPropertiesCheck(
         is Reading.Unavailable -> "not readable: ${reading.reason}"
     }
 
-    private data class Compared(val key: String, val value: String, val kernel: String) {
+    private data class Comparison(val key: String, val value: String, val reference: String) {
         val label: String get() = FRIENDLY[key] ?: key
+        val agrees: Boolean get() = value.equals(reference, ignoreCase = true)
+
+        fun evidence(source: Source, referenceLabel: String) = Evidence(
+            label,
+            "$RO_BOOT$key=$value, $referenceLabel=$reference",
+            source,
+            note = if (agrees) null else "sources disagree",
+        )
     }
 
     companion object {

@@ -47,8 +47,12 @@ internal class ShellRouter(
     override fun selinuxMode(): Reading<String> =
         active()?.selinuxMode() ?: Reading.Unavailable("neither Shizuku nor root is connected", Source("getenforce"))
 
-    override fun kernelCmdline(): Reading<String> =
-        active()?.kernelCmdline() ?: Reading.Unavailable("neither Shizuku nor root is connected", Source("/proc/cmdline"))
+    override fun kernelCmdline(): Reading<String> {
+        val shell = if (shizuku.isReady) shizuku.kernelCmdline() else null
+        if (shell is Reading.Value) return shell
+        if (root.isReady) return root.kernelCmdline()
+        return shell ?: Reading.Unavailable("neither Shizuku nor root is connected", Source("/proc/cmdline"))
+    }
 
     fun telephony(): Reading<String> =
         active()?.telephony() ?: Reading.Unavailable("neither Shizuku nor root is connected", Source("telephony service"))

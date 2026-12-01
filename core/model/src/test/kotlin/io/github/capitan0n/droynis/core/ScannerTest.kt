@@ -201,6 +201,26 @@ class ScannerTest {
         assertEquals(1, check.runs.get())
     }
 
+    @Test
+    fun `root checks run before other shell users and waiting does not consume their timeout`() = runTest {
+        val root = FakeCheck(spec("TEST-0001", requires = setOf(Grant.ROOT))) {
+            delay(2.seconds)
+            Outcome.pass("root")
+        }
+        val adb = FakeCheck(spec("TEST-0002", requires = setOf(Grant.DUMP), timeout = 1.seconds)) {
+            assertEquals(1, root.runs.get())
+            delay(100.milliseconds)
+            Outcome.pass("adb")
+        }
+        val base = FakeCheck(spec("TEST-0003", timeout = 1.seconds)) { Outcome.pass("base") }
+        val scanContext = context.copy(capabilities = Capabilities(setOf(Grant.ROOT)))
+
+        val findings = scanner().scan(listOf(base, adb, root), scanContext).toList()
+
+        assertEquals(listOf("root", "adb", "base"), findings.map { it.summary })
+        assertTrue(findings.all { it.status == Status.PASS })
+    }
+
     // Checks and timeouts share the test scheduler, so delays run in virtual time.
     private fun TestScope.scanner() = Scanner(StandardTestDispatcher(testScheduler))
 

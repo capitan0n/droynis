@@ -13,6 +13,12 @@
     <!-- JobScheduler keeps a schedule across reboots only for apps that hold this. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <queries>
+        <intent>
+            <action android:name="android.settings.SYSTEM_UPDATE_SETTINGS" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

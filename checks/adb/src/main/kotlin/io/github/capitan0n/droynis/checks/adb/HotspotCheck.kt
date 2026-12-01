@@ -1,5 +1,6 @@
 package io.github.capitan0n.droynis.checks.adb
 
+import io.github.capitan0n.droynis.checks.base.SystemSettings
 import io.github.capitan0n.droynis.checks.base.count
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.Check
@@ -12,6 +13,7 @@ import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
+import io.github.capitan0n.droynis.core.Source
 import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.seconds
 
@@ -48,6 +50,8 @@ object HotspotDump {
         val autoShutdown: Boolean,
         /** How long it waits with no device connected; [DEFAULT_TIMEOUT] or 0 is Android's default. */
         val shutdownTimeoutMillis: Long,
+        /** Samsung carrier default in minutes, read separately from the framework configuration. */
+        val samsungDefaultMinutes: Int? = null,
     )
 
     sealed interface Result {
@@ -119,7 +123,11 @@ object HotspotDump {
     }
 }
 
-class HotspotCheck(private val dumpsys: Dumpsys) : Check {
+class HotspotCheck(
+    private val dumpsys: Dumpsys,
+    private val hotspotConfigurationFromRoot: () -> Reading<HotspotDump.Hotspot>,
+    private val samsungWifiSettings: SystemSettings? = null,
+) : Check {
 
     override val spec = CheckSpec(
         id = "NETW-3103",
@@ -134,17 +142,31 @@ class HotspotCheck(private val dumpsys: Dumpsys) : Check {
         remediation = Remediation(
             text = "Open Settings › Network & internet › Hotspot & tethering › Wi-Fi hotspot. Set Security to " +
                 "WPA3-Personal, or WPA2/WPA3-Personal if older devices must join, with a long password, and turn " +
-                "on \"Turn off hotspot automatically\".",
+            "on \"Turn off hotspot automatically\".",
             settingsActions = listOf(SettingsActions.WIFI_HOTSPOT, SettingsActions.TETHERING, SettingsActions.NETWORK),
         ),
-        // The saved hotspot settings appear in dumpsys from Android 14.
-        minSdk = 34,
+        minSdk = 30,
         requires = setOf(Grant.DUMP),
         timeout = 20.seconds,
         failsWhen = "the hotspot has no password (a warning), or doesn't turn off by itself when no device is connected",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
+        // Android 11–13 do not include the saved configuration in dumpsys wifi.
+        if (context.sdkInt < 34) {
+            if (!context.capabilities.has(Grant.ROOT)) {
+                return Outcome.unsupported("Reading saved hotspot settings on Android 11–13 requires root")
+            }
+            val read = hotspotConfigurationFromRoot()
+            return when (read) {
+                is Reading.Value -> {
+                    val samsungTimeout = samsungWifiSettings?.secure("wifi_ap_timeout_setting")
+                    judge(read.value, read.source, samsungTimeout)
+                }
+                is Reading.Unavailable -> Outcome.unknown("Saved hotspot settings could not be read", listOf(read.toEvidence("Hotspot settings")))
+                is Reading.Unsupported -> Outcome.unsupported("Saved hotspot settings are unavailable", listOf(read.toEvidence("Hotspot settings")))
+            }
+        }
         val dump = dumpsys.dump(WifiMacCheck.SERVICE)
         if (dump !is Reading.Value) {
             return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
@@ -156,15 +178,45 @@ class HotspotCheck(private val dumpsys: Dumpsys) : Check {
             )
             is HotspotDump.Result.Parsed -> result.hotspot
         }
+        return judge(hotspot, dump.source)
+    }
+
+    private fun judge(
+        hotspot: HotspotDump.Hotspot,
+        source: Source,
+        samsungTimeout: Reading<String?>? = null,
+    ): Outcome {
         val security = HotspotDump.securityName(hotspot.securityType)
+        // Samsung also schedules its own idle timer. Secure stores minutes, with 0 meaning Never.
+        val savedSamsungTimeout = samsungTimeout as? Reading.Value
+        val usesSamsungDefault = savedSamsungTimeout != null && savedSamsungTimeout.value == null &&
+            hotspot.samsungDefaultMinutes != null
+        val samsungMinutes = if (usesSamsungDefault) hotspot.samsungDefaultMinutes
+            else savedSamsungTimeout?.value?.trim()?.toIntOrNull()?.takeIf { it >= 0 }
+        val autoShutdown = when {
+            samsungMinutes != null -> samsungMinutes > 0 || hotspot.autoShutdown
+            samsungTimeout != null && !hotspot.autoShutdown -> null
+            else -> hotspot.autoShutdown
+        }
+        val usesSamsungTimer = samsungMinutes != null && (samsungMinutes > 0 || !hotspot.autoShutdown)
+        val shutdownSource = when {
+            usesSamsungTimer && usesSamsungDefault -> Source("Samsung carrier hotspot timeout default", source.grant)
+            usesSamsungTimer || autoShutdown == null -> samsungTimeout?.source ?: source
+            else -> source
+        }
+        val shutdownDelay = if (usesSamsungTimer) requireNotNull(samsungMinutes) * 60_000L else hotspot.shutdownTimeoutMillis
         val evidence = listOf(
-            Evidence("Hotspot security", security ?: "type ${hotspot.securityType}", dump.source),
-            Evidence("Hotspot password", if (hotspot.hasPassword) "set" else "none", dump.source),
+            Evidence("Hotspot security", security ?: "type ${hotspot.securityType}", source),
+            Evidence("Hotspot password", if (hotspot.hasPassword) "set" else "none", source),
             Evidence(
                 "Turn off hotspot automatically",
-                if (hotspot.autoShutdown) "on" else "off",
-                dump.source,
-                note = if (hotspot.autoShutdown) delay(hotspot.shutdownTimeoutMillis) else null,
+                autoShutdown?.let { if (it) "on" else "off" },
+                shutdownSource,
+                note = when (autoShutdown) {
+                    true -> delay(shutdownDelay)
+                    false -> null
+                    null -> "Samsung's idle timeout was not readable"
+                },
             ),
         )
         if (security == null) {
@@ -178,13 +230,14 @@ class HotspotCheck(private val dumpsys: Dumpsys) : Check {
         // "None" says nothing more than "no password"; Enhanced Open is worth naming.
         val kind = if (hotspot.securityType == HotspotDump.OPEN) "" else " ($security)"
         return when {
-            open && !hotspot.autoShutdown -> Outcome.fail(
+            open && autoShutdown == false -> Outcome.fail(
                 "The hotspot has no password$kind and doesn't turn off by itself",
                 evidence,
                 escalation = Severity.WARNING,
             )
             open -> Outcome.fail("The hotspot has no password$kind: anyone in range can join it", evidence, escalation = Severity.WARNING)
-            !hotspot.autoShutdown -> Outcome.fail("The hotspot uses $security, but doesn't turn off by itself when no device is connected", evidence)
+            autoShutdown == false -> Outcome.fail("The hotspot uses $security, but doesn't turn off by itself when no device is connected", evidence)
+            autoShutdown == null -> Outcome.unknown("The hotspot uses $security, but its automatic shutoff could not be verified", evidence)
             else -> Outcome.pass("The hotspot uses $security and turns off by itself when no device is connected", evidence)
         }
     }

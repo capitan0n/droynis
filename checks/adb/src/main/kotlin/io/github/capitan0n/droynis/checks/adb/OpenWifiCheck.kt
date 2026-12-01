@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Reads each saved network's security types and auto-connect switch from `dumpsys wifi`, checked
- * against `WifiConfiguration.toString()` in Android 12L, 13, 14, 15, 16 and 17:
+ * against `WifiConfiguration.toString()` in Android 11 and Android 12L through 17:
  *
  * ```
  * WifiConfigManager - Configured networks Begin ----
@@ -60,16 +60,29 @@ object SavedNetworksDump {
         /** Security types the network may connect with right now (`SecurityParams` that are enabled). */
         val securityTypes: Set<Int>,
         /** The user's "Automatically connect" switch (`allowAutojoin`). */
-        val autojoin: Boolean,
+        val autojoin: Boolean?,
         /** Added by an app or the system for now, not saved by the user; Android never auto-joins these as saved networks. */
         val ephemeral: Boolean,
         /** Android 17: false keeps the network from auto-joining while Advanced Protection is on; null where not printed. */
         val autojoinWithAdvancedProtection: Boolean? = null,
         /** A hidden network (`hiddenSSID`), which the phone has to probe for by name; null where the header doesn't say. */
         val hidden: Boolean? = null,
+        /** Legacy KeyMgmt NONE means either open or WEP. The dump omits the WEP key fields. */
+        val openOrWep: Boolean = false,
+        val securityKnown: Boolean = true,
     ) {
         /** No password proves who runs it: open, Enhanced Open (OWE) or WEP. */
-        val insecure: Boolean get() = securityTypes.any { it in INSECURE }
+        val insecure: Boolean get() = openOrWep || securityTypes.any { it in INSECURE }
+        val usesWep: Boolean? get() = when {
+            TYPE_WEP in securityTypes -> true
+            openOrWep || !securityKnown -> null
+            else -> false
+        }
+        val autojoinNote: String? get() = when (autojoin) {
+            true -> "joins automatically"
+            false -> "doesn't join automatically"
+            null -> null
+        }
     }
 
     sealed interface Result {
@@ -90,13 +103,27 @@ object SavedNetworksDump {
     private val NOT_USER_SAVED = setOf("ephemeral", "fromWifiNetworkSuggestion", "fromWifiNetworkSpecifier")
     private val FREE_TEXT_LINE = Regex("""^[ \t]*(?:connect choice:|linked:)""")
     private val SPACES = Regex("""[ \t]+""")
+    private val LEGACY_KEY_MGMT = Regex("""^[ \t]*KeyMgmt:([ A-Z0-9_-]*) Protocols:.*$""")
+    private val LEGACY_AUTOJOIN = Regex(
+        """ lcuid=-?[0-9]+ allowAutojoin=(true|false) noInternetAccessExpected=(?:true|false) mostRecentlyConnected=(?:true|false)$""",
+    )
+    private val LEGACY_FLAGS = NOT_USER_SAVED + setOf(
+        "validatedInternetAccess", "osu", "trusted", "meteredHint", "useExternalScores", "shared", "not-shared",
+    )
+    private val LEGACY_SECURE = setOf(
+        "WPA_PSK", "WPA_EAP", "IEEE8021X", "WPA2_PSK", "OSEN", "FT_PSK", "FT_EAP",
+        "SAE", "SUITE_B_192", "WPA_PSK_SHA256", "WPA_EAP_SHA256", "WAPI_PSK", "WAPI_CERT",
+        "FILS_SHA256", "FILS_SHA384", "DPP",
+    )
 
-    private val lastParse = LastParse(::read)
+    private val lastParse = LastParse { read(it, allowLegacy = false) }
+    private val lastLegacyParse = LastParse { read(it, allowLegacy = true) }
 
     /** Parses [text]; every check reading the same dump in a scan gets the same, single parse. */
-    fun parse(text: String): Result = lastParse.of(text)
+    fun parse(text: String, sdkInt: Int = 31): Result =
+        (if (sdkInt == 30) lastLegacyParse else lastParse).of(text)
 
-    private fun read(text: String): Result {
+    private fun read(text: String, allowLegacy: Boolean): Result {
         val lines = dumpLines(text)
         lines.firstOrNull { it.startsWith(WifiDump.NOT_STARTED) }?.let { return Result.Failed(it.trim()) }
         val begin = lines.indexOfFirst { it.trim() == WifiDump.SAVED_BEGIN }
@@ -117,7 +144,7 @@ object SavedNetworksDump {
                 continue
             }
             header?.let { head ->
-                when (val network = block(head, headerLine, body)) {
+                when (val network = block(head, headerLine, body, allowLegacy)) {
                     is Block.Done -> networks += network.network
                     is Block.Bad -> return Result.Failed(network.reason)
                 }
@@ -135,12 +162,15 @@ object SavedNetworksDump {
         data class Bad(val reason: String) : Block
     }
 
-    private fun block(head: MatchResult, headerLine: String, body: List<String>): Block {
+    private fun block(head: MatchResult, headerLine: String, body: List<String>, allowLegacy: Boolean): Block {
         val id = head.groupValues[1].toInt()
         val ssid = WifiDump.unquote(head.groupValues[2])
         fun bad(reason: String) = Block.Bad("saved network $id $reason")
 
         val lists = body.indices.filter { body[it].trim() == LIST }
+        if (lists.isEmpty() && allowLegacy) {
+            return legacyBlock(id, ssid, headerLine, body)
+        }
         if (lists.size != 1) return bad(if (lists.isEmpty()) "has no security parameters" else "lists its security parameters twice")
         val list = lists.single()
         val enterprise = (list + 1 until body.size).firstOrNull { body[it].trim() == ENTERPRISE }
@@ -178,6 +208,32 @@ object SavedNetworksDump {
             ),
         )
     }
+
+    private fun legacyBlock(id: Int, ssid: String, headerLine: String, body: List<String>): Block {
+        val enterprise = body.indexOfFirst { it.trim() == ENTERPRISE }
+        if (enterprise < 0) return Block.Bad("saved network $id has no enterprise section")
+        val before = body.subList(0, enterprise)
+        val keyLines = before.filter { it.startsAfterIndent("KeyMgmt:") }
+        val keyMode = keyLines.singleOrNull()?.let { LEGACY_KEY_MGMT.matchEntire(it) }
+        val keys = keyMode?.groupValues?.get(1).orEmpty().trim().split(SPACES).filter { it.isNotEmpty() }.toSet()
+        val openOrWep = "NONE" in keys
+        val flags = before.takeWhile { !it.startsAfterIndent("macRandomizationSetting:") }
+            .map { it.trim().split(SPACES) }.filter { words -> words.all { it in LEGACY_FLAGS } }.flatten()
+        val autojoin = body.subList(enterprise + 1, body.size)
+            .mapNotNull { line -> LEGACY_AUTOJOIN.find(line)?.groupValues?.get(1)?.toBooleanStrict() }
+            .singleOrNull()
+
+        return Block.Done(SavedNetwork(
+            networkId = id,
+            ssid = ssid,
+            securityTypes = if ("OWE" in keys) setOf(TYPE_OWE) else emptySet(),
+            autojoin = autojoin,
+            ephemeral = flags.any { it in NOT_USER_SAVED },
+            hidden = HIDDEN.findAll(headerLine).lastOrNull()?.groupValues?.get(1)?.toBooleanStrict(),
+            openOrWep = openOrWep,
+            securityKnown = keys.isNotEmpty() && keys.all { it == "NONE" || it == "OWE" || it in LEGACY_SECURE },
+        ))
+    }
 }
 
 class OpenWifiCheck(
@@ -201,8 +257,7 @@ class OpenWifiCheck(
                 "with a VPN.",
             settingsActions = listOf(SettingsActions.WIFI_SAVED_NETWORKS, SettingsActions.WIFI),
         ),
-        // The per-network security parameters list in dumpsys arrived in Android 12.
-        minSdk = 31,
+        minSdk = 30,
         requires = setOf(Grant.DUMP),
         timeout = 20.seconds,
         failsWhen = "a saved open, Enhanced Open or WEP network joins automatically",
@@ -213,7 +268,7 @@ class OpenWifiCheck(
         if (dump !is Reading.Value) {
             return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
         }
-        val networks = when (val result = SavedNetworksDump.parse(dump.value)) {
+        val networks = when (val result = SavedNetworksDump.parse(dump.value, context.sdkInt)) {
             is SavedNetworksDump.Result.Failed -> return Outcome.unknown(
                 "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
                 listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
@@ -221,7 +276,8 @@ class OpenWifiCheck(
             is SavedNetworksDump.Result.Parsed -> result.networks
         }
         val saved = networks.filterNot { it.ephemeral }
-        val autojoining = saved.filter { it.insecure && it.autojoin }
+        val autojoining = saved.filter { it.insecure && it.autojoin == true }
+        val unread = saved.count { it.autojoin != false && (!it.securityKnown || it.insecure && it.autojoin == null) }
         // Android 17 skips these while Advanced Protection is on; only a positive reading counts.
         val protection = if (autojoining.any { it.autojoinWithAdvancedProtection == false }) policy.advancedProtection() else null
         val heldBack = if ((protection as? Reading.Value)?.value == true) {
@@ -233,7 +289,8 @@ class OpenWifiCheck(
 
         val evidence = buildList {
             add(Evidence("Saved Wi-Fi networks", saved.size.toString(), dump.source))
-            add(Evidence("Without a password", saved.count { it.insecure }.toString(), dump.source))
+            add(Evidence("Without a password or using WEP", saved.count { it.insecure }.toString(), dump.source))
+            if (unread > 0) add(Evidence("Auto-join risk unverified", unread.toString(), dump.source))
             protection?.let { add(it.toEvidence("Advanced Protection")) }
             // A network's name can say where you live, work or travel.
             counted.forEach { add(Evidence("Joins automatically", it.ssid, dump.source, note = kind(it), personal = true)) }
@@ -251,7 +308,8 @@ class OpenWifiCheck(
         }
         return when {
             saved.isEmpty() -> Outcome.pass("No saved Wi-Fi networks", evidence)
-            saved.none { it.insecure } -> Outcome.pass("Every saved Wi-Fi network needs a password", evidence)
+            unread > 0 -> Outcome.unknown("Could not verify auto-connect or security for ${count(unread, "saved Wi-Fi network")}", evidence)
+            saved.all { it.securityKnown && !it.insecure } -> Outcome.pass("Every saved Wi-Fi network needs a password", evidence)
             heldBack.isNotEmpty() -> Outcome.pass(
                 "Advanced Protection keeps saved Wi-Fi networks without a password from joining automatically",
                 evidence,
@@ -261,7 +319,8 @@ class OpenWifiCheck(
     }
 
     private fun kind(network: SavedNetworksDump.SavedNetwork): String = listOfNotNull(
-        "open".takeIf { SavedNetworksDump.TYPE_OPEN in network.securityTypes },
+        "open or WEP".takeIf { network.openOrWep }
+            ?: "open".takeIf { SavedNetworksDump.TYPE_OPEN in network.securityTypes },
         "Enhanced Open".takeIf { SavedNetworksDump.TYPE_OWE in network.securityTypes },
         "WEP".takeIf { SavedNetworksDump.TYPE_WEP in network.securityTypes },
     ).joinToString(" or ")

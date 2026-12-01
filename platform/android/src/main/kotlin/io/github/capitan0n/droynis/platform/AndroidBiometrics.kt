@@ -29,7 +29,14 @@ internal class AndroidBiometrics(private val context: Context) : BiometricProbe 
         return probe(source) {
             val weak = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
             val strong = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            Reading.Value(BiometricState(availability(weak), availability(strong), weak, strong, hardware()), source)
+            // Samsung's Android 11 manual documents face recognition on the Galaxy A20e,
+            // even when the camera is not reported as a biometric sensor.
+            val mayHaveUnreportedFaceUnlock = Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+                Build.MODEL in setOf("SM-A202F", "SM-A202F/DS")
+            Reading.Value(
+                BiometricState(availability(weak), availability(strong), weak, strong, hardware(), mayHaveUnreportedFaceUnlock),
+                source,
+            )
         }
     }
 

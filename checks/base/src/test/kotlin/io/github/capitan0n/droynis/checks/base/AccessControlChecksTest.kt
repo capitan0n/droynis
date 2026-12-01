@@ -13,6 +13,24 @@ import org.junit.jupiter.params.provider.CsvSource
 
 class AccessControlChecksTest {
 
+    @Test
+    fun `Samsung AT command blocking distinguishes off from missing`() = runTest {
+        val key = "persist.radio.block_atcmd.status"
+        suspend fun status(raw: String?, manufacturer: String = "samsung"): Status {
+            val properties = if (raw == null) emptyMap() else mapOf(key to raw)
+            return AtCommandBlockingCheck(
+                FakeBuildInfo(unavailable(), manufacturer = manufacturer),
+                FakeProperties(value(properties)),
+            ).status()
+        }
+
+        assertEquals(Status.FAIL, status("0"))
+        assertEquals(Status.PASS, status("1"))
+        assertEquals(Status.UNKNOWN, status(null))
+        assertEquals(Status.UNKNOWN, status("unexpected"))
+        assertEquals(Status.UNSUPPORTED, status("0", manufacturer = "Google"))
+    }
+
     @ParameterizedTest(name = "screen_off_timeout={0} -> {1}")
     @CsvSource(
         "15000, PASS, Screen turns off after 15 seconds",
@@ -226,7 +244,7 @@ class AccessControlChecksTest {
     }
 
     @Test
-    fun `remote lock passes only on an admin that may lock and erase`() = runTest {
+    fun `remote lock requires a known recovery admin to pass`() = runTest {
         fun admin(pkg: String, lock: Boolean?, wipe: Boolean?, deviceOwner: Boolean = false, profileOwner: Boolean = false) =
             AdminApp(AppRef(pkg, pkg.substringAfterLast('.')), deviceOwner, profileOwner, canLock = lock, canWipe = wipe)
         fun check(vararg admins: AdminApp, apps: List<InstalledApp> = emptyList()) =
@@ -239,19 +257,19 @@ class AccessControlChecksTest {
         // Lock alone, or a work profile that can only remove itself, is not enough.
         assertEquals(Status.FAIL, check(admin("org.example.locker", lock = true, wipe = false)).status())
         assertEquals(Status.FAIL, check(admin("org.example.work", lock = true, wipe = true, profileOwner = true)).status())
-        assertEquals(Status.PASS, check(admin("org.example.mdm", lock = true, wipe = true, deviceOwner = true, profileOwner = true)).status())
+        val dhizuku = admin("com.rosan.dhizuku", lock = true, wipe = true, deviceOwner = true)
+        assertEquals(Status.UNKNOWN, check(dhizuku).status())
         assertEquals(Status.FAIL, check().status())
 
-        // An app the user installed counts; a preinstalled one, like Samsung's Knox Guard financing
-        // lock, may answer to someone else, and so may an admin when the app list can't be read.
+        // User and system apps can have admin rights without an observed way to reach them remotely.
         fun installed(pkg: String, system: Boolean) =
             InstalledApp(pkg, isSystem = system, isDebuggable = false, installer = null, targetSdk = 30)
         val prey = admin("com.prey", lock = true, wipe = true)
-        assertEquals(Status.PASS, check(prey, apps = listOf(installed("com.prey", system = false))).status())
+        assertEquals(Status.UNKNOWN, check(prey, apps = listOf(installed("com.prey", system = false))).status())
         val knoxGuard = admin("com.samsung.android.kgclient", lock = true, wipe = true)
         val preinstalled = check(knoxGuard, apps = listOf(installed("com.samsung.android.kgclient", system = true))).outcome()
         assertEquals(Status.UNKNOWN, preinstalled.status)
-        assertTrue(preinstalled.evidence.single().note!!.contains("may answer to the maker"))
+        assertTrue(preinstalled.evidence.single().note!!.contains("remote access unverified"))
         assertEquals(
             Status.UNKNOWN,
             RemoteLockCheck(FakePolicy(admins = value(listOf(prey))), FakePackages(unavailable("denied"))).status(),

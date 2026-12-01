@@ -2,6 +2,7 @@ package io.github.capitan0n.droynis.platform.root
 
 import android.content.Context
 import android.os.Process
+import io.github.capitan0n.droynis.checks.adb.HotspotDump
 import io.github.capitan0n.droynis.checks.root.LSPosedCheck
 import io.github.capitan0n.droynis.checks.root.MagiskStrings
 import io.github.capitan0n.droynis.checks.root.PremiumSmsCheck
@@ -12,6 +13,7 @@ import io.github.capitan0n.droynis.checks.root.RootManager
 import io.github.capitan0n.droynis.checks.root.RootModules
 import io.github.capitan0n.droynis.checks.root.RootShellProbe
 import io.github.capitan0n.droynis.checks.root.TrustedComputersCheck
+import io.github.capitan0n.droynis.checks.root.WirelessDebuggingNetworksCheck
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
@@ -164,6 +166,15 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
             }
         }
 
+    override fun adbWifiKeystore(): Reading<String?> =
+        read("read ${WirelessDebuggingNetworksCheck.KEYSTORE}", ADB_WIFI_KEYSTORE) { exit, output, source ->
+            when (exit) {
+                0 -> Reading.Value(output, source)
+                MISSING -> Reading.Value(null, source)
+                else -> Reading.Unavailable("keystore read or conversion failed (exit $exit)", source)
+            }
+        }
+
     override fun modules(): Reading<String> =
         read("list /data/adb/modules", MODULES) { exit, output, source ->
             if (exit == 0) Reading.Value(output, source) else failed(exit, output, source)
@@ -249,10 +260,33 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
     }
 
     override fun lsposed(): Reading<String> {
-        val result = configReader("LSPosed policy and scopes", "lsposed ${Process.myUid() / PER_USER_RANGE}")
+        val result = configReader("Hooking framework configuration and scopes", "lsposed ${Process.myUid() / PER_USER_RANGE}")
         return if (result is Reading.Value && result.value.trim() == "absent") {
-            Reading.Unsupported("no LSPosed installation found", result.source)
+            Reading.Unsupported("no supported LSPosed or Vector installation found", result.source)
         } else result
+    }
+
+    fun usbDefault(): Reading<String> =
+        configReader("UsbManager.getScreenUnlockedFunctions()", "usb ${Process.myUid() / PER_USER_RANGE}")
+
+    fun hotspotConfiguration(): Reading<HotspotDump.Hotspot> {
+        return when (val read = configReader("WifiManager.getSoftApConfiguration()", "hotspot ${Process.myUid() / PER_USER_RANGE}")) {
+            is Reading.Unavailable -> read
+            is Reading.Unsupported -> read
+            is Reading.Value -> {
+                val fields = read.value.trim().split('\t')
+                val security = fields.getOrNull(0)?.toIntOrNull()
+                val password = fields.getOrNull(1)?.toBooleanStrictOrNull()
+                val autoShutdown = fields.getOrNull(2)?.toBooleanStrictOrNull()
+                val timeout = fields.getOrNull(3)?.toLongOrNull()
+                val samsungDefault = fields.getOrNull(4)?.toIntOrNull()?.takeIf { it >= 0 }
+                if (fields.size != 5 || security == null || password == null || autoShutdown == null || timeout == null) {
+                    Reading.Unavailable("unrecognized saved hotspot settings", read.source)
+                } else {
+                    Reading.Value(HotspotDump.Hotspot(security, password, autoShutdown, timeout, samsungDefault), read.source)
+                }
+            }
+        }
     }
 
     private fun configReader(label: String, arguments: String): Reading<String> {
@@ -261,7 +295,8 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         if (!APK_PATH.matches(apk) || !CLASS_NAME.matches(main)) {
             return Reading.Unavailable("unexpected app path", Source("su: $label", Grant.ROOT))
         }
-        val command = "CLASSPATH='$apk' /system/bin/app_process /system/bin $main $arguments"
+        // The helper's stdout is a protocol. Runtime startup diagnostics belong on stderr.
+        val command = "CLASSPATH='$apk' /system/bin/app_process /system/bin $main $arguments 2>/dev/null"
         return read(label, command, TELEPHONY_TIMEOUT_MILLIS) { exit, output, source ->
             if (exit == 0) Reading.Value(output, source) else Reading.Unavailable("root reader failed (exit $exit)", source)
         }
@@ -274,6 +309,17 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
 
     override fun tempFiles(): Reading<String> =
         read("stat /data/local/tmp", TEMP_FILES) { exit, output, source ->
+            if (exit == 0) Reading.Value(output, source) else failed(exit, output, source)
+        }
+
+    override fun aslr(): Reading<String> =
+        read("cat /proc/sys/kernel/randomize_va_space", "cat /proc/sys/kernel/randomize_va_space") { exit, output, source ->
+            if (exit == 0) Reading.Value(output, source) else failed(exit, output, source)
+        }
+
+    override fun permissiveDomains(): Reading<String> =
+        read("getenforce; root context; magiskpolicy --print-rules (live policy, domain inventory)",
+            SelinuxDomainCommands.READ, DUMPSYS_TIMEOUT_MILLIS) { exit, output, source ->
             if (exit == 0) Reading.Value(output, source) else failed(exit, output, source)
         }
 
@@ -512,22 +558,45 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
             "else stat -c \"F %a %U %s %Y %n\" \"\$f\"; fi; done; true"
 
         /** Lists /data/adb/modules in the format [RootModules.parse] reads. */
-        val MODULES = "for d in /data/adb/modules/*; do [ -d \"\$d\" ] || continue; " +
+        val MODULES = "( " +
+            "if [ -e /data/adb/modules ]; then " +
+            "[ -d /data/adb/modules ] && ls -1 /data/adb/modules >/dev/null || exit 1; " +
+            "elif [ -d /data/adb ]; then ls -1 /data/adb >/dev/null || exit 1; fi; " +
+            "for d in /data/adb/modules/*; do [ -d \"\$d\" ] || continue; " +
             "echo \"${RootModules.MODULE}\${d##*/}\"; " +
             "[ -e \"\$d/disable\" ] && echo ${RootModules.DISABLED}; " +
             "[ -e \"\$d/remove\" ] && echo ${RootModules.REMOVE}; " +
-            "cat \"\$d/module.prop\" 2>/dev/null; echo; done; true"
+            "cat \"\$d/module.prop\" 2>/dev/null; echo; done; true )"
 
-        /** Exit code [ifExists] uses for a missing file. */
+        /** Exit code optional file readers use for a missing file. */
         const val MISSING = 3
+
+        /** Prints the file named by the shell variable f, converting Android binary XML to text. */
+        const val PRINT_XML = "if [ \"\$(head -c 3 \"\$f\")\" = ABX ]; then abx2xml \"\$f\" -; else cat \"\$f\"; fi"
+
+        // AtomicFile reads a legacy .bak in preference to the base file. A lone .new is an
+        // incomplete write. Confirm absence by listing the directory so access denial isn't empty.
+        val ADB_WIFI_KEYSTORE = """
+            (
+                f=${WirelessDebuggingNetworksCheck.KEYSTORE}
+                entries=${'$'}(ls -1 "${'$'}{f%/*}") || exit 1
+                name="${'$'}{f##*/}"
+                if printf '%s\n' "${'$'}entries" | grep -Fxq "${'$'}name.bak"; then
+                    f="${'$'}f.bak"
+                elif ! printf '%s\n' "${'$'}entries" | grep -Fxq "${'$'}name"; then
+                    if printf '%s\n' "${'$'}entries" | grep -Fxq "${'$'}name.new"; then exit 1; fi
+                    exit $MISSING
+                fi
+                $PRINT_XML || exit 1
+            )
+        """.trimIndent()
 
         /**
          * Prints the premium SMS settings as text. Android 12+ may keep the file as binary XML, which
          * starts with "ABX"; `abx2xml` turns it back into text. Runs in a subshell, so its `exit` ends
          * only this command.
          */
-        val PREMIUM_SMS = "( f=${PremiumSmsCheck.POLICY_FILE}; [ -e \"\$f\" ] || exit $MISSING; " +
-            "if [ \"\$(head -c 3 \"\$f\")\" = ABX ]; then abx2xml \"\$f\" -; else cat \"\$f\"; fi )"
+        val PREMIUM_SMS = "( f=${PremiumSmsCheck.POLICY_FILE}; [ -e \"\$f\" ] || exit $MISSING; $PRINT_XML )"
 
         /**
          * Prints Play services' Quick Share settings files for [user], each after a
@@ -552,7 +621,9 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         val TABLES = setOf("global", "secure", "system")
         val KEY = Regex("[a-z0-9_.-]{1,100}")
         /** Run as `dumpsys <command>`: fixed strings only, never text from elsewhere. */
-        val DUMPSYS_SERVICES = setOf("appops", "trust", "wifi", "print", "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services", "telephony.registry", "user")
+        val DUMPSYS_SERVICES = setOf("appops", "trust", "usb", "wifi", "print", "notification --zen",
+            "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services",
+            "telephony.registry", "user")
 
         /** Manager apps by package; a hidden (renamed) Magisk app is not among them. */
         val MANAGER_APPS = linkedMapOf(

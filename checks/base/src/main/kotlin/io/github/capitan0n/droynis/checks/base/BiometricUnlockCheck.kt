@@ -10,6 +10,7 @@ import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
+import io.github.capitan0n.droynis.core.Status
 import io.github.capitan0n.droynis.core.evaluate
 import io.github.capitan0n.droynis.core.toEvidence
 
@@ -57,7 +58,16 @@ class BiometricUnlockCheck(private val keyguard: Keyguard, private val biometric
                 evidence,
             )
         }
-        return state.evaluate("Biometric enrollment", evidence) { judge(it, evidence) }
+        return state.evaluate("Biometric enrollment", evidence) {
+            val result = judge(it, evidence)
+            if (it.mayHaveUnreportedFaceUnlock && BiometricModality.FACE !in it.hardware &&
+                result.status in setOf(Status.PASS, Status.UNSUPPORTED)
+            ) {
+                Outcome.unknown("Android does not report the phone's camera-based face unlock; review Face recognition in Settings", evidence)
+            } else {
+                result
+            }
+        }
     }
 
     private fun judge(state: BiometricState, evidence: List<Evidence>): Outcome {

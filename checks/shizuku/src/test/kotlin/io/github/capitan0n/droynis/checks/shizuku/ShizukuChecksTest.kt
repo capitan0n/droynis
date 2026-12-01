@@ -1,5 +1,10 @@
 package io.github.capitan0n.droynis.checks.shizuku
 
+import io.github.capitan0n.droynis.checks.base.AttestationProbe
+import io.github.capitan0n.droynis.checks.base.KeyAttestation
+import io.github.capitan0n.droynis.checks.base.RootOfTrust
+import io.github.capitan0n.droynis.checks.base.SecurityLevel
+import io.github.capitan0n.droynis.checks.base.VerifiedBootState
 import io.github.capitan0n.droynis.checks.base.CellularProbe
 import io.github.capitan0n.droynis.checks.base.CellularSecurity
 import io.github.capitan0n.droynis.checks.base.InstalledApp
@@ -12,6 +17,7 @@ import io.github.capitan0n.droynis.checks.base.SystemSettings
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
+import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
 import io.github.capitan0n.droynis.core.Source
 import io.github.capitan0n.droynis.core.Status
@@ -47,7 +53,15 @@ class ShizukuChecksTest {
         override fun all() = Reading.Value(map, shellSource)
     }
 
-    private fun bootProps(cmdline: Reading<String>, getprop: Reading<Map<String, String>>) =
+    private val noAttestation = object : AttestationProbe {
+        override fun attest() = Reading.Unavailable("Keystore unavailable", shellSource)
+    }
+
+    private fun bootProps(
+        cmdline: Reading<String>,
+        getprop: Reading<Map<String, String>>,
+        keystore: AttestationProbe = noAttestation,
+    ) =
         BootPropertiesCheck(
             object : PrivilegedShell {
                 override fun selinuxMode() = Reading.Value("Enforcing", shellSource)
@@ -56,6 +70,7 @@ class ShizukuChecksTest {
             object : SystemProperties {
                 override fun all() = getprop
             },
+            keystore,
         )
 
     private fun settings(app: Reading<String?>, lockdown: Reading<String?>) = object : SystemSettings {
@@ -103,6 +118,7 @@ class ShizukuChecksTest {
             override val shell = shell(Reading.Value("Enforcing", shellSource))
             override val cellular = cellular(privileged = Reading.Value(emptyList(), shellSource))
             override val properties = props(emptyMap())
+            override val attestation = noAttestation
         }
         val specs = shizukuChecks(probes).map { it.spec }
 
@@ -156,6 +172,35 @@ class ShizukuChecksTest {
     }
 
     @Test
+    fun `Keystore compares bootloader lock and verified boot when Shizuku cannot read the kernel`() = runTest {
+        val cmdline = Reading.Unavailable("Permission denied", shellSource)
+        val keystoreSource = Source("Android Keystore")
+        val keystore = object : AttestationProbe {
+            override fun attest() = Reading.Value(
+                KeyAttestation(4, SecurityLevel.TRUSTED_ENVIRONMENT, RootOfTrust(true, VerifiedBootState.VERIFIED), null),
+                keystoreSource,
+            )
+        }
+        val reported = mapOf(
+            "ro.boot.verifiedbootstate" to "green",
+            "ro.boot.flash.locked" to "1",
+            "ro.boot.vbmeta.device_state" to "locked",
+        )
+        val match = bootProps(cmdline, Reading.Value(reported, shellSource), keystore).run(context)
+        assertEquals(Status.PASS, match.status)
+        assertTrue(match.summary.contains("Android Keystore"))
+        assertTrue(match.evidence.any { it.source == keystoreSource && it.value == "locked, verified (green)" })
+
+        val inconsistent = reported + ("ro.boot.vbmeta.device_state" to "unlocked")
+        val mismatch = bootProps(cmdline, Reading.Value(inconsistent, shellSource), keystore).run(context)
+        assertEquals(Status.FAIL, mismatch.status)
+        assertTrue(mismatch.evidence.any { it.value == "ro.boot.vbmeta.device_state=unlocked, Android Keystore=locked" })
+
+        val partial = Reading.Value(mapOf("ro.boot.verifiedbootstate" to "green"), shellSource)
+        assertEquals(Status.UNKNOWN, bootProps(cmdline, partial, keystore).run(context).status)
+    }
+
+    @Test
     fun `the kernel command line parses into its tokens`() {
         val map = KernelCmdline.parse("  a=1   b=two  flag androidboot.x=y\n")
         assertEquals("1", map["a"])
@@ -198,10 +243,22 @@ class ShizukuChecksTest {
     }
 
     @Test
-    fun `no always-on vpn is not applicable, and an unreadable one is unknown`() = runTest {
-        assertEquals(Status.UNSUPPORTED, vpn(value(null)).run(context).status)
-        assertEquals(Status.UNSUPPORTED, vpn(value("")).run(context).status)
+    fun `verified absence of an always-on VPN passes and an unreadable setting is unknown`() = runTest {
+        val absent = vpn(value(null)).run(context)
+        assertEquals(Status.PASS, absent.status)
+        assertEquals("No always-on VPN is set", absent.summary)
+        assertEquals(Status.PASS, vpn(value("")).run(context).status)
         assertEquals(Status.UNKNOWN, vpn(Reading.Unavailable("access denied", shellSource)).run(context).status)
+    }
+
+    @Test
+    fun `SIM PIN remediation opens SIM card lock before general security settings`() {
+        val remediation = SimPinCheck(cellular()).spec.remediation
+        val route = SettingsActions.route(remediation.settingsActions, sdkInt = 30)
+        assertEquals(SettingsActions.SIM_CARD_LOCK, route.targets.first().target)
+        assertTrue(route.targets.first().isComponent)
+        assertEquals(SettingsActions.SECURITY, route.targets[1].target)
+        assertTrue("Other security settings › Set up SIM card lock › Lock SIM card" in remediation.text)
     }
 
     @Test

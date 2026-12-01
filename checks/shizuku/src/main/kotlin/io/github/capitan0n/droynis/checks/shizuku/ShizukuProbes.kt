@@ -1,5 +1,6 @@
 package io.github.capitan0n.droynis.checks.shizuku
 
+import io.github.capitan0n.droynis.checks.base.AttestationProbe
 import io.github.capitan0n.droynis.checks.base.CellularProbe
 import io.github.capitan0n.droynis.checks.base.PackageInventory
 import io.github.capitan0n.droynis.checks.base.SystemProperties
@@ -33,6 +34,7 @@ interface ShizukuProbes {
     val packages: PackageInventory
     val shell: PrivilegedShell
     val cellular: CellularProbe
+    val attestation: AttestationProbe
 
     /** `getprop`, an ordinary app read: the possibly-faked side that [BootPropertiesCheck] compares with the kernel. */
     val properties: SystemProperties

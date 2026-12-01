@@ -40,8 +40,7 @@ class HiddenWifiCheck(private val dumpsys: Dumpsys) : Check {
                 "you no longer use.",
             settingsActions = listOf(SettingsActions.WIFI_SAVED_NETWORKS, SettingsActions.WIFI),
         ),
-        // Read with OpenWifiCheck's parser, which needs the security parameters list of Android 12.
-        minSdk = 31,
+        minSdk = 30,
         requires = setOf(Grant.DUMP),
         timeout = 20.seconds,
         failsWhen = "a saved Wi-Fi network is hidden, so the phone calls out its name when it looks for Wi-Fi",
@@ -52,7 +51,7 @@ class HiddenWifiCheck(private val dumpsys: Dumpsys) : Check {
         if (dump !is Reading.Value) {
             return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
         }
-        val networks = when (val result = SavedNetworksDump.parse(dump.value)) {
+        val networks = when (val result = SavedNetworksDump.parse(dump.value, context.sdkInt)) {
             is SavedNetworksDump.Result.Failed -> return Outcome.unknown(
                 "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
                 listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
@@ -76,8 +75,7 @@ class HiddenWifiCheck(private val dumpsys: Dumpsys) : Check {
             )
             // A network's name can say where you live, work or travel.
             hidden.forEach {
-                val note = if (it.autojoin) "joins automatically" else "doesn't join automatically"
-                add(Evidence("Hidden network", it.ssid, dump.source, note = note, personal = true))
+                add(Evidence("Hidden network", it.ssid, dump.source, note = it.autojoinNote, personal = true))
             }
         }
         if (hidden.isNotEmpty()) {

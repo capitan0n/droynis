@@ -10,16 +10,18 @@ import io.github.capitan0n.droynis.core.Check
 fun adbChecks(probes: AdbProbes): List<Check> = (
     listOf(
         SmartLockCheck(probes.dumpsys, probes.packages),
+        DefaultUsbConfigurationCheck(probes.dumpsys, probes::usbDefaultFromRoot, probes::usbDefaultFromShizuku),
         BackgroundSensorUseCheck(probes.dumpsys, probes.packages),
     ) + SpecialAccessCheck.Access.entries.map { SpecialAccessCheck(it, probes.dumpsys, probes.packages) } +
         WifiMacCheck(probes.dumpsys) +
         OpenWifiCheck(probes.dumpsys, probes.policy) +
         HiddenWifiCheck(probes.dumpsys) +
         WepWifiCheck(probes.dumpsys) +
-        HotspotCheck(probes.dumpsys) +
-        PasspointCheck(probes.dumpsys, probes::supportsPasspoint) +
+        HotspotCheck(probes.dumpsys, probes::hotspotConfigurationFromRoot, probes.samsungWifiSettings) +
+        PasspointCheck(probes.dumpsys, probes.samsungWifiSettings, probes::supportsPasspoint) +
         PrintingServicesCheck(probes.dumpsys, probes.packages, probes::hasPrintServices) +
         FullScreenAlertsCheck(probes.dumpsys, probes.packages, probes.permissions) +
+        DoNotDisturbAccessCheck(probes.dumpsys, probes.packages) +
         SensorPrivacyCheck(probes.dumpsys, probes::supportedPrivacySensors) +
         CallForwardingCheck(probes.dumpsys, probes.cellular) +
         HiddenBackgroundCheck(probes.dumpsys, probes.footprints, probes.packages) +

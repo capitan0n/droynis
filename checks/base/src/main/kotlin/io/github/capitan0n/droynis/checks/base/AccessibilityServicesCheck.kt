@@ -23,10 +23,10 @@ class AccessibilityServicesCheck(
         category = Category.APPS,
         title = "Accessibility services",
         severity = Severity.NOTICE,
-        explanation = "An accessibility service can read everything on screen and tap on your behalf. " +
-            "Screen readers and password managers need this, but it is also the favorite tool of " +
-            "Android banking trojans, which arrive as apps installed from outside an app store: such " +
-            "an app with this access is a warning.",
+        explanation = "Each enabled accessibility service lists the capabilities Android reports for it. " +
+            "A service may be able to read screen content, perform gestures, or take screenshots. " +
+            "These capabilities can be useful for assistive tools. An enabled service from an app " +
+            "installed outside an app store raises a warning.",
         remediation = Remediation(
             text = "Keep only services you recognize and still use; turn the others off under " +
                 "Settings › Accessibility.",
@@ -36,26 +36,44 @@ class AccessibilityServicesCheck(
     )
 
     override suspend fun run(context: ScanContext): Outcome {
-        val services = accessibility.enabledServices()
-        return services.evaluate("Accessibility services", appEvidence("Enabled services", services)) { apps ->
-            if (apps.isEmpty()) {
-                return@evaluate Outcome.pass("No accessibility services are enabled", appEvidence("Enabled services", services))
+        val services = accessibility.enabledServiceDetails()
+        val inventory = services.toEvidence("Enabled services") { if (it.isEmpty()) "none" else it.size.toString() }
+        return services.evaluate("Accessibility services", listOf(inventory)) { entries ->
+            if (entries.isEmpty()) {
+                return@evaluate Outcome.pass("No accessibility services are enabled", listOf(inventory))
             }
-            // Every enabled service counts, preinstalled ones too: Android turns none on by itself.
-            val enabled = holders(apps, packages.byPackage())
+            val byApp = entries.groupBy { it.app }
+            val enabled = holders(byApp.keys.toList(), packages.byPackage())
             val (trusted, counted) = context.splitTrusted(enabled) { it.app.packageName }
-            val evidence = enabled.map { it.evidence("Enabled service", services.source, trusted = it in trusted) }
+            val evidence = enabled.flatMap { holder ->
+                val row = holder.evidence("Enabled service", services.source, trusted = holder in trusted)
+                byApp.getValue(holder.app).map { service ->
+                    row.copy(value = "${holder.app.label} (${service.component})", note = "${row.note}. ${service.capabilitySummary()}")
+                }
+            }
             if (counted.isEmpty()) {
                 return@evaluate Outcome.pass(onlyTrusted("are enabled", trusted.labels(), subject = "accessibility services"), evidence)
             }
+            val serviceCount = counted.sumOf { byApp.getValue(it.app).size }
             Outcome.fail(
-                "${count(counted.size, "accessibility service")} enabled: ${counted.labels().joinNames()}" +
+                "${count(serviceCount, "accessibility service")} enabled: ${counted.labels().joinNames()}" +
                     sideloadedSuffix(counted),
                 evidence,
                 escalation = sideloadedEscalation(counted),
             )
         }
     }
+}
+
+private fun EnabledAccessibilityService.capabilitySummary(): String {
+    val screen = if (canReadWindowContent) "yes" else "no"
+    val gestures = if (canPerformGestures) "yes" else "no"
+    val screenshots = when (canTakeScreenshots) {
+        true -> "yes"
+        false -> "no"
+        null -> "requires Android 11+"
+    }
+    return "Read screen content: $screen · Perform gestures: $gestures · Take screenshots: $screenshots"
 }
 
 /** One evidence line per app (label and package), or the reading's failure. */

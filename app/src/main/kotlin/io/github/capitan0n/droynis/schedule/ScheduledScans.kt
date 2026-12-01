@@ -6,12 +6,21 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
+import android.util.Log
+import io.github.capitan0n.droynis.DroynisViewModel.Companion.reportFacts
+import io.github.capitan0n.droynis.R
+import io.github.capitan0n.droynis.ScanResult
 import io.github.capitan0n.droynis.SharedPlatform
 import io.github.capitan0n.droynis.allChecks
 import io.github.capitan0n.droynis.core.Scanner
+import io.github.capitan0n.droynis.history.ReportBaseline
+import io.github.capitan0n.droynis.history.ReportHistoryStore
 import io.github.capitan0n.droynis.platform.AndroidPlatform
 import io.github.capitan0n.droynis.platform.shizuku.ShizukuState
 import io.github.capitan0n.droynis.report.HardeningIndex
+import java.io.IOException
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -20,7 +29,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** What a scheduled scan found, for the app to show. */
-data class ScheduledScanSummary(val score: Int?, val newIssues: Int)
+data class ScheduledScanSummary(val score: Int?, val newIssues: Int, val archiveWriteFailed: Boolean)
 
 /**
  * Background scans through Android's JobScheduler: no extra library, and no permission beyond
@@ -89,10 +98,10 @@ object ScheduledScans {
             platform.root.enabled = settings.rootEnabled
             awaitShizuku(platform)
             val checks = allChecks(platform)
-            val results = SharedPlatform.scanLock.withLock {
+            val (scanContext, results) = SharedPlatform.scanLock.withLock {
                 val scanContext = platform.newScanContext().copy(trustedApps = settings.trusted)
                 try {
-                    scanner.scan(checks, scanContext).toList()
+                    scanContext to scanner.scan(checks, scanContext).toList()
                 } finally {
                     // The root shell lives only as long as a scan, even a cancelled one.
                     withContext(NonCancellable) { platform.scanFinished() }
@@ -117,7 +126,26 @@ object ScheduledScans {
                     verbose = settings.verbose,
                 )
             }
-            return ScheduledScanSummary(index.score, changes.newIssues.size)
+            val archiveWriteFailed = try {
+                ReportHistoryStore.update(app) { history ->
+                    if (settings.interval == ScanInterval.OFF) history
+                    else history.withScheduledBaseline {
+                        val date = scanContext.startedAt.format(
+                            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT),
+                        )
+                        ReportBaseline.capture(
+                            app.getString(R.string.report_history_auto_name, date),
+                            ScanResult(scanContext, findings, index),
+                            reportFacts(platform.build.device()),
+                        )
+                    }
+                }
+                false
+            } catch (e: IOException) {
+                Log.w("Droynis", "Could not archive scheduled scan", e)
+                true
+            }
+            return ScheduledScanSummary(index.score, changes.newIssues.size, archiveWriteFailed)
         } finally {
             SharedPlatform.release(platform)
         }

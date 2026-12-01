@@ -3,10 +3,13 @@ package io.github.capitan0n.droynis.checks.adb
 import io.github.capitan0n.droynis.checks.base.InstalledApp
 import io.github.capitan0n.droynis.checks.base.PackageInventory
 import io.github.capitan0n.droynis.checks.base.ActiveTetheringCheck
+import io.github.capitan0n.droynis.checks.base.SystemSettings
 import io.github.capitan0n.droynis.core.Capabilities
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
+import io.github.capitan0n.droynis.core.SettingsActions
+import io.github.capitan0n.droynis.core.Severity
 import io.github.capitan0n.droynis.core.Source
 import io.github.capitan0n.droynis.core.Status
 import java.time.ZonedDateTime
@@ -35,6 +38,41 @@ class SharingChecksTest {
         assertEquals(Status.UNSUPPORTED, PasspointCheck(unavailable) { false }.run(context).status)
         val settings = dump(Reading.Value("WifiScoringState true\nWifiPasspointState false", source))
         assertEquals("Hotspot 2.0 is off", PasspointCheck(settings) { true }.run(context).summary)
+    }
+
+    @Test
+    fun `Samsung Hotspot 2 point 0 reads the saved switch without a provider list`() = runTest {
+        val legacy = context.copy(sdkInt = 30)
+        val switchSource = Source("Samsung secure settings")
+        val unavailable = dump(Reading.Unavailable("permission denied", source))
+        for ((setting, state) in mapOf("0" to "off", "1" to "on", "2" to "off", "3" to "on")) {
+            val samsung = singleSecureSetting("wifi_hotspot20_enable", Reading.Value(setting, switchSource))
+            val result = PasspointCheck(unavailable, samsung) { true }.run(legacy)
+
+            assertEquals(if (state == "on") Status.FAIL else Status.PASS, result.status)
+            assertEquals(Severity.NOTICE, PasspointCheck(unavailable, samsung) { true }.spec.severity)
+            assertEquals("Hotspot 2.0 is $state", result.summary)
+            assertEquals(switchSource, result.evidence.first().source)
+            assertNull(result.evidence.single { it.label == "Saved provider profiles" }.value)
+        }
+        val unset = singleSecureSetting("wifi_hotspot20_enable", Reading.Value(null, switchSource))
+        assertEquals(Status.UNKNOWN, PasspointCheck(unavailable, unset) { true }.run(legacy).status)
+        val remediation = PasspointCheck(unavailable, unset) { true }.spec.remediation
+        assertEquals(listOf(SettingsActions.SAMSUNG_ADVANCED_WIFI, SettingsActions.WIFI), remediation.settingsActions)
+        assertEquals("wifi_hotspot20_enable", remediation.highlightKey)
+    }
+
+    @Test
+    fun `Samsung Passpoint service can report the switch in its own dump format`() {
+        val lines = listOf(
+            "Dump of PasspointManager",
+            "mRequestANQPEnabled true",
+            "mIsPasspointEnabled true",
+            "PasspointManager - Providers Begin ---",
+        )
+        assertEquals(true, PasspointDump.enabled(lines))
+        assertNull(PasspointDump.enabled(lines.dropLast(1)))
+        assertNull(PasspointDump.providers(lines, 0))
     }
 
     @Test
@@ -165,4 +203,13 @@ class SharingChecksTest {
         assertNull(PrintServicesDump.parse(text.replace("class_name=example.print.First", "class_name=???"), 10))
         assertNull(PrintServicesDump.parse(text.substringBefore("disabled_services"), 10))
     }
+}
+
+internal fun singleSecureSetting(expectedKey: String, reading: Reading<String?>): SystemSettings = object : SystemSettings {
+    override fun global(key: String): Reading<String?> = error("unexpected global setting")
+    override fun secure(key: String): Reading<String?> {
+        assertEquals(expectedKey, key)
+        return reading
+    }
+    override fun system(key: String): Reading<String?> = error("unexpected system setting")
 }

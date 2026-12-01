@@ -14,6 +14,7 @@ import android.view.textservice.SpellCheckerSession
 import android.printservice.PrintService
 import io.github.capitan0n.droynis.checks.adb.AdbProbes
 import io.github.capitan0n.droynis.checks.adb.Dumpsys
+import io.github.capitan0n.droynis.checks.adb.HotspotDump
 import io.github.capitan0n.droynis.checks.adb.PrivacySensor
 import io.github.capitan0n.droynis.checks.base.AccessibilityProbe
 import io.github.capitan0n.droynis.checks.base.AppFootprintProbe
@@ -109,7 +110,11 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val shizukuServer: ShizukuServerProbe = AndroidShizukuServer(shizuku)
     private val routedDumpsys = RoutedDumpsys(grants, shells)
     override val dumpsys: Dumpsys = routedDumpsys
+    override val samsungWifiSettings = settings.takeIf { Build.MANUFACTURER.equals("samsung", ignoreCase = true) }
     override fun supportsPasspoint() = app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_PASSPOINT)
+    override fun usbDefaultFromShizuku(): Reading<String> = shizuku.usbDefault()
+    override fun usbDefaultFromRoot(): Reading<String> = root.usbDefault()
+    override fun hotspotConfigurationFromRoot(): Reading<HotspotDump.Hotspot> = root.hotspotConfiguration()
     override fun canAddUsers(): Reading<Boolean> {
         val source = Source("UserManager.supportsMultipleUsers() and DISALLOW_ADD_USER")
         return probe(source) {

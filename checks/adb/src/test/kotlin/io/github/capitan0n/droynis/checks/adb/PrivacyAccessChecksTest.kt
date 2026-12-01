@@ -53,6 +53,7 @@ class PrivacyAccessChecksTest {
                 listOf("default", "denied", "shared", "otherShared", "disabled")
                     .associate { "org.example.$it" to permissions }, source,
             )
+            override fun requesters(permissions: Set<String>): Reading<Map<String, Set<String>>> = error("unused")
         }
         val outcome = FullScreenAlertsCheck(dump(Reading.Value(appOps, source)), packages, permissions).run(context)
         assertEquals(Status.PASS, outcome.status)

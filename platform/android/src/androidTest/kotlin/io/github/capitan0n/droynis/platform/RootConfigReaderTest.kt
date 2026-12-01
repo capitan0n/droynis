@@ -30,6 +30,12 @@ class RootConfigReaderTest {
                 assertEquals(listOf("module\ttest.mod\tcom.example.privateapp"), RootConfigReader.moduleScopes(10, path.path))
                 db.version = 5
                 assertNull(RootConfigReader.moduleScopes(0, path.path))
+                assertEquals(listOf("module\ttest.empty\t", "module\ttest.mod\tandroid"),
+                    RootConfigReader.moduleScopes(0, path.path, vector = true))
+                assertEquals(listOf("module\ttest.mod\tcom.example.privateapp"),
+                    RootConfigReader.moduleScopes(10, path.path, vector = true))
+                db.version = 6
+                assertNull(RootConfigReader.moduleScopes(0, path.path, vector = true))
             }
         } finally {
             SQLiteDatabase.deleteDatabase(path)

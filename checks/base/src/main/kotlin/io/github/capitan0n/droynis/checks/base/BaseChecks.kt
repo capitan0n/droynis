@@ -39,6 +39,7 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     UsbDebuggingCheck(probes.settings, probes.usb),
     WirelessDebuggingCheck(probes.settings),
     AdbAuthorizationTimeoutCheck(probes.settings),
+    AtCommandBlockingCheck(probes.build, probes.properties),
     // App security
     AccessibilityServicesCheck(probes.accessibility, probes.packages),
     DeviceAdminsCheck(probes.policy, probes.packages),
@@ -63,6 +64,8 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     NotificationAccessCheck(probes.settings, probes.packages),
     SmsAccessCheck(probes.permissions, probes.defaultApps, probes.packages),
     BackgroundLocationCheck(probes.permissions, probes.packages),
+    AdvertisingIdAppsCheck(probes.permissions, probes.packages),
+    AdvertisingIdSettingsCheck(probes.packages),
     // Suspicious apps
     HiddenAppsCheck(probes.footprints, probes.packages, probes.accessibility, probes.policy, probes.settings),
     HiddenAutostartCheck(probes.footprints, probes.packages, probes.battery),

@@ -44,10 +44,16 @@ internal class ShellBackedSettings(
     override fun system(key: String) = read("system", key, local.system(key))
 
     private fun read(table: String, key: String, own: Reading<String?>): Reading<String?> {
-        val unproven = own is Reading.Unavailable ||
+        val missingSamsungWifiSetting = table == "secure" && key in SAMSUNG_WIFI_SETTINGS &&
+            own is Reading.Value && own.value == null
+        val unproven = own is Reading.Unavailable || missingSamsungWifiSetting ||
             (key in REDACTED_SETTINGS && Build.VERSION.SDK_INT >= SETTINGS_REDACTION_SDK)
         if (!unproven) return own
         val shell = shells.active() ?: return own
         return shell.readSetting(table, key).takeIf { it is Reading.Value } ?: own
+    }
+
+    private companion object {
+        val SAMSUNG_WIFI_SETTINGS = setOf("wifi_ap_timeout_setting", "wifi_hotspot20_enable")
     }
 }

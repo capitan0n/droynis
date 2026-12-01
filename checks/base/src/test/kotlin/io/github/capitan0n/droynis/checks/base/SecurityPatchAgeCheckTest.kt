@@ -1,6 +1,7 @@
 package io.github.capitan0n.droynis.checks.base
 
 import io.github.capitan0n.droynis.core.Severity
+import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Status
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,6 +10,16 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 
 class SecurityPatchAgeCheckTest {
+
+    @Test
+    fun `settings shortcut tries the Samsung and Android software update screens in order`() {
+        val remediation = SecurityPatchAgeCheck(FakeBuildInfo(value("2026-09-05"))).spec.remediation
+        val route = SettingsActions.route(remediation.settingsActions, sdkInt = 30)
+        assertEquals(
+            listOf(SettingsActions.SAMSUNG_SOFTWARE_UPDATE, SettingsActions.SYSTEM_UPDATE, SettingsActions.SETTINGS),
+            route.targets.map { it.target },
+        )
+    }
 
     // Scan date is 2026-10-01 throughout.
     @ParameterizedTest(name = "{0} -> {1} {2}")

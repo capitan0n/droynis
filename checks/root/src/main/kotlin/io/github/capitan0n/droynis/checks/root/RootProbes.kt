@@ -28,6 +28,9 @@ interface RootShellProbe {
     /** `/data/misc/adb/adb_keys`, one public key per line; `Value(null)` when the file doesn't exist. */
     fun adbKeys(): Reading<String?>
 
+    /** Android's wireless debugging keystore as text, or `Value(null)` when there is no saved file. */
+    fun adbWifiKeystore(): Reading<String?>
+
     /** Installed root modules, in the format [RootModules.parse] reads. */
     fun modules(): Reading<String>
 
@@ -42,7 +45,7 @@ interface RootShellProbe {
     /** Saved overlay-protection switch in the confirmed Magisk manager's preferences. */
     fun tapjackingProtection(): Reading<Boolean>
 
-    /** LSPosed policy probe and enabled module scopes visible in the scanned profile. */
+    /** LSPosed/Vector identity, saved module scopes, and the LSPosed-only policy probe. */
     fun lsposed(): Reading<String>
 
     /** `magisk --sqlite "SELECT uid, policy, until FROM policies"`; Magisk only. */
@@ -70,6 +73,12 @@ interface RootShellProbe {
      * ([TempFiles] reads it).
      */
     fun tempFiles(): Reading<String>
+
+    /** `/proc/sys/kernel/randomize_va_space`: 0 off, 1 partial, 2 full. */
+    fun aslr(): Reading<String>
+
+    /** Complete live-policy permissive-domain inventory; an unreadable inventory is never empty. */
+    fun permissiveDomains(): Reading<String>
 
     /** The contents of `/proc/net/<file>`; `Unsupported` when the kernel has no such table. */
     fun procNet(table: ProcNet): Reading<String>

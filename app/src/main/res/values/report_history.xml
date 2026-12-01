@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_history_title">Scan history</string>
+    <string name="report_history_loading">Loading scan history…</string>
+    <string name="report_history_unavailable">Could not read the saved scan history.</string>
+    <string name="report_history_write_failed">Could not update the saved scan history.</string>
+    <string name="report_history_remember">Remember previous scan</string>
+    <string name="report_history_remember_body">Keep the last scan you ran yourself for comparison. Turning this off clears that copy.</string>
+    <string name="report_history_wait_for_scan">Run another scan to see what changed.</string>
+    <string name="report_history_compare_previous">Compare with previous scan</string>
+    <string name="report_history_previous">Previous scan</string>
+    <string name="report_history_current">Current scan</string>
+    <string name="report_history_baselines">Saved baselines (%1$d of %2$d)</string>
+    <string name="report_history_private">Reports are saved on this device with personal details hidden.</string>
+    <string name="report_history_export_json">Export JSON</string>
+    <string name="report_history_export_summary">Export summary JSON</string>
+    <string name="report_history_export_missing">This saved report is no longer available.</string>
+    <string name="report_history_auto_name">Auto-scan · %1$s</string>
+    <string name="schedule_archive">Archive scheduled scans</string>
+    <string name="schedule_archive_body">Save each completed scan in the archive when a slot is free.</string>
+    <string name="schedule_archive_full">The archive is full. Free a slot to save future scheduled scans.</string>
+    <string name="report_history_save">Save current scan as baseline</string>
+    <string name="report_history_save_action">Save</string>
+    <string name="report_history_name">Baseline name</string>
+    <string name="report_history_choose_replacement">The archive is full. Choose a baseline to replace.</string>
+    <string name="report_history_scan_changed">The current scan changed. Close this dialog and save again.</string>
+    <string name="report_history_archive_changed">The archive changed. Open the save dialog again.</string>
+    <string name="report_history_compare">Compare with current scan</string>
+    <string name="report_history_rename">Rename baseline</string>
+    <string name="report_history_replace">Replace baseline</string>
+    <string name="report_history_delete">Delete</string>
+    <string name="report_history_delete_title">Delete baseline?</string>
+    <string name="report_history_delete_body">“%1$s” will be removed from your saved baselines.</string>
+    <string name="report_history_options">Options for %1$s</string>
+    <string name="report_history_comparison_title">Scan comparison</string>
+    <string name="report_history_scan_details">%1$s · %2$s\nDroynis %3$s · Android API %4$d</string>
+    <plurals name="report_history_compared">
+        <item quantity="one">%d check verified in both scans</item>
+        <item quantity="other">%d checks verified in both scans</item>
+    </plurals>
+    <string name="report_history_group">%1$s (%2$d)</string>
+    <string name="report_history_new_issues">New or worse findings</string>
+    <string name="report_history_fixed">Fixed</string>
+    <string name="report_history_less_severe">Lower severity</string>
+    <string name="report_history_could_not_verify">Couldn’t verify this time</string>
+    <string name="report_history_newly_checked">Newly checked</string>
+    <string name="report_history_removed">No longer in the check catalog</string>
+    <string name="report_history_failed">Failed</string>
+    <string name="report_history_no_overlap">The scans have no verified checks in common.</string>
+    <string name="report_history_no_changes">No changes in the compared results.</string>
+    <string name="report_history_scores">Security score %1$s → %2$s</string>
+    <string name="report_history_score_value">%d/100</string>
+    <string name="report_history_coverage_changed">Scan coverage or muted checks changed, which can affect the score.</string>
+    <string name="report_history_version_changed">Some checks may work differently between these versions of Droynis.</string>
+</resources>

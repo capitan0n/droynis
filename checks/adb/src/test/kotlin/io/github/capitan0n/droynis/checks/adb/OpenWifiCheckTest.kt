@@ -42,12 +42,82 @@ class OpenWifiCheckTest {
         check(Reading.Value(text, source), protection).run(context)
 
     @Test
-    fun `needs dump only, from Android 12`() {
+    fun `needs dump only, from Android 11`() {
         val spec = check(Reading.Value("", source)).spec
         assertEquals(setOf(Grant.DUMP), spec.requires)
         assertEquals(Tier.ADB, spec.requiredTier)
-        assertEquals(31, spec.minSdk)
+        assertEquals(30, spec.minSdk)
     }
+
+    @Test
+    fun `Android 11 checks agree on a saved secure visible network`() = runTest {
+        assertEquals(
+            listOf(Status.PASS, Status.PASS, Status.PASS),
+            legacyStatuses(legacyNetwork("WPA_PSK")),
+        )
+        assertEquals(
+            listOf(Status.PASS, Status.FAIL, Status.PASS),
+            legacyStatuses(legacyNetwork("SAE", hidden = true)),
+        )
+    }
+
+    @Test
+    fun `Android 11 flags risky auto-join but cannot distinguish open from WEP`() = runTest {
+        assertEquals(
+            listOf(Status.FAIL, Status.PASS, Status.UNKNOWN),
+            legacyStatuses(legacyNetwork("NONE")),
+        )
+        assertEquals(
+            listOf(Status.PASS, Status.PASS, Status.UNKNOWN),
+            legacyStatuses(legacyNetwork("NONE", autojoin = false)),
+        )
+        assertEquals(
+            listOf(Status.UNKNOWN, Status.PASS, Status.UNKNOWN),
+            legacyStatuses(legacyNetwork("??")),
+        )
+        assertEquals(
+            listOf(Status.FAIL, Status.PASS, Status.PASS),
+            legacyStatuses(legacyNetwork("OWE")),
+        )
+    }
+
+    @Test
+    fun `Android 11 excludes ephemeral networks and requires a complete inventory`() = runTest {
+        assertEquals(
+            listOf(Status.PASS, Status.PASS, Status.PASS),
+            legacyStatuses(legacyNetwork("NONE", hidden = true, flags = "ephemeral trusted")),
+        )
+        assertEquals(
+            listOf(Status.UNKNOWN, Status.UNKNOWN, Status.UNKNOWN),
+            legacyStatuses(legacyNetwork("WPA_PSK"), complete = false),
+        )
+    }
+
+    private suspend fun legacyStatuses(network: String, complete: Boolean = true): List<Status> {
+        val text = dump(network).let { if (complete) it else it.replace(WifiDump.SAVED_END, "") }
+        val dumpsys = object : Dumpsys {
+            override fun dump(service: String, vararg args: String) = Reading.Value(text, source)
+        }
+        val legacy = context.copy(sdkInt = 30)
+        return listOf(OpenWifiCheck(dumpsys, policy(Reading.Value(false, source))), HiddenWifiCheck(dumpsys), WepWifiCheck(dumpsys))
+            .map { it.run(legacy).status }
+    }
+
+    private fun legacyNetwork(keys: String, hidden: Boolean = false, autojoin: Boolean = true, flags: String = "trusted") = """
+        ID: 0 SSID: "Home" PROVIDER-NAME: null BSSID: null FQDN: null HOME-PROVIDER-NETWORK: false PRIO: 0 HIDDEN: $hidden PMF: falseCarrierId: -1
+         NetworkSelectionStatus NETWORK_SELECTION_ENABLED
+         hasEverConnected: true
+         $flags
+         macRandomizationSetting: 1
+         KeyMgmt: $keys Protocols: RSN
+         PSK/SAE: *
+        Enterprise config:
+        IP config:
+        IP assignment: DHCP
+        Proxy settings: NONE
+         cuid=1000 cname=com.android.settings lcuid=1000 allowAutojoin=$autojoin noInternetAccessExpected=false mostRecentlyConnected=true
+        recentFailure: Association Rejection code: 0
+    """.trimIndent()
 
     @Test
     fun `an open network that joins by itself fails, naming it as personal`() = runTest {

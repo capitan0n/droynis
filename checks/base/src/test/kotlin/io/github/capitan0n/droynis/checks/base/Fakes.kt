@@ -74,7 +74,9 @@ class FakePolicy(
 }
 
 class FakeAccessibility(private val services: Reading<List<AppRef>> = value(emptyList())) : AccessibilityProbe {
-    override fun enabledServices() = services
+    override fun enabledServiceDetails() = services.map { apps ->
+        apps.map { EnabledAccessibilityService(it, "${it.packageName}/.Service", false, false, null) }
+    }
 }
 
 class FakePackages(
@@ -281,8 +283,12 @@ class FakeBattery(private val exempt: Reading<Set<String>> = value(emptySet())) 
     }
 }
 
-class FakePermissions(private val holders: Reading<Map<String, Set<String>>> = value(emptyMap())) : PermissionProbe {
+class FakePermissions(
+    private val holders: Reading<Map<String, Set<String>>> = value(emptyMap()),
+    private val requesters: Reading<Map<String, Set<String>>> = value(emptyMap()),
+) : PermissionProbe {
     override fun holders(permissions: Set<String>) = holders
+    override fun requesters(permissions: Set<String>) = requesters
 }
 
 class FakeDefaultApps(
