@@ -53,12 +53,12 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.capitan0n.droynis.report"
+        applicationId = "io.github.capitan0n.droynis"
         minSdk = 26
         targetSdk = 37
         // Written out: the release workflow and F-Droid read both from this file.
-        versionCode = 27
-        versionName = "1.2.0"
+        versionCode = 28
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // This version's changelog, which the app shows once after an update ("What's new").
         buildConfigField("String", "WHATS_NEW", javaString(changelog(versionCode ?: 0)))

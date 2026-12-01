@@ -1,0 +1,1 @@
+Save and compare scan reports on your phone, export saved reports as JSON, and optionally save scheduled scans. Droynis now has 129 checks, including default USB configuration, Advertising ID, ASLR, and SELinux domains. This release adds detail about accessibility services and fixes scan results across multiple tiers.
