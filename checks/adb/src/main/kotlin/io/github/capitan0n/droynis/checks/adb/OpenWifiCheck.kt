@@ -70,6 +70,7 @@ object SavedNetworksDump {
         /** Legacy KeyMgmt NONE means either open or WEP. The dump omits the WEP key fields. */
         val openOrWep: Boolean = false,
         val securityKnown: Boolean = true,
+        val enterpriseValidation: EnterpriseWifiValidation = EnterpriseWifiValidation.NOT_APPLICABLE,
     ) {
         /** No password proves who runs it: open, Enhanced Open (OWE) or WEP. */
         val insecure: Boolean get() = openOrWep || securityTypes.any { it in INSECURE }
@@ -205,6 +206,11 @@ object SavedNetworksDump {
                 ephemeral = flags.any { it in NOT_USER_SAVED },
                 autojoinWithAdvancedProtection = aapm.singleOrNull()?.toBooleanStrict(),
                 hidden = HIDDEN.findAll(headerLine).lastOrNull()?.groupValues?.get(1)?.toBooleanStrict(),
+                enterpriseValidation = if (types.any { it in EnterpriseWifiDump.SECURITY_TYPES }) {
+                    EnterpriseWifiDump.read(tail, allowLegacy)
+                } else {
+                    EnterpriseWifiValidation.NOT_APPLICABLE
+                },
             ),
         )
     }
@@ -232,6 +238,11 @@ object SavedNetworksDump {
             hidden = HIDDEN.findAll(headerLine).lastOrNull()?.groupValues?.get(1)?.toBooleanStrict(),
             openOrWep = openOrWep,
             securityKnown = keys.isNotEmpty() && keys.all { it == "NONE" || it == "OWE" || it in LEGACY_SECURE },
+            enterpriseValidation = if (keys.any { it in EnterpriseWifiDump.LEGACY_KEY_MODES }) {
+                EnterpriseWifiDump.read(body.subList(enterprise + 1, body.size), allowLegacy = true)
+            } else {
+                EnterpriseWifiValidation.NOT_APPLICABLE
+            },
         ))
     }
 }
