@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.capitan0n.droynis.R
 import io.github.capitan0n.droynis.UiState
+import io.github.capitan0n.droynis.core.AppReviews
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.report.CategorySummary
@@ -72,6 +73,8 @@ fun DashboardScreen(
     onOpenCheck: (String) -> Unit,
     onShowChecks: (CheckFilter, Category?) -> Unit,
     onShowTools: () -> Unit,
+    appReviews: AppReviews?,
+    onShowAppsToReview: () -> Unit,
 ) {
     // The first scan fills tiles and bars in live as checks finish. A rescan keeps the last result
     // on screen until it is complete, instead of emptying everything for a few seconds.
@@ -117,6 +120,8 @@ fun DashboardScreen(
                 ) { onShowChecks(CheckFilter.UNVERIFIED, null) }
             }
         }
+
+        item { AppsToReviewEntry(appReviews, state.scanning, onOpen = onShowAppsToReview) }
 
         item { SectionHeader(stringResource(R.string.section_categories)) }
         item(key = "categories", contentType = "categories") {
