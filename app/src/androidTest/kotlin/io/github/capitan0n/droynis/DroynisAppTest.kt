@@ -2,6 +2,7 @@ package io.github.capitan0n.droynis
 
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,6 +23,7 @@ import io.github.capitan0n.droynis.checks.base.baseChecks
 import io.github.capitan0n.droynis.checks.root.rootChecks
 import io.github.capitan0n.droynis.checks.shizuku.shizukuChecks
 import io.github.capitan0n.droynis.platform.AndroidPlatform
+import io.github.capitan0n.droynis.ui.CATALOG_LIST_TAG
 import io.github.capitan0n.droynis.ui.CHECKS_LIST_TAG
 import io.github.capitan0n.droynis.ui.CHECKS_SEARCH_TAG
 import io.github.capitan0n.droynis.ui.DEVICE_LIST_TAG
@@ -172,6 +174,29 @@ class DroynisAppTest {
         compose.onNodeWithText(text(R.string.tier_root_note)).assertExists()
         // Root stays off until the user turns it on, so no root manager prompt appears in tests.
         compose.onNodeWithText(text(R.string.root_allow)).assertExists()
+    }
+
+    @Test
+    fun helpAccessSetupAndCatalogOpenDifferentDestinations() {
+        waitForScan()
+        compose.onNodeWithText(text(R.string.tab_help)).performClick()
+        compose.onNodeWithText(text(R.string.help_access_setup)).assertExists()
+
+        val root = text(R.string.tier_root)
+        val rootSetup = compose.activity.getString(R.string.help_access_action_description, text(R.string.help_access_set_up), root)
+        compose.onNodeWithContentDescription(rootSetup).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.help_access_tier_title, root)).assertExists()
+        compose.onNodeWithText(text(R.string.tier_root_body)).assertExists()
+        compose.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        compose.onNodeWithTag(HELP_LIST_TAG).assertExists()
+
+        val adb = text(R.string.tier_adb)
+        val adbCatalog = compose.activity.getString(R.string.help_access_action_description, text(R.string.help_access_catalog), adb)
+        compose.onNodeWithContentDescription(adbCatalog).performClick()
+        compose.onNodeWithTag(CATALOG_LIST_TAG).assertExists()
+        compose.onNodeWithText(adb).assertIsSelected()
+        compose.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        compose.onNodeWithTag(HELP_LIST_TAG).assertExists()
     }
 
     @Test
