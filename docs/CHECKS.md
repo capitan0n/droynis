@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-130 checks. Each one's full explanation and fix are in the app: tap the check.
+131 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -13,11 +13,11 @@
 |---|---|---|---|---|---|
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
 | [Access control](#access-control) | 18 | 2 | 2 | 3 | 25 |
-| [App security](#app-security) | 19 | 9 | 1 | 4 | 33 |
+| [App security](#app-security) | 20 | 9 | 1 | 4 | 34 |
 | [Privacy](#privacy) | 5 | 3 | 1 | – | 9 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 8 | 3 | 2 | 26 |
-| **All** | 80 | 27 | 9 | 14 | 130 |
+| **All** | 81 | 27 | 9 | 14 | 131 |
 
 ## Device integrity
 
@@ -100,6 +100,7 @@
 | APPS-4020 | Apps with system permissions | Base | Warning | an app you installed holds WRITE_SECURE_SETTINGS, READ_LOGS, DUMP or INTERACT_ACROSS_USERS |
 | APPS-4021 | Active spell checker | Base | Info | never (reports the enabled spell checker) |
 | APPS-4022 | Android backup status | Base | Info | never (reports the Android backup switch) |
+| APPS-4025 | Apps sharing a name | Base | Info | never (lists groups of installed apps that share a visible name) |
 | APPS-4102 | Apps that can draw over other apps (Android 10+) | ADB | Notice | a user app may display over other apps |
 | APPS-4104 | Apps that can install other apps (Android 10+) | ADB | Notice | a user app other than a known app store may install apps |
 | APPS-4105 | Apps with usage access (Android 10+) | ADB | Notice | a user app has usage access |

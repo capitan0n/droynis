@@ -60,6 +60,7 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     OtherProfilesCheck(probes.profiles),
     CleartextAppsCheck(probes.packages, probes.permissions),
     BackupStatusCheck(probes.settings),
+    SharedAppNamesCheck(probes.packages),
     // Privacy
     NotificationAccessCheck(probes.settings, probes.packages),
     SmsAccessCheck(probes.permissions, probes.defaultApps, probes.packages),
