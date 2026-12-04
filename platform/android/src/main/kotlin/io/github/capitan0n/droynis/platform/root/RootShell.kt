@@ -1,10 +1,14 @@
 package io.github.capitan0n.droynis.platform.root
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Process
+import android.os.UserManager
+import android.provider.Telephony
 import io.github.capitan0n.droynis.checks.adb.HotspotDump
 import io.github.capitan0n.droynis.checks.root.LSPosedCheck
 import io.github.capitan0n.droynis.checks.root.MagiskStrings
+import io.github.capitan0n.droynis.checks.root.MmsAutoDownloadSetting
 import io.github.capitan0n.droynis.checks.root.PremiumSmsCheck
 import io.github.capitan0n.droynis.checks.root.ProcNet
 import io.github.capitan0n.droynis.checks.root.QuickShareCheck
@@ -20,6 +24,7 @@ import io.github.capitan0n.droynis.core.Source
 import io.github.capitan0n.droynis.platform.ShellAccess
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
+import io.github.capitan0n.droynis.platform.probe
 import io.github.capitan0n.droynis.platform.readDumpsys
 import java.io.File
 import java.io.IOException
@@ -268,6 +273,65 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
 
     fun usbDefault(): Reading<String> =
         configReader("UsbManager.getScreenUnlockedFunctions()", "usb ${Process.myUid() / PER_USER_RANGE}")
+
+    override fun mmsAutoDownload(): Reading<List<MmsAutoDownloadSetting>> {
+        val label = "AOSP Messaging MMS preferences"
+        val source = Source("su: $label", Grant.ROOT)
+        return probe(source) {
+            val packages = app.packageManager
+            if (!packages.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
+                return@probe Reading.Unsupported("This device has no mobile messaging hardware", source)
+            }
+            val pkg = Telephony.Sms.getDefaultSmsPackage(app)
+                ?: return@probe Reading.Unavailable("the default SMS app could not be identified", source)
+            if (pkg != RootConfigReader.AOSP_MESSAGING) {
+                return@probe Reading.Unavailable("$pkg uses a messaging settings format Droynis does not support", source)
+            }
+            if (app.getSystemService(UserManager::class.java)?.isUserUnlocked != true) {
+                return@probe Reading.Unavailable("the Android user is locked", source)
+            }
+
+            val resources = packages.getResourcesForApplication(pkg)
+            @Suppress("DiscouragedApi") // These named resources belong to the installed SMS app.
+            fun resource(name: String, type: String) = resources.getIdentifier(name, type, pkg)
+            val mainKey = resource("auto_retrieve_mms_pref_key", "string")
+            val roamingKey = resource("auto_retrieve_mms_when_roaming_pref_key", "string")
+            val mainDefault = resource("auto_retrieve_mms_pref_default", "bool")
+            val roamingDefault = resource("auto_retrieve_mms_when_roaming_pref_default", "bool")
+            if (listOf(mainKey, roamingKey, mainDefault, roamingDefault).any { it == 0 } ||
+                resources.getString(mainKey) != RootConfigReader.MMS_AUTO_RETRIEVE ||
+                resources.getString(roamingKey) != RootConfigReader.MMS_AUTO_RETRIEVE_ROAMING
+            ) {
+                return@probe Reading.Unavailable("unrecognized AOSP Messaging settings format", source)
+            }
+
+            val user = Process.myUid() / PER_USER_RANGE
+            val arguments = "mms $user ${resources.getBoolean(mainDefault)} ${resources.getBoolean(roamingDefault)}"
+            when (val result = configReader(label, arguments)) {
+                is Reading.Unsupported -> result
+                is Reading.Unavailable -> result
+                is Reading.Value -> {
+                    val settings = parseMmsSettings(result.value)
+                        ?: return@probe Reading.Unavailable("unrecognized MMS settings from the root reader", result.source)
+                    Reading.Value(settings, result.source)
+                }
+            }
+        }
+    }
+
+    private fun parseMmsSettings(output: String): List<MmsAutoDownloadSetting>? {
+        if (output == "no-sims") return emptyList()
+        val settings = output.lines().map { line ->
+            val fields = line.split('\t')
+            if (fields.size != 3) return null
+            val id = fields[0].toIntOrNull()?.takeIf { it in 0 until Int.MAX_VALUE } ?: return null
+            val enabled = fields[1].toBooleanStrictOrNull()
+            val roaming = fields[2].toBooleanStrictOrNull()
+            if ((enabled == null && fields[1] != "?") || (roaming == null && fields[2] != "?")) return null
+            MmsAutoDownloadSetting(id, enabled, roaming)
+        }.toList()
+        return settings.takeIf { it.distinctBy(MmsAutoDownloadSetting::subscriptionId).size == it.size }
+    }
 
     fun hotspotConfiguration(): Reading<HotspotDump.Hotspot> {
         return when (val read = configReader("WifiManager.getSoftApConfiguration()", "hotspot ${Process.myUid() / PER_USER_RANGE}")) {

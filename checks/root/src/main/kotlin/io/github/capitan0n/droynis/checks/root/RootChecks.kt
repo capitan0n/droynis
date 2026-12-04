@@ -22,6 +22,7 @@ fun rootChecks(probes: RootProbes): List<Check> = listOf(
     AdbRootCheck(probes.root),
     PremiumSmsCheck(probes.root, probes.packages),
     LSPosedCheck(probes.root, probes.packages),
+    MmsAutoDownloadCheck(probes.root),
     // Network
     ListeningAppsCheck(probes.root, probes.packages),
     QuickShareCheck(probes.root, probes.packages),

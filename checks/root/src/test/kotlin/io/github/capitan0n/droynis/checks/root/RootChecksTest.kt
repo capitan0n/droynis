@@ -46,6 +46,7 @@ class RootChecksTest {
         var net: Map<ProcNet, Reading<String>> = ProcNet.entries.associateWith { Reading.Value(HEADER, Source("su")) },
         var premiumSms: Reading<String?> = Reading.Value(null, Source("su")),
         var quickShare: Reading<String?> = Reading.Value(null, Source("su")),
+        var mms: Reading<List<MmsAutoDownloadSetting>> = Reading.Value(emptyList(), Source("su")),
     ) : RootShellProbe {
         override fun adbKeys() = keys
         override fun adbWifiKeystore() = wifiKeystore
@@ -65,6 +66,7 @@ class RootChecksTest {
         override fun procNet(table: ProcNet) = net.getValue(table)
         override fun premiumSmsPolicy() = premiumSms
         override fun quickShareSettings() = quickShare
+        override fun mmsAutoDownload() = mms
     }
 
     private fun lock(secure: Boolean = true) = object : Keyguard {
@@ -91,11 +93,32 @@ class RootChecksTest {
             listOf(
                 "INTG-1301", "INTG-1302", "INTG-1303", "INTG-1304", "INTG-1305",
                 "ACCS-2301", "ACCS-2302", "ACCS-2303",
-                "APPS-4301", "APPS-4302", "APPS-4303", "APPS-4304", "NETW-3301", "NETW-3302",
+                "APPS-4301", "APPS-4302", "APPS-4303", "APPS-4304", "APPS-4305", "NETW-3301", "NETW-3302",
             ),
             specs.map { it.id },
         )
         assertEquals(setOf(Tier.ROOT), specs.map { it.requiredTier }.toSet())
+    }
+
+    @Test
+    fun `MMS auto download only passes when every active SIM is verified off`() = runTest {
+        val disabled = MmsAutoDownloadSetting(1, enabled = false, whileRoaming = true)
+        val unreadable = MmsAutoDownloadSetting(2, enabled = null, whileRoaming = null)
+        val enabled = MmsAutoDownloadSetting(3, enabled = true, whileRoaming = false)
+        val root = FakeRoot(mms = v(listOf(disabled)))
+        val check = MmsAutoDownloadCheck(root)
+
+        assertEquals(Status.PASS, check.run(context).status)
+        root.mms = v(listOf(disabled, unreadable))
+        assertEquals(Status.UNKNOWN, check.run(context).status)
+        root.mms = v(listOf(disabled, unreadable, enabled))
+        val finding = check.run(context)
+        assertEquals(Status.FAIL, finding.status)
+        assertEquals(listOf("Off", "On", "Couldn’t verify", "Couldn’t verify", "On", "Off"), finding.evidence.map { it.value })
+        root.mms = v(emptyList())
+        assertEquals(Status.UNSUPPORTED, check.run(context).status)
+        root.mms = Reading.Unavailable("unsupported SMS app", source)
+        assertEquals(Status.UNKNOWN, check.run(context).status)
     }
 
     @Test

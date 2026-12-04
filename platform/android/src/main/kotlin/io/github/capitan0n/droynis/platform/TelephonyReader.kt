@@ -1,6 +1,7 @@
 package io.github.capitan0n.droynis.platform
 
 import android.annotation.SuppressLint
+import android.os.Build
 import android.os.IBinder
 import io.github.capitan0n.droynis.checks.base.TelephonyDump
 import java.lang.reflect.InvocationTargetException
@@ -47,6 +48,16 @@ object TelephonyReader {
             appendLine("error=${describe(e)}")
         }
     }.trimEnd()
+
+    internal fun activeSubscriptionIds(): IntArray {
+        val sub = service("isub", "com.android.internal.telephony.ISub")
+        // Android 10 added the visible-only argument for grouped opportunistic subscriptions.
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            sub.call("getActiveSubIdList", false) as IntArray
+        } else {
+            sub.call("getActiveSubIdList") as IntArray
+        }
+    }
 
     private fun line(sub: Service, phone: Service, id: Int): String = buildString {
         append("sub=").append(id)

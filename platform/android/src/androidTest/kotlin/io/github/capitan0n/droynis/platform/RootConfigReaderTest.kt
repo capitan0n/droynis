@@ -13,6 +13,20 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RootConfigReaderTest {
     @Test
+    fun mmsPreferencesUseTheInstalledAppDefaultsAndRejectAmbiguousKeys() {
+        val defaults = true to false
+        fun parse(xml: String) = xml.byteInputStream().use { RootConfigReader.parseMmsPreferences(it, defaults) }
+        val main = """<boolean name="buglesub_auto_retrieve_mms" value="false" />"""
+        val roaming = """<boolean name="buglesub_auto_retrieve_mms_when_roaming" value="true" />"""
+
+        assertEquals(defaults, parse("<map />"))
+        assertEquals(false to false, parse("<map>$main</map>"))
+        assertEquals(false to true, parse("<map>$main$roaming</map>"))
+        assertNull(parse("<map>$main$main</map>"))
+        assertNull(parse("""<map><string name="buglesub_auto_retrieve_mms">false</string></map>"""))
+    }
+
+    @Test
     fun readsCommittedWalFiltersProfilesAndUnderstandsFrameworkScopeMigration() {
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
         val path = File.createTempFile("lsposed-test-", ".db", dir)

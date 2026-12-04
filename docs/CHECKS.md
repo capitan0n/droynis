@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-131 checks. Each one's full explanation and fix are in the app: tap the check.
+132 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -13,11 +13,11 @@
 |---|---|---|---|---|---|
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
 | [Access control](#access-control) | 18 | 2 | 2 | 3 | 25 |
-| [App security](#app-security) | 20 | 9 | 1 | 4 | 34 |
+| [App security](#app-security) | 20 | 9 | 1 | 5 | 35 |
 | [Privacy](#privacy) | 5 | 3 | 1 | – | 9 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 8 | 3 | 2 | 26 |
-| **All** | 81 | 27 | 9 | 14 | 131 |
+| **All** | 81 | 27 | 9 | 15 | 132 |
 
 ## Device integrity
 
@@ -115,6 +115,7 @@
 | APPS-4302 | Root access over ADB | Root | Warning | Magisk allows ADB to request root, or the ADB shell has an unexpired Magisk 31.1 grant |
 | APPS-4303 | Apps allowed to text premium numbers | Root | Warning | an app's Premium SMS access is set to Always allow |
 | APPS-4304 | Hooking frameworks and module scope | Root | Info | LSPosed's policy test denies the required rule (information only) |
+| APPS-4305 | MMS auto-download | Root | Info | MMS auto-download is on for an active SIM (information only) |
 
 ## Privacy
 
