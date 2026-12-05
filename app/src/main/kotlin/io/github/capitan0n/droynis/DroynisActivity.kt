@@ -184,6 +184,8 @@ class DroynisActivity : ComponentActivity(), AppActions {
 
     override fun deleteReportBaseline(id: String) = viewModel.deleteReportBaseline(id)
 
+    override fun deleteAllReportBaselines() = viewModel.deleteAllReportBaselines()
+
     override fun exportSavedReport(id: String) {
         if (pendingSavedReportId != null) return
         val name = viewModel.savedReportFileName(id)

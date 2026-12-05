@@ -1,7 +1,7 @@
 # Droynis
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" align="right" alt="">
 
-A read-only security and privacy audit for Android, inspired by Lynis (Android + Lynis). Droynis
+A read-only security and privacy audit for Android. Droynis
 checks the phone it runs on, explains every finding, shows the evidence and opens the Settings
 screen that fixes it. It never changes anything itself.
 
@@ -32,7 +32,8 @@ The check (SUSP-5007) now shows N/A and has no effect on your score.
 |---|---|
 | [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="60">](https://f-droid.org/en/packages/io.github.capitan0n.droynis/) | Built by F-Droid from the tagged source; can arrive a few days after a release. |
 | [<img src="art/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.capitan0n.droynis%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fcapitan0n%2Fdroynis%22%2C%22author%22%3A%22capitan0n%22%2C%22name%22%3A%22Droynis%22%7D) | Installs each GitHub release directly. Pre-releases only with **Include prereleases**. |
-| [GitHub Releases](https://github.com/capitan0n/droynis/releases) | The APK, with a checksum and a GitHub build attestation. |
+| [<img src="art/badge_openapk.png" alt="Get it on OpenAPK" height="60">](https://www.openapk.net/droynis/io.github.capitan0n.droynis/) | Third-party catalog that links to the GitHub release APK. |
+| [<img src="art/badge_github_releases.png" alt="Get it from GitHub Releases" height="60">](https://github.com/capitan0n/droynis/releases) | The APK, with a checksum and a GitHub build attestation. |
 
 To verify a GitHub download:
 
@@ -118,6 +119,3 @@ variables, and builds an unsigned APK without them, as F-Droid expects.
 
 Droynis is GPL-3.0-or-later ([LICENSE](LICENSE)), by Alexandros (capitan0n) ·
 <https://github.com/capitan0n> · [capitan0n@protonmail.com](mailto:capitan0n@protonmail.com).
-
-It is an independent project, not affiliated with, endorsed by or connected to
-[Lynis](https://cisofy.com/lynis/) or CISOfy, and shares no code with it.

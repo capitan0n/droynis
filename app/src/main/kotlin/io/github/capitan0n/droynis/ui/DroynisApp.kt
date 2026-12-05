@@ -144,6 +144,7 @@ interface AppActions {
     fun saveReportBaseline(name: String, replaceId: String?, scanTime: Long)
     fun renameReportBaseline(id: String, name: String)
     fun deleteReportBaseline(id: String)
+    fun deleteAllReportBaselines()
     fun exportSavedReport(id: String)
 
     /** Shows Shizuku's own dialog asking the user to allow Droynis. */

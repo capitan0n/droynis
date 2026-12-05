@@ -65,6 +65,7 @@ internal fun ReportHistoryCard(state: UiState, catalog: List<CheckSpec>, actions
     var savingScan by rememberSaveable { mutableStateOf<Long?>(null) }
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingAll by rememberSaveable { mutableStateOf(false) }
     val history = state.reportHistory
     val current = state.currentReportScan
     val canCompare = current != null && !state.scanning
@@ -105,10 +106,22 @@ internal fun ReportHistoryCard(state: UiState, catalog: List<CheckSpec>, actions
         }
 
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        Text(
-            stringResource(R.string.report_history_baselines, history.baselines.size, ReportHistory.MAX_BASELINES),
-            style = MaterialTheme.typography.titleSmall,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                stringResource(R.string.report_history_baselines, history.baselines.size, ReportHistory.MAX_BASELINES),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (history.baselines.isNotEmpty()) {
+                TextButton(onClick = { deletingAll = true }) {
+                    Text(stringResource(R.string.report_history_delete_all))
+                }
+            }
+        }
         HistoryDetail(stringResource(R.string.report_history_private))
         Spacer(Modifier.height(6.dp))
         OutlinedButton(
@@ -145,6 +158,7 @@ internal fun ReportHistoryCard(state: UiState, catalog: List<CheckSpec>, actions
             HistoryNameDialog(
                 title = stringResource(R.string.report_history_save),
                 confirm = stringResource(R.string.report_history_save_action),
+                initialName = scanDateTime(scanTime),
                 replacements = replacements,
                 canSave = canCompare && current.scan.takenAt == scanTime,
                 dismiss = { savingScan = null },
@@ -179,6 +193,23 @@ internal fun ReportHistoryCard(state: UiState, catalog: List<CheckSpec>, actions
                     dismiss()
                 }) {
                     Text(stringResource(R.string.report_history_delete))
+                }
+            },
+            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (deletingAll) {
+        val dismiss = { deletingAll = false }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(stringResource(R.string.report_history_delete_all_title)) },
+            text = { Text(stringResource(R.string.report_history_delete_all_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    actions.deleteAllReportBaselines()
+                    dismiss()
+                }) {
+                    Text(stringResource(R.string.report_history_delete_all), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) } },
@@ -247,7 +278,7 @@ private fun HistoryNameDialog(
     confirm: String,
     dismiss: () -> Unit,
     onSave: (String, String?) -> Unit,
-    initialName: String = "",
+    initialName: String,
     replacements: List<ReportBaseline> = emptyList(),
     canSave: Boolean = true,
 ) {
@@ -395,17 +426,18 @@ private fun LazyListScope.comparisonGroup(
 }
 
 @Composable
-private fun scanMetadata(snapshot: ReportSnapshot): String {
-    val date = remember(snapshot.scan.takenAt) {
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            .withZone(ZoneId.systemDefault())
-            .format(Instant.ofEpochMilli(snapshot.scan.takenAt))
-    }
-    return stringResource(
-        R.string.report_history_scan_details, date, stringResource(snapshot.tier.labelRes),
+private fun scanDateTime(takenAt: Long): String = remember(takenAt) {
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        .withZone(ZoneId.systemDefault())
+        .format(Instant.ofEpochMilli(takenAt))
+}
+
+@Composable
+private fun scanMetadata(snapshot: ReportSnapshot): String =
+    stringResource(
+        R.string.report_history_scan_details, scanDateTime(snapshot.scan.takenAt), stringResource(snapshot.tier.labelRes),
         snapshot.appVersion, snapshot.sdkInt,
     )
-}
 
 @Composable
 private fun HistoryDetail(text: String) {
