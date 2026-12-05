@@ -54,7 +54,7 @@ Most checks need nothing. More access unlocks more checks; each tier also runs t
 only a fixed set of read-only commands, and root stays off until you turn it on.
 
 **ADB tier setup** (not needed with Shizuku or root): turn on USB debugging, connect the phone to a
-computer with `adb` (Arch/Manjaro: `android-tools`, Debian/Ubuntu: `adb`) and run:
+computer with `adb` (Arch: `android-tools`, Debian/Ubuntu: `adb`) and run:
 
 ```sh
 adb shell pm grant io.github.capitan0n.droynis android.permission.DUMP
