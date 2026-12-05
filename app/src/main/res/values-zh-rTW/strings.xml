@@ -347,6 +347,15 @@
     <string name="help_weight_value">× %1$d</string>
     <string name="grade_range">%1$d–%2$d</string>
     <string name="help_catalog_link">依權限階層列出全數 %1$d 項檢查、各階層設定指南與略過計分說明</string>
+    <string name="help_access_setup">存取權設定</string>
+    <string name="help_access_tier_title">%1$s 存取權</string>
+    <string name="help_access_not_set_up">未設定</string>
+    <string name="help_access_checking">正在檢查…</string>
+    <string name="help_access_via">透過 %1$s</string>
+    <string name="help_access_set_up">設定</string>
+    <string name="help_access_manage">管理</string>
+    <string name="help_access_catalog">目錄</string>
+    <string name="help_access_action_description">%1$s · %2$s</string>
 
     <!-- Check catalog -->
     <string name="catalog_title">檢查項目目錄</string>

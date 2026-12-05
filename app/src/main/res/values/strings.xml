@@ -351,6 +351,15 @@
     <string name="help_weight_value">× %1$d</string>
     <string name="grade_range">%1$d–%2$d</string>
     <string name="help_catalog_link">All %1$d checks by privilege tier, how to set up each tier, and muting</string>
+    <string name="help_access_setup">Access setup</string>
+    <string name="help_access_tier_title">%1$s access</string>
+    <string name="help_access_not_set_up">Not set up</string>
+    <string name="help_access_checking">Checking…</string>
+    <string name="help_access_via">Via %1$s</string>
+    <string name="help_access_set_up">Set up</string>
+    <string name="help_access_manage">Manage</string>
+    <string name="help_access_catalog">Catalog</string>
+    <string name="help_access_action_description">%1$s · %2$s</string>
 
     <!-- Check catalog -->
     <string name="catalog_title">Check catalog</string>
@@ -448,4 +457,21 @@
     <!-- Accessibility -->
     <string name="cd_expand">Expand</string>
     <string name="cd_collapse">Collapse</string>
+    <string name="app_review_title">Apps to review</string>
+    <string name="app_review_intro">Findings for the same app are shown together. Review priority reflects the combination of findings.</string>
+    <string name="app_review_run_scan">Run a scan to review apps</string>
+    <string name="app_review_scanning">Waiting for the scan to finish</string>
+    <string name="app_review_empty">No apps flagged at this scan level</string>
+    <plurals name="app_review_count">
+        <item quantity="one">%d app to review</item>
+        <item quantity="other">%d apps to review</item>
+    </plurals>
+    <string name="app_review_previous">Showing the previous scan while the new scan runs.</string>
+    <string name="app_review_profile_limit">Some device-wide findings are only available in Checks because Android could not confirm which profile they came from.</string>
+    <string name="app_review_first">Review first</string>
+    <string name="app_review_worth">Worth reviewing</string>
+    <string name="app_review_hidden_access">This app hides from the app drawer and has powerful access or recent sensitive activity.</string>
+    <string name="app_review_install_access">An unusual installer or app identity coincides with powerful access or recent sensitive activity.</string>
+    <string name="app_review_combined_control">Accessibility is enabled alongside other access that can help control or monitor the device.</string>
+    <string name="app_review_several">Several findings point to this app.</string>
 </resources>

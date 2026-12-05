@@ -17,6 +17,7 @@ fun adbChecks(probes: AdbProbes): List<Check> = (
         OpenWifiCheck(probes.dumpsys, probes.policy) +
         HiddenWifiCheck(probes.dumpsys) +
         WepWifiCheck(probes.dumpsys) +
+        EnterpriseWifiCheck(probes.dumpsys) +
         HotspotCheck(probes.dumpsys, probes::hotspotConfigurationFromRoot, probes.samsungWifiSettings) +
         PasspointCheck(probes.dumpsys, probes.samsungWifiSettings, probes::supportsPasspoint) +
         PrintingServicesCheck(probes.dumpsys, probes.packages, probes::hasPrintServices) +

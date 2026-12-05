@@ -20,6 +20,9 @@ enum class ProcNet(val file: String, val protocol: String) {
     UDP6("udp6", "UDP"),
 }
 
+/** MMS auto-download switches for one active subscription in the default SMS app. */
+data class MmsAutoDownloadSetting(val subscriptionId: Int, val enabled: Boolean?, val whileRoaming: Boolean?)
+
 /**
  * Fixed, read-only reads through a root shell. Every command is a constant in the platform: no
  * method takes a path or a command, so nothing can make the shell run anything else.
@@ -88,6 +91,9 @@ interface RootShellProbe {
      * format [PremiumSmsPolicies.parse] reads; `Value(null)` when the file doesn't exist.
      */
     fun premiumSmsPolicy(): Reading<String?>
+
+    /** The default SMS app's MMS preferences. No texts, attachments, or account details. */
+    fun mmsAutoDownload(): Reading<List<MmsAutoDownloadSetting>>
 
     /**
      * Google Play services' Quick Share settings for this user: each

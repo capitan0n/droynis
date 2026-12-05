@@ -1,7 +1,7 @@
 # Droynis
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" align="right" alt="">
 
-A read-only security and privacy audit for Android, inspired by Lynis (Android + Lynis). Droynis
+A read-only security and privacy audit for Android. Droynis
 checks the phone it runs on, explains every finding, shows the evidence and opens the Settings
 screen that fixes it. It never changes anything itself.
 
@@ -22,17 +22,12 @@ screen that fixes it. It never changes anything itself.
 
 Android 8.0 or later.
 
-**Why the stalkerware check is inactive in 1.1.0.** Google Play Protect flagged the 1.0.0
-F-Droid update as harmful. I believe the warning was a false alarm. I removed the known-stalkerware
-detector and its bundled list in response. Google hasn't confirmed what triggered the warning.
-The check (SUSP-5007) now shows N/A and has no effect on your score.
-[Follow issue #17 for updates.](https://github.com/capitan0n/droynis/issues/17)
-
 | Source | |
 |---|---|
 | [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="60">](https://f-droid.org/en/packages/io.github.capitan0n.droynis/) | Built by F-Droid from the tagged source; can arrive a few days after a release. |
 | [<img src="art/badge_obtainium.png" alt="Get it on Obtainium" height="60">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.capitan0n.droynis%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fcapitan0n%2Fdroynis%22%2C%22author%22%3A%22capitan0n%22%2C%22name%22%3A%22Droynis%22%7D) | Installs each GitHub release directly. Pre-releases only with **Include prereleases**. |
-| [GitHub Releases](https://github.com/capitan0n/droynis/releases) | The APK, with a checksum and a GitHub build attestation. |
+| [<img src="art/badge_openapk.png" alt="Get it on OpenAPK" height="60">](https://www.openapk.net/droynis/io.github.capitan0n.droynis/) | Download the official Droynis APK via OpenAPK. |
+| [<img src="art/badge_github_releases.png" alt="Get it from GitHub Releases" height="60">](https://github.com/capitan0n/droynis/releases) | The APK, with a checksum and a GitHub build attestation. |
 
 To verify a GitHub download:
 
@@ -59,7 +54,7 @@ Most checks need nothing. More access unlocks more checks; each tier also runs t
 only a fixed set of read-only commands, and root stays off until you turn it on.
 
 **ADB tier setup** (not needed with Shizuku or root): turn on USB debugging, connect the phone to a
-computer with `adb` (Arch/Manjaro: `android-tools`, Debian/Ubuntu: `adb`) and run:
+computer with `adb` (Arch: `android-tools`, Debian/Ubuntu: `adb`) and run:
 
 ```sh
 adb shell pm grant io.github.capitan0n.droynis android.permission.DUMP
@@ -113,11 +108,9 @@ variables, and builds an unsigned APK without them, as F-Droid expects.
 - [docs/DESIGN.md](docs/DESIGN.md): how it works, and what Android allows
 - [CONTRIBUTING.md](CONTRIBUTING.md): report a wrong result, translate, add a check
 - [SECURITY.md](SECURITY.md): report a vulnerability privately
+- [Droynis 1.0.0 Play Protect warning and follow-up](https://github.com/capitan0n/droynis/issues/17)
 
 ## Credits and license
 
 Droynis is GPL-3.0-or-later ([LICENSE](LICENSE)), by Alexandros (capitan0n) ·
 <https://github.com/capitan0n> · [capitan0n@protonmail.com](mailto:capitan0n@protonmail.com).
-
-It is an independent project, not affiliated with, endorsed by or connected to
-[Lynis](https://cisofy.com/lynis/) or CISOfy, and shares no code with it.

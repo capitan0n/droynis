@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -57,6 +58,7 @@ fun CatalogScreen(
     shizuku: ShizukuStatus?,
     root: RootStatus?,
     selected: Tier,
+    startAtChecks: Boolean,
     onSelect: (Tier) -> Unit,
     scanning: Boolean,
     actions: AppActions,
@@ -75,11 +77,12 @@ fun CatalogScreen(
         }
 
         val specs = byTier[selected].orEmpty()
-        val needed = remember(specs, selected) { specs.flatMap { it.requires }.filter { it.tier == selected }.distinct() }
+        val needed = remember(specs, selected) { specs.grantsForTier(selected) }
         // A fresh list per tab, so each one opens at its top.
         key(selected) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().testTag(CATALOG_LIST_TAG),
+                state = rememberLazyListState(initialFirstVisibleItemIndex = if (startAtChecks && specs.isNotEmpty()) 1 else 0),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

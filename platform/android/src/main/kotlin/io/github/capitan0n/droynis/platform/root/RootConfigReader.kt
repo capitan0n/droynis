@@ -11,13 +11,19 @@ import android.system.Os
 import android.system.OsConstants
 import android.util.Xml
 import io.github.capitan0n.droynis.checks.root.LSPosedCheck
+import io.github.capitan0n.droynis.platform.TelephonyReader
 import java.io.File
+import java.io.InputStream
 import org.xmlpull.v1.XmlPullParser
 import kotlin.system.exitProcess
 
 /** Fixed read-only queries executed in a short-lived root app_process. */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi")
 object RootConfigReader {
+    internal const val AOSP_MESSAGING = "com.android.messaging"
+    internal const val MMS_AUTO_RETRIEVE = "buglesub_auto_retrieve_mms"
+    internal const val MMS_AUTO_RETRIEVE_ROAMING = "buglesub_auto_retrieve_mms_when_roaming"
+
     private const val MODULES = "/data/adb/modules"
     private const val DATABASE = "/data/adb/lspd/config/modules_config.db"
     private const val MAX_ROWS = 512
@@ -32,6 +38,11 @@ object RootConfigReader {
                 "lsposed" -> readLSPosed(user)
                 "usb" -> println(readUsbDefault())
                 "hotspot" -> println(readHotspotConfiguration())
+                "mms" -> {
+                    val enabled = args.getOrNull(2)?.toBooleanStrictOrNull() ?: exitProcess(1)
+                    val roaming = args.getOrNull(3)?.toBooleanStrictOrNull() ?: exitProcess(1)
+                    readMmsSettings(user, enabled to roaming)
+                }
                 "tapjack" -> {
                     val pkg = args.getOrNull(2) ?: exitProcess(1)
                     require(pkg.contains('.') && LSPosedCheck.PACKAGE.matches(pkg))
@@ -53,6 +64,63 @@ object RootConfigReader {
         }
         System.out.flush()
         exitProcess(0)
+    }
+
+    private fun readMmsSettings(user: Int, defaults: Pair<Boolean, Boolean>) {
+        val subscriptions = TelephonyReader.activeSubscriptionIds()
+        require(subscriptions.all { it in 0 until Int.MAX_VALUE })
+        if (subscriptions.isEmpty()) {
+            println("no-sims")
+            return
+        }
+
+        // AOSP Messaging uses the regular, credential-protected preferences for this Android user.
+        val appDir = File(File("/data/user/$user").canonicalFile, AOSP_MESSAGING)
+        require(appDir.isDirectory && appDir.canonicalFile == appDir)
+        val prefs = File(appDir, "shared_prefs")
+        require(prefs.canonicalFile == prefs && (!exists(prefs.path) || prefs.isDirectory))
+        for (id in subscriptions.sorted()) {
+            val switches = try {
+                val file = File(prefs, "buglesub_$id.xml")
+                val backup = File(prefs, "buglesub_$id.xml.bak")
+                // SharedPreferencesImpl restores this backup first after an interrupted write.
+                val active = if (exists(backup.path)) backup else file
+                when {
+                    !exists(active.path) -> defaults
+                    !active.isFile || active.canonicalFile != active || active.length() > 1_048_576 -> null
+                    else -> active.inputStream().buffered().use { parseMmsPreferences(it, defaults) }
+                }
+            } catch (_: Exception) {
+                null
+            }
+            // Only the local subscription ID and the two setting values leave the root reader.
+            println("$id\t${switches?.first ?: "?"}\t${switches?.second ?: "?"}")
+        }
+    }
+
+    internal fun parseMmsPreferences(input: InputStream, defaults: Pair<Boolean, Boolean>): Pair<Boolean, Boolean>? {
+        val xml = Xml.newPullParser()
+        xml.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+        xml.setInput(input, null)
+        if (xml.nextTag() != XmlPullParser.START_TAG || xml.name != "map") return null
+        var enabled: Boolean? = null
+        var roaming: Boolean? = null
+        while (xml.next() != XmlPullParser.END_DOCUMENT) {
+            if (xml.eventType != XmlPullParser.START_TAG) continue
+            if (xml.depth == 1) return null
+            if (xml.depth != 2) continue
+            when (xml.getAttributeValue(null, "name")) {
+                MMS_AUTO_RETRIEVE -> {
+                    if (xml.name != "boolean" || enabled != null) return null
+                    enabled = xml.getAttributeValue(null, "value")?.toBooleanStrictOrNull() ?: return null
+                }
+                MMS_AUTO_RETRIEVE_ROAMING -> {
+                    if (xml.name != "boolean" || roaming != null) return null
+                    roaming = xml.getAttributeValue(null, "value")?.toBooleanStrictOrNull() ?: return null
+                }
+            }
+        }
+        return (enabled ?: defaults.first) to (roaming ?: defaults.second)
     }
 
     internal fun readUsbDefault(): String {

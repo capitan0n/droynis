@@ -102,6 +102,7 @@ import io.github.capitan0n.droynis.core.Capabilities
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Tier
+import io.github.capitan0n.droynis.core.appsToReview
 import io.github.capitan0n.droynis.report.Verdict
 import io.github.capitan0n.droynis.report.issues
 import io.github.capitan0n.droynis.report.withoutMuted
@@ -143,6 +144,7 @@ interface AppActions {
     fun saveReportBaseline(name: String, replaceId: String?, scanTime: Long)
     fun renameReportBaseline(id: String, name: String)
     fun deleteReportBaseline(id: String)
+    fun deleteAllReportBaselines()
     fun exportSavedReport(id: String)
 
     /** Shows Shizuku's own dialog asking the user to allow Droynis. */
@@ -238,6 +240,8 @@ private object CatalogPage
 /** The apps the user trusts, shown full screen over the tabs. */
 private object TrustedPage
 
+private object AppsToReviewPage
+
 /** Tags of the scrolling lists and the check search, for UI tests. */
 const val CHECKS_LIST_TAG = "checks_list"
 const val CATALOG_LIST_TAG = "catalog_list"
@@ -268,7 +272,10 @@ fun DroynisApp(
     var tier by rememberSaveable { mutableStateOf<Tier?>(null) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showCatalog by rememberSaveable { mutableStateOf(false) }
+    var catalogStartsAtChecks by rememberSaveable { mutableStateOf(false) }
+    var setupTier by rememberSaveable { mutableStateOf<Tier?>(null) }
     var showTrusted by rememberSaveable { mutableStateOf(false) }
+    var showAppsToReview by rememberSaveable { mutableStateOf(false) }
     // Kept while the catalog is closed, so it fades out and reopens on the same tab.
     var catalogTier by rememberSaveable { mutableStateOf(Tier.BASE) }
     var showTheme by rememberSaveable { mutableStateOf(false) }
@@ -277,15 +284,27 @@ fun DroynisApp(
     val tabStates = rememberSaveableStateHolder()
 
     LaunchedEffect(messages) { messages.collect { snackbar.showSnackbar(it) } }
-    // Back closes the topmost page: About, then a check, then the catalog or trusted apps, then a tab.
-    BackHandler(enabled = openCheckId == null && !showCatalog && !showTrusted && tab != Tab.DASHBOARD) { tab = Tab.DASHBOARD }
+    val setup = setupTier
+    val showsSubpage = showCatalog || showTrusted || showAppsToReview || setup != null
+    val openCatalog: (Tier?, Boolean) -> Unit = { initialTier, startAtChecks ->
+        if (initialTier != null) catalogTier = initialTier
+        catalogStartsAtChecks = startAtChecks
+        showCatalog = true
+    }
+    // Back closes About, then a check, then any page above the tabs, then a tab.
+    BackHandler(enabled = openCheckId == null && !showsSubpage && tab != Tab.DASHBOARD) { tab = Tab.DASHBOARD }
+    BackHandler(enabled = openCheckId == null && setup != null) { setupTier = null }
     BackHandler(enabled = openCheckId == null && showCatalog) { showCatalog = false }
     BackHandler(enabled = openCheckId == null && showTrusted) { showTrusted = false }
+    BackHandler(enabled = openCheckId == null && showAppsToReview) { showAppsToReview = false }
     BackHandler(enabled = openCheckId != null) { openCheckId = null }
     BackHandler(enabled = showAbout) { showAbout = false }
 
     val openSpec = catalog.firstOrNull { it.id == openCheckId }
     val issueCount = state.result?.findings?.withoutMuted(state.muted)?.issues()?.size ?: 0
+    val appReviews = remember(state.result, state.muted, state.trusted) {
+        state.result?.let { appsToReview(it.findings, state.muted, state.trusted) }
+    }
     val showChecks = { newFilter: CheckFilter, newCategory: Category? ->
         // Clear existing search and tier filters when opening a group of checks.
         query = ""
@@ -309,13 +328,17 @@ fun DroynisApp(
                     },
                     scrollBehavior = scrollBehavior,
                 )
-            } else if (openSpec != null || showCatalog || showTrusted) {
+            } else if (openSpec != null || showsSubpage) {
                 TopAppBar(
                     title = {
                         Text(
-                            stringResource(
-                                openSpec?.category?.labelRes ?: if (showTrusted) R.string.trusted_title else R.string.catalog_title,
-                            ),
+                            when {
+                                openSpec != null -> stringResource(openSpec.category.labelRes)
+                                showTrusted -> stringResource(R.string.trusted_title)
+                                showAppsToReview -> stringResource(R.string.app_review_title)
+                                setup != null -> stringResource(R.string.help_access_tier_title, stringResource(setup.labelRes))
+                                else -> stringResource(R.string.catalog_title)
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -326,6 +349,8 @@ fun DroynisApp(
                                 when {
                                     openSpec != null -> openCheckId = null
                                     showTrusted -> showTrusted = false
+                                    showAppsToReview -> showAppsToReview = false
+                                    setup != null -> setupTier = null
                                     else -> showCatalog = false
                                 }
                             },
@@ -345,14 +370,14 @@ fun DroynisApp(
                     onTheme = { showTheme = true },
                     onAppIcon = { showAppIcon = true },
                     onAbout = { showAbout = true },
-                    onCatalog = { showCatalog = true },
+                    onCatalog = { openCatalog(null, false) },
                     onTrusted = { showTrusted = true },
                     scrollBehavior = scrollBehavior,
                 )
             }
         },
         bottomBar = {
-            if (openSpec == null && !showAbout && !showCatalog && !showTrusted) {
+            if (openSpec == null && !showAbout && !showsSubpage) {
                 NavigationBar {
                     for (item in Tab.entries) {
                         NavigationBarItem(
@@ -379,6 +404,8 @@ fun DroynisApp(
                 showAbout -> AboutPage
                 openSpec != null -> openSpec
                 showTrusted -> TrustedPage
+                showAppsToReview -> AppsToReviewPage
+                setup != null -> setup
                 showCatalog -> CatalogPage
                 else -> tab
             }
@@ -397,11 +424,16 @@ fun DroynisApp(
                         shizuku = state.shizuku,
                         root = state.root,
                         selected = catalogTier,
-                        onSelect = { catalogTier = it },
+                        startAtChecks = catalogStartsAtChecks,
+                        onSelect = {
+                            catalogTier = it
+                            catalogStartsAtChecks = false
+                        },
                         scanning = state.scanning,
                         actions = actions,
                         onOpenCheck = { openCheckId = it },
                     )
+                    is Tier -> AccessSetupScreen(target, catalog, state, actions)
                     TrustedPage -> TrustedAppsScreen(
                         trusted = state.trusted,
                         labels = state.trustedLabels,
@@ -411,6 +443,14 @@ fun DroynisApp(
                         onUntrustAll = actions::untrustAll,
                         onOpenCheck = { openCheckId = it },
                     )
+                    AppsToReviewPage -> tabStates.SaveableStateProvider("apps_to_review") {
+                        AppsToReviewScreen(
+                            review = appReviews,
+                            scanning = state.scanning,
+                            onOpenCheck = { openCheckId = it },
+                            onOpenAppInfo = { actions.openAppSettings(emptyList(), it) },
+                        )
+                    }
                     is CheckSpec -> CheckDetailScreen(
                         spec = target,
                         finding = state.findings[target.id],
@@ -426,8 +466,7 @@ fun DroynisApp(
                         } else {
                             {
                                 openCheckId = null
-                                catalogTier = target.requiredTier
-                                showCatalog = true
+                                openCatalog(target.requiredTier, false)
                             }
                         },
                     )
@@ -440,6 +479,8 @@ fun DroynisApp(
                                 onOpenCheck = { openCheckId = it },
                                 onShowChecks = showChecks,
                                 onShowTools = { tab = Tab.DEVICE },
+                                appReviews = appReviews,
+                                onShowAppsToReview = { showAppsToReview = true },
                             )
                             Tab.CHECKS -> ChecksScreen(
                                 catalog = catalog,
@@ -463,10 +504,13 @@ fun DroynisApp(
                             Tab.DEVICE -> DeviceScreen(state = state, actions = actions)
                             Tab.REPORTS -> ReportsScreen(state = state, catalog = catalog, actions = actions)
                             Tab.HELP -> HelpScreen(
-                                checkCount = catalog.size,
+                                catalog = catalog,
+                                state = state,
                                 appVersion = appVersion,
                                 onAbout = { showAbout = true },
-                                onCatalog = { showCatalog = true },
+                                onCatalog = { openCatalog(null, false) },
+                                onTierCatalog = { openCatalog(it, true) },
+                                onTierSetup = { setupTier = it },
                                 onMutedChecks = { showChecks(CheckFilter.MUTED, null) },
                                 onTrustedApps = { showTrusted = true },
                                 onAppIcon = { showAppIcon = true },

@@ -559,6 +559,10 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         history.copy(baselines = history.baselines.filterNot { it.id == id })
     }
 
+    fun deleteAllReportBaselines() = editReportHistory { history, _ ->
+        history.copy(baselines = emptyList())
+    }
+
     private fun editReportHistory(change: (ReportHistory, UiState) -> ReportHistory) {
         viewModelScope.launch(Dispatchers.IO) {
             try {

@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-129 checks. Each one's full explanation and fix are in the app: tap the check.
+132 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -13,11 +13,11 @@
 |---|---|---|---|---|---|
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
 | [Access control](#access-control) | 18 | 2 | 2 | 3 | 25 |
-| [App security](#app-security) | 19 | 9 | 1 | 4 | 33 |
+| [App security](#app-security) | 20 | 9 | 1 | 5 | 35 |
 | [Privacy](#privacy) | 5 | 3 | 1 | – | 9 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
-| [Network and radios](#network-and-radios) | 13 | 7 | 3 | 2 | 25 |
-| **All** | 80 | 26 | 9 | 14 | 129 |
+| [Network and radios](#network-and-radios) | 13 | 8 | 3 | 2 | 26 |
+| **All** | 81 | 27 | 9 | 15 | 132 |
 
 ## Device integrity
 
@@ -100,6 +100,7 @@
 | APPS-4020 | Apps with system permissions | Base | Warning | an app you installed holds WRITE_SECURE_SETTINGS, READ_LOGS, DUMP or INTERACT_ACROSS_USERS |
 | APPS-4021 | Active spell checker | Base | Info | never (reports the enabled spell checker) |
 | APPS-4022 | Android backup status | Base | Info | never (reports the Android backup switch) |
+| APPS-4025 | Apps sharing a name | Base | Info | never (lists groups of installed apps that share a visible name) |
 | APPS-4102 | Apps that can draw over other apps (Android 10+) | ADB | Notice | a user app may display over other apps |
 | APPS-4104 | Apps that can install other apps (Android 10+) | ADB | Notice | a user app other than a known app store may install apps |
 | APPS-4105 | Apps with usage access (Android 10+) | ADB | Notice | a user app has usage access |
@@ -114,6 +115,7 @@
 | APPS-4302 | Root access over ADB | Root | Warning | Magisk allows ADB to request root, or the ADB shell has an unexpired Magisk 31.1 grant |
 | APPS-4303 | Apps allowed to text premium numbers | Root | Warning | an app's Premium SMS access is set to Always allow |
 | APPS-4304 | Hooking frameworks and module scope | Root | Info | LSPosed's policy test denies the required rule (information only) |
+| APPS-4305 | MMS auto-download | Root | Info | MMS auto-download is on for an active SIM (information only) |
 
 ## Privacy
 
@@ -172,6 +174,7 @@
 | NETW-3105 | Saved Wi-Fi networks with broken encryption (Android 11+) | ADB | Notice | a saved Wi-Fi network uses WEP |
 | NETW-3106 | Call forwarding | ADB | Warning | a SIM in use forwards all calls to another number |
 | NETW-3107 | Hotspot 2.0 (Passpoint) | ADB | Notice | Hotspot 2.0 (Passpoint) is enabled |
+| NETW-3108 | Enterprise Wi-Fi server validation (Android 11+) | ADB | Warning | a saved enterprise Wi-Fi network is configured to skip server certificate validation |
 | NETW-3201 | Always-on VPN lockdown | Shizuku | Notice | an always-on VPN lets traffic out while it is down |
 | NETW-3202 | Mobile network encryption (Android 14+) | Shizuku | Notice | the phone accepts mobile connections without encryption (Require encryption is off) |
 | NETW-3203 | Mobile network security alerts (Android 15+) | Shizuku | Notice | the phone doesn't warn about signs of a fake cell tower (Network notifications are off) |

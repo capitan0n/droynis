@@ -41,17 +41,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.capitan0n.droynis.R
+import io.github.capitan0n.droynis.UiState
+import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Severity
+import io.github.capitan0n.droynis.core.Tier
 import io.github.capitan0n.droynis.report.Grade
 import io.github.capitan0n.droynis.report.HardeningIndex
 import io.github.capitan0n.droynis.ui.theme.StatusColors
 
 @Composable
 fun HelpScreen(
-    checkCount: Int,
+    catalog: List<CheckSpec>,
+    state: UiState,
     appVersion: String,
     onAbout: () -> Unit,
     onCatalog: () -> Unit,
+    onTierCatalog: (Tier) -> Unit,
+    onTierSetup: (Tier) -> Unit,
     onMutedChecks: () -> Unit,
     onTrustedApps: () -> Unit,
     onAppIcon: () -> Unit,
@@ -62,15 +68,16 @@ fun HelpScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "about") { AboutLink(appVersion, onAbout) }
+        item(key = "access-setup") { AccessSetupCard(catalog, state, onTierSetup, onTierCatalog) }
         item(key = "catalog") {
             LinkCard(
                 icon = Icons.AutoMirrored.Rounded.ListAlt,
                 title = stringResource(R.string.catalog_title),
-                subtitle = stringResource(R.string.help_catalog_link, checkCount),
+                subtitle = stringResource(R.string.help_catalog_link, catalog.size),
                 onClick = onCatalog,
             )
         }
+        item(key = "about") { AboutLink(appVersion, onAbout) }
         item(key = "shortcuts") {
             Surface(
                 modifier = Modifier.fillMaxWidth(),

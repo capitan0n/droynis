@@ -1,0 +1,85 @@
+package io.github.capitan0n.droynis.core
+
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class AppReviewTest {
+    @Test
+    fun `groups each app independently and sorts strong combinations first`() {
+        val result = review(
+            finding("SUSP-5001", row()),
+            finding("APPS-4001", row(), row("org.example.second")),
+            finding("APPS-4005", row("org.example.second")),
+            finding("SUSP-5004", row("org.example.third")),
+            finding("APPS-4013", row()),
+        )
+
+        assertEquals(listOf(PACKAGE, "org.example.second"), result.apps.map { it.packageName })
+        assertEquals(listOf(AppReviewReason.HIDDEN_WITH_ACCESS, AppReviewReason.SEVERAL_FINDINGS), result.apps.map { it.reason })
+        assertEquals(listOf("SUSP-5001", "APPS-4001", "APPS-4013"), result.apps.first().findings.map { it.spec.id })
+        assertEquals("Example", result.apps.first().label)
+    }
+
+    @Test
+    fun `multiple clues for the same behavior and context alone do not add up`() {
+        val result = review(
+            finding("SUSP-5001", row()), finding("SUSP-5002", row()), finding("SUSP-5003", row()),
+            finding("APPS-4004", row()), finding("APPS-4013", row()), finding("SUSP-5005", row()),
+        )
+        assertTrue(result.apps.isEmpty())
+    }
+
+    @Test
+    fun `filters muted trusted unknown and not counted evidence`() {
+        val results = listOf(
+            finding("SUSP-5001", row(), row("org.example.trusted"), row("org.example.default")),
+            finding("APPS-4001", row(), row("org.example.trusted"), row("org.example.default", Trust.NOT_COUNTED)),
+            finding("APPS-4002", row(), status = Status.UNKNOWN),
+            finding("APPS-4005", row(trust = Trust.TRUSTED)),
+        )
+        assertTrue(appsToReview(results, muted = setOf("APPS-4001"), trusted = setOf("org.example.trusted")).apps.isEmpty())
+        assertEquals(listOf(PACKAGE), appsToReview(results, emptySet(), setOf("org.example.trusted")).apps.map { it.packageName })
+    }
+
+    @Test
+    fun `joins screen capture only when a single profile was confirmed`() {
+        val hidden = finding("SUSP-5001", row())
+        val screen = finding("SUSP-5105", row(trust = null))
+        val ambiguous = review(hidden, screen)
+        assertTrue(ambiguous.apps.isEmpty())
+        assertTrue(ambiguous.unattributedFindings)
+
+        val confirmed = review(hidden, screen, singleUser())
+        assertEquals(AppReviewReason.HIDDEN_WITH_ACCESS, confirmed.apps.single().reason)
+        assertFalse(confirmed.unattributedFindings)
+    }
+
+    @Test
+    fun `reports unexpected installer with accessibility as a priority combination`() {
+        val result = review(finding("SUSP-5004", row()), finding("APPS-4001", row(), row()))
+        val app = result.apps.single()
+        assertEquals(AppReviewReason.INSTALL_OR_IMPERSONATION_WITH_ACCESS, app.reason)
+        assertEquals(1, app.findings.last().evidence.size)
+    }
+
+    private fun review(vararg findings: Finding) = appsToReview(findings.toList(), emptySet(), emptySet())
+
+    private fun singleUser() = finding(
+        "APPS-4017", Evidence("Users and profiles of the phone", "1", source), status = Status.PASS,
+    )
+
+    private fun row(pkg: String = PACKAGE, trust: Trust? = Trust.COUNTED) =
+        Evidence("Clue", "Example ($pkg)", source, packageName = pkg, trust = trust)
+
+    private fun finding(id: String, vararg rows: Evidence, status: Status = Status.FAIL): Finding {
+        val spec = CheckSpec(id, Category.APPS, id, Severity.WARNING, "Explanation", Remediation("Review"))
+        return Finding(spec, status, spec.severity, id, rows.toList(), 0)
+    }
+
+    private companion object {
+        const val PACKAGE = "org.example.app"
+        val source = Source("test")
+    }
+}

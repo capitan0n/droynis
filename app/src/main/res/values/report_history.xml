@@ -31,6 +31,9 @@
     <string name="report_history_delete">Delete</string>
     <string name="report_history_delete_title">Delete baseline?</string>
     <string name="report_history_delete_body">“%1$s” will be removed from your saved baselines.</string>
+    <string name="report_history_delete_all">Delete all</string>
+    <string name="report_history_delete_all_title">Delete all saved baselines?</string>
+    <string name="report_history_delete_all_body">This also removes any archived scheduled scans.</string>
     <string name="report_history_options">Options for %1$s</string>
     <string name="report_history_comparison_title">Scan comparison</string>
     <string name="report_history_scan_details">%1$s · %2$s\nDroynis %3$s · Android API %4$d</string>
