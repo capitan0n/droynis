@@ -1,0 +1,1 @@
+Review apps flagged by your scan and see the status of ADB, Shizuku, and Root access at a glance. New checks cover apps sharing a name, MMS auto-download, and enterprise Wi-Fi server certificate validation. Saved baselines now have a default date and time name, and you can delete all saved baselines at once.
