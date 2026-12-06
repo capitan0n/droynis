@@ -41,35 +41,30 @@ internal class AndroidPermissions(private val context: Context) : PermissionProb
     /** Drops the permissions kept for one scan. */
     fun clearCache() = cache.clear()
 
-    private fun readPermissions(): Reading<Map<String, AppPermissions>> {
-        val source = Source("PackageManager.getInstalledPackages(GET_PERMISSIONS)")
-        return probe(source) {
-            val apps = installedPackages()
-                .filter { it.packageName != context.packageName }
-                .associate { it.packageName to AppPermissions(it.requestedPermissions.orEmpty().toSet(), it.granted()) }
-            Reading.Value(apps, source)
-        }
+    private fun readPermissions(): Reading<Map<String, AppPermissions>> = probe(INSTALLED_PERMISSIONS_SOURCE) {
+        val apps = context.packageManager.installedPackagesWithPermissions()
+            .filter { it.packageName != context.packageName }
+            .associate { it.packageName to AppPermissions(it.requestedPermissions.orEmpty().toSet(), it.grantedPermissions()) }
+        Reading.Value(apps, INSTALLED_PERMISSIONS_SOURCE)
+    }
+}
+
+internal val INSTALLED_PERMISSIONS_SOURCE = Source("PackageManager.getInstalledPackages(GET_PERMISSIONS)")
+
+@Suppress("DEPRECATION") // the replacement needs API 33
+internal fun PackageManager.installedPackagesWithPermissions(): List<PackageInfo> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+    } else {
+        getInstalledPackages(PackageManager.GET_PERMISSIONS)
     }
 
-    private fun PackageInfo.granted(): Set<String> {
-        val requested = requestedPermissions ?: return emptySet()
-        val flags = requestedPermissionsFlags ?: return emptySet()
-        return requested.indices
-            .filter { i -> i < flags.size && (flags[i] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0 }
-            .mapTo(mutableSetOf()) { requested[it] }
-    }
-
-    private fun installedPackages(): List<PackageInfo> {
-        val pm = context.packageManager
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
-        } else {
-            legacyInstalledPackages(pm)
-        }
-    }
-
-    @Suppress("DEPRECATION") // the replacement needs API 33
-    private fun legacyInstalledPackages(pm: PackageManager): List<PackageInfo> = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+internal fun PackageInfo.grantedPermissions(): Set<String> {
+    val requested = requestedPermissions ?: return emptySet()
+    val flags = requestedPermissionsFlags ?: return emptySet()
+    return requested.indices
+        .filter { i -> i < flags.size && (flags[i] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0 }
+        .mapTo(mutableSetOf()) { requested[it] }
 }
 
 /** The SMS and phone apps the user chose; both public APIs that need no permission. */

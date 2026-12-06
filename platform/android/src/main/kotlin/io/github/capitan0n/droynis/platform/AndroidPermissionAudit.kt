@@ -4,10 +4,8 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.os.Build
 import io.github.capitan0n.droynis.checks.base.AppRef
 import io.github.capitan0n.droynis.core.Reading
-import io.github.capitan0n.droynis.core.Source
 
 /** Runtime permissions worth knowing about, grouped the way Android's permission manager shows them. */
 enum class SensitivePermission(val label: String, val permissions: Set<String>) {
@@ -57,45 +55,22 @@ class AndroidPermissionAudit(context: Context) {
     private val packageManager: PackageManager = context.packageManager
     private val self = context.packageName
 
-    fun overview(): Reading<PermissionOverview> {
-        val source = Source("PackageManager.getInstalledPackages(GET_PERMISSIONS)")
-        return probe(source) {
-            val apps = installedPackages().filter { it.packageName != self && !it.isSystem() }
-            val usage = SensitivePermission.entries.map { group ->
-                val holders = apps.filter { it.hasGranted(group.qualified) }
-                    .map { AppRef(it.packageName, it.label()) }
-                    .sortedBy { it.label.lowercase() }
-                PermissionUsage(group, holders)
-            }
-            Reading.Value(PermissionOverview(apps.size, usage), source)
+    fun overview(): Reading<PermissionOverview> = probe(INSTALLED_PERMISSIONS_SOURCE) {
+        val apps = packageManager.installedPackagesWithPermissions()
+            .filter { it.packageName != self && !it.isSystem() }
+            .map { it to it.grantedPermissions() }
+        val usage = SensitivePermission.entries.map { group ->
+            val holders = apps.filter { (_, granted) -> group.qualified.any { it in granted } }
+                .map { (app, _) -> AppRef(app.packageName, app.label()) }
+                .sortedBy { it.label.lowercase() }
+            PermissionUsage(group, holders)
         }
+        Reading.Value(PermissionOverview(apps.size, usage), INSTALLED_PERMISSIONS_SOURCE)
     }
 
     private fun PackageInfo.isSystem(): Boolean =
         ((applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
 
-    private fun PackageInfo.hasGranted(names: Set<String>): Boolean {
-        val requested = requestedPermissions ?: return false
-        val flags = requestedPermissionsFlags ?: return false
-        return requested.indices.any { i ->
-            requested[i] in names && i < flags.size &&
-                (flags[i] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
-        }
-    }
-
     private fun PackageInfo.label(): String =
         applicationInfo?.loadLabel(packageManager)?.toString() ?: packageName
-
-    private fun installedPackages(): List<PackageInfo> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getInstalledPackages(
-                PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()),
-            )
-        } else {
-            legacyInstalledPackages()
-        }
-
-    @Suppress("DEPRECATION") // the replacement needs API 33
-    private fun legacyInstalledPackages(): List<PackageInfo> =
-        packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS)
 }
