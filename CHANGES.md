@@ -1,4 +1,10 @@
-# Dark Orchid revision
+# Droynis 1.4.0 website update
+
+- Synced the catalog to 132 entries across six categories and marked the three checks added in 1.4.0.
+- Updated the guide for Apps to review, access status and scan baselines.
+- Updated GitHub download and verification details and added OpenAPK.
+
+## Dark Orchid revision
 
 - Consolidated seven thin pages into four substantial pages.
 - Applied a dark plum theme across backgrounds, navigation, panels and controls.

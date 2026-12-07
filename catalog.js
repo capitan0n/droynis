@@ -1,4 +1,4 @@
-/* Droynis v1.1.0 catalog, from docs/CHECKS.md */
+/* Droynis v1.4.0 catalog, from docs/CHECKS.md */
 window.DROYNIS_CHECKS = [
   {
     "id": "INTG-1010",
@@ -30,8 +30,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "the chip has a published boot ROM flaw no update can fix, such as Qualcomm's CVE-2026-25262 or MediaTek's kamakiri (a warning when the screen lock isn't a strong PIN or password)",
-    "category": "Device integrity",
-    "addedIn": "1.1.0"
+    "category": "Device integrity"
   },
   {
     "id": "INTG-1020",
@@ -47,8 +46,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "the phone has no StrongBox security chip for keys",
-    "category": "Device integrity",
-    "addedIn": "1.1.0"
+    "category": "Device integrity"
   },
   {
     "id": "INTG-1030",
@@ -60,7 +58,7 @@ window.DROYNIS_CHECKS = [
   },
   {
     "id": "INTG-1031",
-    "title": "Managed by an organization",
+    "title": "Not managed by an organization",
     "tier": "Base",
     "severity": "Info",
     "failsWhen": "a device or profile owner manages this user, or an organization owns the phone (information only; a warning when the owner came from outside an app store)",
@@ -128,8 +126,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "an SD card or USB drive is mounted as portable storage, which Android doesn't encrypt",
-    "category": "Device integrity",
-    "addedIn": "1.1.0"
+    "category": "Device integrity"
   },
   {
     "id": "INTG-1201",
@@ -144,7 +141,7 @@ window.DROYNIS_CHECKS = [
     "title": "Spoofed boot properties",
     "tier": "Shizuku",
     "severity": "Warning",
-    "failsWhen": "a security-relevant ro.boot.* property differs from the kernel command line (a props spoofer)",
+    "failsWhen": "a boot property disagrees with the kernel command line or Android Keystore",
     "category": "Device integrity"
   },
   {
@@ -169,6 +166,22 @@ window.DROYNIS_CHECKS = [
     "tier": "Root",
     "severity": "Notice",
     "failsWhen": "a script or executable is staged in /data/local/tmp",
+    "category": "Device integrity"
+  },
+  {
+    "id": "INTG-1304",
+    "title": "Memory address randomization (ASLR)",
+    "tier": "Root",
+    "severity": "Notice",
+    "failsWhen": "system-wide ASLR is partial (notice) or disabled (warning)",
+    "category": "Device integrity"
+  },
+  {
+    "id": "INTG-1305",
+    "title": "Permissive SELinux domains",
+    "tier": "Root",
+    "severity": "Info",
+    "failsWhen": "a permissive domain is configured (info for a recognized root-shell domain; warning for other domains or global permissive mode)",
     "category": "Device integrity"
   },
   {
@@ -276,11 +289,43 @@ window.DROYNIS_CHECKS = [
     "category": "Access control"
   },
   {
+    "id": "ACCS-2014",
+    "title": "Unlock required after app pinning",
+    "tier": "Base",
+    "severity": "Notice",
+    "failsWhen": "app pinning is on and unpinning does not require unlocking",
+    "category": "Access control"
+  },
+  {
+    "id": "ACCS-2015",
+    "title": "Add users from the lock screen",
+    "tier": "Base",
+    "severity": "Notice",
+    "failsWhen": "the lock-screen switch for adding users is on and the profile can add users",
+    "category": "Access control"
+  },
+  {
+    "id": "ACCS-2016",
+    "title": "3GPP AT command blocking (Samsung)",
+    "tier": "Base",
+    "severity": "Notice",
+    "failsWhen": "Samsung's AT-command blocking flag is explicitly off",
+    "category": "Access control"
+  },
+  {
     "id": "ACCS-2020",
     "title": "Remote lock and erase",
     "tier": "Base",
     "severity": "Notice",
-    "failsWhen": "no app or known service can lock and erase the phone remotely",
+    "failsWhen": "no known remote recovery service or device admin with lock and erase permissions is detected",
+    "category": "Access control"
+  },
+  {
+    "id": "ACCS-2021",
+    "title": "Google theft protection (Android 10+)",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (manual review of Google theft protection)",
     "category": "Access control"
   },
   {
@@ -289,6 +334,14 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "a trust agent such as Smart Lock can keep the phone unlocked",
+    "category": "Access control"
+  },
+  {
+    "id": "ACCS-2102",
+    "title": "Default USB configuration (Android 9+)",
+    "tier": "ADB",
+    "severity": "Notice",
+    "failsWhen": "a USB data mode is set as the default in Developer options",
     "category": "Access control"
   },
   {
@@ -309,10 +362,26 @@ window.DROYNIS_CHECKS = [
   },
   {
     "id": "ACCS-2301",
-    "title": "Computers trusted for USB debugging",
+    "title": "Computers authorized for ADB",
     "tier": "Root",
     "severity": "Notice",
-    "failsWhen": "a computer is trusted for USB debugging",
+    "failsWhen": "a computer has a saved ADB authorization",
+    "category": "Access control"
+  },
+  {
+    "id": "ACCS-2302",
+    "title": "Magisk superuser prompt protections",
+    "tier": "Root",
+    "severity": "Notice",
+    "failsWhen": "user authentication or tapjacking protection is confirmed off for Magisk prompts",
+    "category": "Access control"
+  },
+  {
+    "id": "ACCS-2303",
+    "title": "Wi-Fi networks trusted for wireless debugging (Android 11+)",
+    "tier": "Root",
+    "severity": "Notice",
+    "failsWhen": "a Wi-Fi access point has a saved wireless debugging approval",
     "category": "Access control"
   },
   {
@@ -321,7 +390,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "any accessibility service is enabled (a warning when its app came from outside an app store)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4002",
@@ -329,7 +398,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "a device admin you installed, or a device or profile owner, is active (a warning when it came from outside an app store)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4003",
@@ -337,7 +406,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Warning",
     "failsWhen": "an installed app is debuggable",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4004",
@@ -345,15 +414,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "an app came from outside a known app store",
-    "category": "Apps and permissions"
-  },
-  {
-    "id": "APPS-4005",
-    "title": "Notification access",
-    "tier": "Base",
-    "severity": "Notice",
-    "failsWhen": "an app you installed can read all notifications (a warning when it came from outside an app store)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4006",
@@ -361,7 +422,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "a third-party keyboard is enabled",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4007",
@@ -369,15 +430,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "a user app targets Android 8.1 (API 27) or older",
-    "category": "Apps and permissions"
-  },
-  {
-    "id": "APPS-4008",
-    "title": "Apps that can read your SMS or call log",
-    "tier": "Base",
-    "severity": "Notice",
-    "failsWhen": "an app other than your SMS and phone apps, or one of those installed from outside an app store, can read SMS or the call log (a warning when it came from outside an app store)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4009",
@@ -385,7 +438,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "an app other than your SMS app can send SMS (a warning when it came from outside an app store)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4010",
@@ -393,7 +446,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "an autofill service from an app you installed is selected (a warning when it came from outside an app store)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4011",
@@ -401,15 +454,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "the digital assistant is an app you installed (a warning when it came from outside an app store)",
-    "category": "Apps and permissions"
-  },
-  {
-    "id": "APPS-4012",
-    "title": "Apps with location all the time (Android 10+)",
-    "tier": "Base",
-    "severity": "Notice",
-    "failsWhen": "an app you installed may use location all the time (a warning when it came from outside an app store)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4013",
@@ -417,7 +462,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Info",
     "failsWhen": "an app you installed may skip battery optimization (information only)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4014",
@@ -425,15 +470,15 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Info",
     "failsWhen": "Google Play services is built into the system, with privileged access (information only)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4015",
     "title": "App scanning (Play Protect)",
     "tier": "Base",
     "severity": "Warning",
-    "failsWhen": "the install-time app verifier is turned off, or Play Protect's \"Scan apps\" switch is",
-    "category": "Apps and permissions"
+    "failsWhen": "the install-time app verifier, Play Protect scanning, or the separate ADB verification switch is off",
+    "category": "App security"
   },
   {
     "id": "APPS-4016",
@@ -441,7 +486,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "an app other than Droynis may use Shizuku (a warning when it came from outside an app store, or Shizuku runs as root)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4017",
@@ -449,7 +494,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Info",
     "failsWhen": "another profile shares this user, Droynis doesn't run in the phone's main user, or (ADB tier and up) the phone has another user or profile (information only)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4018",
@@ -457,7 +502,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Info",
     "failsWhen": "an app you installed has network access and declares that it may connect without encryption (information only)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4019",
@@ -465,17 +510,40 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "another app may run commands in Termux or start Tasker tasks (a warning when it came from outside an app store)",
-    "category": "Apps and permissions",
-    "addedIn": "1.1.0"
+    "category": "App security"
   },
   {
     "id": "APPS-4020",
-    "title": "Apps with system permissions granted over adb",
+    "title": "Apps with system permissions",
     "tier": "Base",
     "severity": "Warning",
-    "failsWhen": "an app you installed holds WRITE_SECURE_SETTINGS, READ_LOGS, DUMP or INTERACT_ACROSS_USERS, which only adb, Shizuku or root can grant",
-    "category": "Apps and permissions",
-    "addedIn": "1.1.0"
+    "failsWhen": "an app you installed holds WRITE_SECURE_SETTINGS, READ_LOGS, DUMP or INTERACT_ACROSS_USERS",
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4021",
+    "title": "Active spell checker",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (reports the enabled spell checker)",
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4022",
+    "title": "Android backup status",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (reports the Android backup switch)",
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4025",
+    "title": "Apps sharing a name",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (lists groups of installed apps that share a visible name)",
+    "category": "App security",
+    "addedIn": "1.4.0"
   },
   {
     "id": "APPS-4102",
@@ -483,15 +551,7 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "a user app may display over other apps",
-    "category": "Apps and permissions"
-  },
-  {
-    "id": "APPS-4103",
-    "title": "Apps with access to all files (Android 11+)",
-    "tier": "ADB",
-    "severity": "Notice",
-    "failsWhen": "a user app has all files access",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4104",
@@ -499,7 +559,7 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "a user app other than a known app store may install apps",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4105",
@@ -507,7 +567,7 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "a user app has usage access",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4106",
@@ -515,15 +575,7 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Info",
     "failsWhen": "a user app may change system settings (information only)",
-    "category": "Apps and permissions"
-  },
-  {
-    "id": "APPS-4107",
-    "title": "Apps that can manage your media (Android 12+)",
-    "tier": "ADB",
-    "severity": "Info",
-    "failsWhen": "a user app may change or delete media without asking (information only)",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4109",
@@ -531,7 +583,39 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Info",
     "failsWhen": "a user app is exempt from having its permissions removed while unused (information only)",
-    "category": "Apps and permissions"
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4110",
+    "title": "Printing services (Android 9+)",
+    "tier": "ADB",
+    "severity": "Info",
+    "failsWhen": "never (inventory of installed printing services and their switches)",
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4111",
+    "title": "Apps allowed to fake location (Android 10+)",
+    "tier": "ADB",
+    "severity": "Notice",
+    "failsWhen": "a user app has mock location access",
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4112",
+    "title": "Apps allowed to show full-screen alerts (Android 14+)",
+    "tier": "ADB",
+    "severity": "Info",
+    "failsWhen": "never (reports apps with full-screen alert access)",
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4114",
+    "title": "Do Not Disturb access (Android 10+)",
+    "tier": "ADB",
+    "severity": "Info",
+    "failsWhen": "never (lists direct Do Not Disturb grants for the current profile)",
+    "category": "App security"
   },
   {
     "id": "APPS-4201",
@@ -539,15 +623,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Shizuku",
     "severity": "Notice",
     "failsWhen": "a passkey or password provider from an app you installed is turned on (a warning when it came from outside an app store)",
-    "category": "Apps and permissions"
-  },
-  {
-    "id": "APPS-4202",
-    "title": "Clipboard access alerts (Android 12+)",
-    "tier": "Shizuku",
-    "severity": "Notice",
-    "failsWhen": "\"Show clipboard access\" is off, so apps read the clipboard silently",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4301",
@@ -555,15 +631,15 @@ window.DROYNIS_CHECKS = [
     "tier": "Root",
     "severity": "Warning",
     "failsWhen": "an app other than Droynis may get root",
-    "category": "Apps and permissions"
+    "category": "App security"
   },
   {
     "id": "APPS-4302",
     "title": "Root access over ADB",
     "tier": "Root",
     "severity": "Warning",
-    "failsWhen": "Magisk grants root to the ADB shell (Superuser access includes ADB; the default)",
-    "category": "Apps and permissions"
+    "failsWhen": "Magisk allows ADB to request root, or the ADB shell has an unexpired Magisk 31.1 grant",
+    "category": "App security"
   },
   {
     "id": "APPS-4303",
@@ -571,8 +647,96 @@ window.DROYNIS_CHECKS = [
     "tier": "Root",
     "severity": "Warning",
     "failsWhen": "an app's Premium SMS access is set to Always allow",
-    "category": "Apps and permissions",
-    "addedIn": "1.1.0"
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4304",
+    "title": "Hooking frameworks and module scope",
+    "tier": "Root",
+    "severity": "Info",
+    "failsWhen": "LSPosed's policy test denies the required rule (information only)",
+    "category": "App security"
+  },
+  {
+    "id": "APPS-4305",
+    "title": "MMS auto-download",
+    "tier": "Root",
+    "severity": "Info",
+    "failsWhen": "MMS auto-download is on for an active SIM (information only)",
+    "category": "App security",
+    "addedIn": "1.4.0"
+  },
+  {
+    "id": "APPS-4005",
+    "title": "Notification access",
+    "tier": "Base",
+    "severity": "Notice",
+    "failsWhen": "an app you installed can read all notifications (a warning when it came from outside an app store)",
+    "category": "Privacy"
+  },
+  {
+    "id": "APPS-4008",
+    "title": "Apps that can read your SMS or call log",
+    "tier": "Base",
+    "severity": "Notice",
+    "failsWhen": "an app other than your SMS and phone apps, or one of those installed from outside an app store, can read SMS or the call log (a warning when it came from outside an app store)",
+    "category": "Privacy"
+  },
+  {
+    "id": "APPS-4012",
+    "title": "Apps with location all the time (Android 10+)",
+    "tier": "Base",
+    "severity": "Notice",
+    "failsWhen": "an app you installed may use location all the time (a warning when it came from outside an app store)",
+    "category": "Privacy"
+  },
+  {
+    "id": "APPS-4023",
+    "title": "Apps that request the Advertising ID",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "an app declares the Advertising ID permission (information only)",
+    "category": "Privacy"
+  },
+  {
+    "id": "APPS-4024",
+    "title": "Advertising ID settings",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (manual review of the Advertising ID in Settings)",
+    "category": "Privacy"
+  },
+  {
+    "id": "APPS-4103",
+    "title": "Apps with access to all files (Android 11+)",
+    "tier": "ADB",
+    "severity": "Notice",
+    "failsWhen": "a user app has all files access",
+    "category": "Privacy"
+  },
+  {
+    "id": "APPS-4107",
+    "title": "Apps that can manage your media (Android 12+)",
+    "tier": "ADB",
+    "severity": "Info",
+    "failsWhen": "a user app may change or delete media without asking (information only)",
+    "category": "Privacy"
+  },
+  {
+    "id": "APPS-4113",
+    "title": "Camera and microphone privacy switches (Android 12+)",
+    "tier": "ADB",
+    "severity": "Info",
+    "failsWhen": "never (reports the camera and microphone privacy switches)",
+    "category": "Privacy"
+  },
+  {
+    "id": "APPS-4202",
+    "title": "Clipboard access alerts (Android 12+)",
+    "tier": "Shizuku",
+    "severity": "Notice",
+    "failsWhen": "\"Show clipboard access\" is off, so apps read the clipboard silently",
+    "category": "Privacy"
   },
   {
     "id": "SUSP-5001",
@@ -629,7 +793,7 @@ window.DROYNIS_CHECKS = [
     "severity": "Info",
     "failsWhen": "never (inactive by design)",
     "category": "Suspicious apps",
-    "statusNote": "Inactive since 1.1.0. Droynis no longer checks installed apps against a stalkerware list. The result is N/A and does not affect your score."
+    "statusNote": "Inactive by design since 1.1.0. It returns N/A and does not affect the score."
   },
   {
     "id": "SUSP-5008",
@@ -637,8 +801,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Notice",
     "failsWhen": "an app from outside an app store shows the same name as an app that came with the phone (a warning when that app is a core one, such as Settings or Google Play services)",
-    "category": "Suspicious apps",
-    "addedIn": "1.1.0"
+    "category": "Suspicious apps"
   },
   {
     "id": "SUSP-5009",
@@ -646,17 +809,7 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Warning",
     "failsWhen": "a user app uses the package name of an app store whose signing keys Droynis knows, but none of them (critical when it has installed other apps)",
-    "category": "Suspicious apps",
-    "addedIn": "1.1.0"
-  },
-  {
-    "id": "SUSP-5010",
-    "title": "Screen being recorded or shared",
-    "tier": "Base",
-    "severity": "Warning",
-    "failsWhen": "the screen is being recorded or shared while Droynis scans (Android 15+), or an app you installed shows the screen on a display of its own (critical when that app came from outside an app store)",
-    "category": "Suspicious apps",
-    "addedIn": "1.1.0"
+    "category": "Suspicious apps"
   },
   {
     "id": "SUSP-5101",
@@ -688,6 +841,14 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "a user app read SMS, the call log or contacts, or received SMS, from the background in the last 7 days (warning when it came from outside an app store)",
+    "category": "Suspicious apps"
+  },
+  {
+    "id": "SUSP-5105",
+    "title": "Active screen capture",
+    "tier": "ADB",
+    "severity": "Warning",
+    "failsWhen": "Android's MediaProjection service reports an active screen capture or mirroring session",
     "category": "Suspicious apps"
   },
   {
@@ -787,6 +948,14 @@ window.DROYNIS_CHECKS = [
     "category": "Network and radios"
   },
   {
+    "id": "NETW-3013",
+    "title": "Active tethering",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "the phone is sharing a connection (information only)",
+    "category": "Network and radios"
+  },
+  {
     "id": "NETW-3101",
     "title": "Wi-Fi MAC randomization (Android 10+)",
     "tier": "ADB",
@@ -796,7 +965,7 @@ window.DROYNIS_CHECKS = [
   },
   {
     "id": "NETW-3102",
-    "title": "Open Wi-Fi networks that join automatically (Android 12+)",
+    "title": "Open Wi-Fi networks that join automatically (Android 11+)",
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "a saved open, Enhanced Open or WEP network joins automatically",
@@ -804,7 +973,7 @@ window.DROYNIS_CHECKS = [
   },
   {
     "id": "NETW-3103",
-    "title": "Hotspot security (Android 14+)",
+    "title": "Hotspot security (Android 11+)",
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "the hotspot has no password (a warning), or doesn't turn off by itself when no device is connected",
@@ -812,7 +981,7 @@ window.DROYNIS_CHECKS = [
   },
   {
     "id": "NETW-3104",
-    "title": "Hidden Wi-Fi networks (Android 12+)",
+    "title": "Hidden Wi-Fi networks (Android 11+)",
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "a saved Wi-Fi network is hidden, so the phone calls out its name when it looks for Wi-Fi",
@@ -820,7 +989,7 @@ window.DROYNIS_CHECKS = [
   },
   {
     "id": "NETW-3105",
-    "title": "Saved Wi-Fi networks with broken encryption (Android 12+)",
+    "title": "Saved Wi-Fi networks with broken encryption (Android 11+)",
     "tier": "ADB",
     "severity": "Notice",
     "failsWhen": "a saved Wi-Fi network uses WEP",
@@ -832,8 +1001,24 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Warning",
     "failsWhen": "a SIM in use forwards all calls to another number",
+    "category": "Network and radios"
+  },
+  {
+    "id": "NETW-3107",
+    "title": "Hotspot 2.0 (Passpoint)",
+    "tier": "ADB",
+    "severity": "Notice",
+    "failsWhen": "Hotspot 2.0 (Passpoint) is enabled",
+    "category": "Network and radios"
+  },
+  {
+    "id": "NETW-3108",
+    "title": "Enterprise Wi-Fi server validation (Android 11+)",
+    "tier": "ADB",
+    "severity": "Warning",
+    "failsWhen": "a saved enterprise Wi-Fi network is configured to skip server certificate validation",
     "category": "Network and radios",
-    "addedIn": "1.1.0"
+    "addedIn": "1.4.0"
   },
   {
     "id": "NETW-3201",
@@ -873,7 +1058,6 @@ window.DROYNIS_CHECKS = [
     "tier": "Root",
     "severity": "Notice",
     "failsWhen": "Quick Share (Nearby Share) is visible to everyone nearby",
-    "category": "Network and radios",
-    "addedIn": "1.1.0"
+    "category": "Network and radios"
   }
 ];
