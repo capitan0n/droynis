@@ -687,7 +687,7 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         /** Run as `dumpsys <command>`: fixed strings only, never text from elsewhere. */
         val DUMPSYS_SERVICES = setOf("appops", "trust", "usb", "wifi", "print", "notification --zen",
             "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services",
-            "telephony.registry", "user")
+            "telephony.registry", "user", "supervision")
 
         /** Manager apps by package; a hidden (renamed) Magisk app is not among them. */
         val MANAGER_APPS = linkedMapOf(

@@ -52,7 +52,7 @@ internal class RoutedDumpsys(
 
     override fun dump(service: String, vararg args: String): Reading<String> {
         // Only one check reads each of these dumps, which can also contain unrelated personal details.
-        if (service == "notification" || service == "usb") return read(service, *args)
+        if (service == "notification" || service == "usb" || service == "supervision") return read(service, *args)
         val key = (listOf(service) + args).joinToString(" ")
         return synchronized(locks.computeIfAbsent(key) { Any() }) {
             val now = System.nanoTime()

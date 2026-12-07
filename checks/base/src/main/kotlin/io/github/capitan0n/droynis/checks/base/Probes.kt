@@ -1,5 +1,6 @@
 package io.github.capitan0n.droynis.checks.base
 
+import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import java.time.Instant
 import java.time.LocalDate
@@ -647,6 +648,12 @@ interface BaseProbes {
 
     /** Whether the selected component is an available system spell-checking service. */
     fun isSpellCheckerAvailable(component: String): Reading<Boolean>
+
+    /** Whether the active profile owner is the known Family Link receiver. */
+    fun familyLinkProfileOwner(): Reading<Boolean>
+
+    /** Raw Android 16+ supervision service output, available only with [Grant.DUMP]. */
+    fun androidSupervisionDump(): Reading<String>
 
     val settings: SystemSettings
     val keyguard: Keyguard

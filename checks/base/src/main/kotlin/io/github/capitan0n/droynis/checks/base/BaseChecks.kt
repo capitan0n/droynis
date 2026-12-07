@@ -35,6 +35,7 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     BiometricUnlockCheck(probes.keyguard, probes.biometrics),
     RemoteLockCheck(probes.policy, probes.packages),
     TheftProtectionCheck(probes.packages),
+    ParentalSupervisionCheck(probes::familyLinkProfileOwner, probes::androidSupervisionDump),
     DeveloperOptionsCheck(probes.settings, probes.usb),
     UsbDebuggingCheck(probes.settings, probes.usb),
     WirelessDebuggingCheck(probes.settings),

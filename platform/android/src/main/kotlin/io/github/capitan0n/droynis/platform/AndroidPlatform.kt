@@ -82,6 +82,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val packages: PackageInventory = androidPackages
     private val devicePolicy = AndroidDevicePolicy(app, packages::label)
     override val policy: DevicePolicy = devicePolicy
+    override fun familyLinkProfileOwner(): Reading<Boolean> = devicePolicy.familyLinkProfileOwner()
     override val accessibility: AccessibilityProbe = AndroidAccessibility(app, packages::label)
     override val network: NetworkProbe = AndroidNetwork(app)
     override val certificates: CertificateStore = AndroidCertificates
@@ -110,6 +111,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val shizukuServer: ShizukuServerProbe = AndroidShizukuServer(shizuku)
     private val routedDumpsys = RoutedDumpsys(grants, shells)
     override val dumpsys: Dumpsys = routedDumpsys
+    override fun androidSupervisionDump(): Reading<String> = routedDumpsys.dump("supervision")
     override val samsungWifiSettings = settings.takeIf { Build.MANUFACTURER.equals("samsung", ignoreCase = true) }
     override fun supportsPasspoint() = app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_PASSPOINT)
     override fun usbDefaultFromShizuku(): Reading<String> = shizuku.usbDefault()

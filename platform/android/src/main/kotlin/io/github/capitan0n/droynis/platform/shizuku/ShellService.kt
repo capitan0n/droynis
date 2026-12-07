@@ -168,6 +168,7 @@ class ShellService : IShellService.Stub() {
             "activity services" to listOf("activity", "services"),
             "telephony.registry" to listOf("telephony.registry"),
             "user" to listOf("user"),
+            "supervision" to listOf("supervision"),
         )
 
         const val COMMAND_TIMEOUT_SECONDS = 10L

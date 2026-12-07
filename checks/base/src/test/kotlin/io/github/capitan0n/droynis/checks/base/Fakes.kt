@@ -252,6 +252,8 @@ class FakeProbes(
 ) : BaseProbes {
     override fun canAddUsers() = value(false)
     override fun isSpellCheckerAvailable(component: String) = value(false)
+    override fun familyLinkProfileOwner() = value(false)
+    override fun androidSupervisionDump() = unavailable("supervision service unavailable")
 }
 
 /** By default the phone has no module metadata package, like a ROM without Google's modules. */

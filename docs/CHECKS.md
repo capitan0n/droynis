@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-132 checks. Each one's full explanation and fix are in the app: tap the check.
+133 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -12,12 +12,12 @@
 | Category | Base | ADB | Shizuku | Root | All |
 |---|---|---|---|---|---|
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
-| [Access control](#access-control) | 18 | 2 | 2 | 3 | 25 |
+| [Access control](#access-control) | 19 | 2 | 2 | 3 | 26 |
 | [App security](#app-security) | 20 | 9 | 1 | 5 | 35 |
 | [Privacy](#privacy) | 5 | 3 | 1 | – | 9 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 8 | 3 | 2 | 26 |
-| **All** | 81 | 27 | 9 | 15 | 132 |
+| **All** | 82 | 27 | 9 | 15 | 133 |
 
 ## Device integrity
 
@@ -69,6 +69,7 @@
 | ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
 | ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
 | ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (manual review of Google theft protection) |
+| ACCS-2022 | Parental supervision | Base | Info | Android reports active supervision or the Family Link profile owner is active (information only) |
 | ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |
 | ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
 | ACCS-2201 | SIM card PIN (Android 11+) | Shizuku | Notice | a SIM in use has its PIN turned off |
