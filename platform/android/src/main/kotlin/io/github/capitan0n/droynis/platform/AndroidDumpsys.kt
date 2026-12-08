@@ -51,9 +51,11 @@ internal class RoutedDumpsys(
     private val cached = ConcurrentHashMap<String, Pair<Long, Reading<String>>>()
 
     override fun dump(service: String, vararg args: String): Reading<String> {
-        // Only one check reads each of these dumps, which can also contain unrelated personal details.
-        if (service == "notification" || service == "usb" || service == "supervision") return read(service, *args)
         val key = (listOf(service) + args).joinToString(" ")
+        // These single-check dumps can contain unrelated personal details.
+        when (key) {
+            "notification --zen", "usb", "supervision", "activity permissions" -> return read(service, *args)
+        }
         return synchronized(locks.computeIfAbsent(key) { Any() }) {
             val now = System.nanoTime()
             cached[key]?.let { (at, reading) -> if (now - at < CACHE_NANOS) return reading }

@@ -1,5 +1,6 @@
 package io.github.capitan0n.droynis.checks.base
 
+import io.github.capitan0n.droynis.core.Evidence
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import java.time.Instant
@@ -643,6 +644,9 @@ data class RemovableVolume(
 
 /** Everything the base-tier checks read. Implemented by :platform-android. */
 interface BaseProbes {
+    /** Android 15+ trust exceptions for the enabled notification listeners. */
+    fun notificationCodeEvidence(listeners: List<String>): List<Evidence> = emptyList()
+
     /** Whether this profile may add users on this device. */
     fun canAddUsers(): Reading<Boolean>
 

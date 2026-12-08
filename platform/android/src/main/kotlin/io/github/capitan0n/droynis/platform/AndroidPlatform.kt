@@ -53,6 +53,7 @@ import io.github.capitan0n.droynis.checks.root.RootProbes
 import io.github.capitan0n.droynis.checks.shizuku.PrivilegedShell
 import io.github.capitan0n.droynis.checks.shizuku.ShizukuProbes
 import io.github.capitan0n.droynis.core.Capabilities
+import io.github.capitan0n.droynis.core.Evidence
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
@@ -152,6 +153,14 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
                 ?: return@probe Reading.Unsupported("sensor privacy service absent", source)
             Reading.Value(PrivacySensor.entries.filterTo(mutableSetOf()) { privacy.supportsSensorToggle(it.id) }, source)
         }
+    }
+
+    override fun notificationCodeEvidence(listeners: List<String>): List<Evidence> {
+        val shell = shells.active()
+        val dumpsys = routedDumpsys.takeIf {
+            shell != null || grants.detect().containsAll(setOf(Grant.DUMP, Grant.PACKAGE_USAGE_STATS))
+        }
+        return notificationCodeEvidence(app.packageManager, listeners, dumpsys, shell)
     }
 
     override fun hasPrintServices(): Reading<Boolean> {

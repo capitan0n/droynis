@@ -220,6 +220,11 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
             Reading.Value(shell.readSetting(table, key, Process.myUid() / PER_USER_RANGE), source)
         }
 
+    override fun companionList(): Reading<String> =
+        call(Source("cmd companiondevice list (current profile)", Grant.SHIZUKU)) { shell, source ->
+            Reading.Value(shell.companionList(Process.myUid() / PER_USER_RANGE), source)
+        }
+
     override fun selinuxMode(): Reading<String> =
         call(Source("getenforce", Grant.SHIZUKU)) { shell, source -> Reading.Value(shell.selinuxMode(), source) }
 
@@ -273,7 +278,7 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
         const val MANAGER_PACKAGE = "moe.shizuku.privileged.api"
 
         /** Bump when [ShellService] changes, so Shizuku replaces a shell left from an older Droynis. */
-        private const val SERVICE_VERSION = 8
+        private const val SERVICE_VERSION = 9
 
         private const val REQUEST_CODE = 0x0D50
         private const val CONNECT_TIMEOUT_MILLIS = 10_000L

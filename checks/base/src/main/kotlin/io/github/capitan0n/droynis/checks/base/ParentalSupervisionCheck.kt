@@ -49,6 +49,8 @@ class ParentalSupervisionCheck(
                 Outcome.fail("Android reports active parental supervision for this profile", evidence)
             android is Reading.Value && (familyLink is Reading.Value || familyLink is Reading.Unsupported) ->
                 Outcome.pass("Android reports supervision off and no Family Link profile owner was detected", evidence)
+            android is Reading.Unsupported && familyLink is Reading.Value ->
+                Outcome.unknown("No Family Link profile owner detected. Other parental controls need manual review", evidence)
             else -> Outcome.unknown("Could not verify parental supervision for this profile", evidence)
         }
     }

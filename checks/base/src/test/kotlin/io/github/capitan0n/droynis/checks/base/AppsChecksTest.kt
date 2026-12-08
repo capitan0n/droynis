@@ -126,6 +126,20 @@ class AppsChecksTest {
     }
 
     @Test
+    fun `code exception evidence is limited to enabled listeners on Android 15 and later`() = runTest {
+        val listeners = FakeSettings(secure = mapOf("enabled_notification_listeners" to value("com.watch/.Listener")))
+        val queried = mutableListOf<String>()
+        val check = NotificationAccessCheck(listeners, FakePackages()) { packages ->
+            queried += packages
+            emptyList()
+        }
+        check.run(scanContext(sdk = 34))
+        assertTrue(queried.isEmpty())
+        check.run(scanContext(sdk = 35))
+        assertEquals(listOf("com.watch"), queried)
+    }
+
+    @Test
     fun `listener packages are parsed from flattened component names`() {
         assertEquals(emptyList(), NotificationAccessCheck.listenerPackages(null))
         assertEquals(listOf("a.b", "c.d"), NotificationAccessCheck.listenerPackages("a.b/.X: c.d/c.d.Y ::a.b/.Z"))

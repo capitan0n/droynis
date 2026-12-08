@@ -14,6 +14,8 @@ interface ShellAccess {
     /** `settings get` as the shell, which Android never redacts or denies. */
     fun readSetting(table: String, key: String): Reading<String?>
 
+    fun companionList(): Reading<String>
+
     fun selinuxMode(): Reading<String>
 
     /** `/proc/cmdline`: the boot parameters the bootloader passed, which apps can't read. */
