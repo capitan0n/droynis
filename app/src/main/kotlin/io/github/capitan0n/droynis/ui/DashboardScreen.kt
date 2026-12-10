@@ -114,8 +114,9 @@ fun DashboardScreen(
                 }
                 StatTile(
                     Verdict.UNKNOWN,
-                    counts.getValue(Verdict.UNKNOWN) + counts.getValue(Verdict.NOT_AVAILABLE),
-                    stringResource(R.string.verdict_unknown),
+                    counts.getValue(Verdict.UNKNOWN) + counts.getValue(Verdict.MANUAL_REVIEW) +
+                        counts.getValue(Verdict.NOT_AVAILABLE),
+                    stringResource(R.string.stat_unverified),
                     tile,
                 ) { onShowChecks(CheckFilter.UNVERIFIED, null) }
             }

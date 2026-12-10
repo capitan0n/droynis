@@ -250,6 +250,7 @@ class FakeProbes(
     override val profiles: ProfileProbe = FakeProfiles(),
     override val shizukuServer: ShizukuServerProbe = FakeShizukuServer(),
 ) : BaseProbes {
+    override fun privilegedOemUnlockSwitch() = value(null)
     override fun canAddUsers() = value(false)
     override fun isSpellCheckerAvailable(component: String) = value(false)
     override fun familyLinkProfileOwner() = value(false)

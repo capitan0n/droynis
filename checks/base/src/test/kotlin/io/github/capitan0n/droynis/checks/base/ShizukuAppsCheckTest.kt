@@ -27,7 +27,7 @@ class ShizukuAppsCheckTest {
     private val labels = mapOf(manager to "Shizuku", canta to "Canta", appOps to "App Ops", stranger to "Helper")
 
     private val inventory = FakePackages(
-        value(listOf(app(manager), app(canta), app(appOps, installer = "com.android.vending"), app(stranger, installer = null))),
+        value(listOf(app(manager), app(canta), app(appOps, installer = "com.android.vending"), app(stranger, installer = "com.android.packageinstaller"))),
         labels,
     )
 

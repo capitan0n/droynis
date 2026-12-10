@@ -10,6 +10,7 @@ import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
+import io.github.capitan0n.droynis.core.Trust
 import io.github.capitan0n.droynis.core.evaluate
 import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.seconds
@@ -23,7 +24,8 @@ class UnknownSourceAppsCheck(private val packages: PackageInventory) : Check {
         severity = Severity.NOTICE,
         explanation = "Apps installed from a downloaded file or over adb skip the review an app store " +
             "performs and usually do not update automatically. That is fine for apps you trust, but each " +
-            "one is worth knowing about.",
+            "one is worth knowing about. Android can also lose the installer record, for example when " +
+            "the installer is removed.",
         remediation = Remediation(
             text = "Review the list and uninstall apps you do not recognize. Prefer a store such as " +
                 "F-Droid, Accrescent or Google Play, which also keeps the apps updated.",
@@ -35,36 +37,42 @@ class UnknownSourceAppsCheck(private val packages: PackageInventory) : Check {
 
     override suspend fun run(context: ScanContext): Outcome {
         val apps = packages.installedApps()
-        val all = (apps as? Reading.Value)?.value
-        val byPackage = all?.associateBy { it.packageName }
-        val outside = all
-            ?.filter { originOf(it.packageName, byPackage) == AppOrigin.SIDELOADED }
-            .orEmpty()
-        val (trusted, sideloaded) = context.splitTrusted(outside) { it.packageName }
-        val evidence = buildList {
-            add(apps.toEvidence("User apps inspected") { list -> list.count { !it.isSystem }.toString() })
-            outside.forEach {
+        val evidence = apps.toEvidence("User apps inspected") { list -> list.count { !it.isSystem }.toString() }
+        return apps.evaluate("Installed apps", listOf(evidence)) { all ->
+            val byPackage = all.associateBy { it.packageName }
+            val byOrigin = all.groupBy { originOf(it.packageName, byPackage) }
+            val outside = byOrigin[AppOrigin.SIDELOADED].orEmpty()
+            val unknown = byOrigin[AppOrigin.INSTALLER_UNKNOWN].orEmpty()
+            val (trusted, sideloaded) = context.splitTrusted(outside) { it.packageName }
+            val rows = listOf(evidence) + outside.map {
                 val isTrusted = it in trusted
-                add(
-                    Evidence(
-                        "From outside an app store",
-                        "${packages.label(it.packageName)} (${it.packageName})",
-                        apps.source,
-                        note = withTrustNote(installedBy(it, byPackage.orEmpty()), isTrusted),
-                        packageName = it.packageName,
-                        trust = trustOf(counted = true, trusted = isTrusted),
-                    ),
+                Evidence(
+                    "From outside an app store",
+                    "${packages.label(it.packageName)} (${it.packageName})",
+                    apps.source,
+                    note = withTrustNote(installedBy(it, byPackage), isTrusted),
+                    packageName = it.packageName,
+                    trust = trustOf(counted = true, trusted = isTrusted),
+                )
+            } + unknown.map {
+                Evidence(
+                    "Installer unavailable",
+                    "${packages.label(it.packageName)} (${it.packageName})",
+                    apps.source,
+                    packageName = it.packageName,
+                    trust = Trust.NOT_COUNTED,
                 )
             }
-        }
-        return apps.evaluate("Installed apps", evidence) {
-            if (sideloaded.isEmpty() && trusted.isNotEmpty()) {
-                Outcome.pass(onlyTrusted("come from outside an app store", trusted.map { packages.label(it.packageName) }), evidence)
-            } else if (sideloaded.isEmpty()) {
-                Outcome.pass("Every app came from a known app store", evidence)
-            } else {
-                val names = sideloaded.map { packages.label(it.packageName) }.joinNames()
-                Outcome.fail("${count(sideloaded.size, "app")} from outside an app store: $names", evidence)
+            when {
+                sideloaded.isNotEmpty() -> {
+                    val names = sideloaded.map { packages.label(it.packageName) }.joinNames()
+                    Outcome.fail("${count(sideloaded.size, "app")} from outside an app store: $names", rows)
+                }
+                unknown.isNotEmpty() ->
+                    Outcome.unknown("Installer unavailable for ${count(unknown.size, "app")}", rows)
+                trusted.isNotEmpty() ->
+                    Outcome.pass(onlyTrusted("come from outside an app store", trusted.map { packages.label(it.packageName) }), rows)
+                else -> Outcome.pass("No apps from outside a known app store were found", rows)
             }
         }
     }
@@ -73,7 +81,7 @@ class UnknownSourceAppsCheck(private val packages: PackageInventory) : Check {
     private fun installedBy(app: InstalledApp, inventory: Map<String, InstalledApp>): String {
         val installer = app.installer
         return when {
-            installer == null -> "installed from a file or over adb"
+            installer.isNullOrBlank() -> "installer unavailable"
             installer == app.packageName -> "installed and updated by itself"
             StoreKeys.isImpostor(installer, inventory) ->
                 "installed by ${packages.label(installer)} ($installer), which uses an app store's name without its signing key"

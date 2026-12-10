@@ -66,6 +66,8 @@
     <string name="verdict_attention">待改善</string>
     <string name="verdict_critical">嚴重問題</string>
     <string name="verdict_unknown">未知</string>
+    <string name="verdict_manual_review">手動檢查</string>
+    <string name="verdict_desc_manual_review">請開啟設定以檢查此項目。這不影響分數。</string>
     <string name="verdict_not_available">不適用</string>
     <string name="verdict_pending">檢查中…</string>
     <string name="verdict_short_attention">待改善</string>
@@ -115,7 +117,7 @@
     <string name="capped_note">因存在嚴重問題，評分上限壓制在 40 分</string>
     <string name="capped_note_raw">因存在嚴重問題，評分上限壓制在 40 分（未受限原始分數為 %1$d 分）</string>
     <string name="muted_note">%1$d 項已略過計分 · 不計入總分</string>
-    <string name="stat_unverified">未知 · 不適用</string>
+    <string name="stat_unverified">未驗證</string>
     <string name="section_results">檢查結果</string>
     <string name="section_categories">分類項目</string>
     <string name="section_top_issues">主要問題</string>

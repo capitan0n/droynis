@@ -34,7 +34,7 @@ class PrivacySettingsChecksTest {
         val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
         val probes = FakeProbes(packages = FakePackages(value(listOf(play))))
         val check = baseChecks(probes).single { it.spec.id == "APPS-4024" }
-        assertEquals(Status.UNKNOWN, check.status())
+        assertEquals(Status.MANUAL_REVIEW, check.status())
         assertEquals("Review the Advertising ID in Settings", check.outcome().summary)
         assertEquals(listOf(SettingsActions.PRIVACY), check.spec.remediation.settingsActions)
         assertEquals(Status.UNSUPPORTED, AdvertisingIdSettingsCheck(FakePackages(value(listOf(play.copy(isEnabled = false))))).status())
@@ -111,7 +111,7 @@ class PrivacySettingsChecksTest {
     @Test
     fun `Play services presence never proves that theft protection is enabled`() = runTest {
         val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
-        assertEquals(Status.UNKNOWN, TheftProtectionCheck(FakePackages(value(listOf(play)))).status())
+        assertEquals(Status.MANUAL_REVIEW, TheftProtectionCheck(FakePackages(value(listOf(play)))).status())
         assertEquals(Status.UNSUPPORTED, TheftProtectionCheck(FakePackages(value(listOf(play.copy(isEnabled = false))))).status())
         assertEquals(Status.UNSUPPORTED, TheftProtectionCheck(FakePackages()).status())
     }

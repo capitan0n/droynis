@@ -73,11 +73,16 @@ class ShizukuChecksTest {
             keystore,
         )
 
-    private fun settings(app: Reading<String?>, lockdown: Reading<String?>) = object : SystemSettings {
+    private fun settings(
+        app: Reading<String?>,
+        lockdown: Reading<String?>,
+        exceptions: Reading<String?> = value(null),
+    ) = object : SystemSettings {
         override fun global(key: String) = value(null)
         override fun secure(key: String) = when (key) {
             AlwaysOnVpnCheck.ALWAYS_ON_VPN_APP -> app
             AlwaysOnVpnCheck.ALWAYS_ON_VPN_LOCKDOWN -> lockdown
+            AlwaysOnVpnCheck.ALWAYS_ON_VPN_LOCKDOWN_ALLOWLIST -> exceptions
             else -> value(null)
         }
         override fun system(key: String) = value(null)
@@ -113,6 +118,7 @@ class ShizukuChecksTest {
     @Test
     fun `every check needs the Shizuku tier`() {
         val probes = object : ShizukuProbes {
+            override fun companionPackages() = Reading.Value(emptySet<String>(), shellSource)
             override val settings = settings(value(null), value(null))
             override val packages = inventory
             override val shell = shell(Reading.Value("Enforcing", shellSource))
@@ -123,7 +129,7 @@ class ShizukuChecksTest {
         val specs = shizukuChecks(probes).map { it.spec }
 
         assertEquals(
-            listOf("INTG-1201", "INTG-1202", "ACCS-2201", "ACCS-2202", "APPS-4201", "APPS-4202", "NETW-3201", "NETW-3202", "NETW-3203"),
+            listOf("INTG-1201", "INTG-1202", "ACCS-2201", "ACCS-2202", "APPS-4201", "APPS-4203", "APPS-4202", "NETW-3201", "NETW-3202", "NETW-3203"),
             specs.map { it.id },
         )
         assertEquals(setOf(Tier.SHIZUKU), specs.map { it.requiredTier }.toSet())
@@ -231,8 +237,33 @@ class ShizukuChecksTest {
         val outcome = vpn(value("org.example.vpn"), value("1")).run(context)
 
         assertEquals(Status.PASS, outcome.status)
-        assertEquals("Example VPN is always on and blocks connections without the VPN", outcome.summary)
+        assertEquals("Example VPN is always on with lockdown enabled and no configured app exceptions", outcome.summary)
         assertEquals("Example VPN (org.example.vpn)", outcome.evidence.first().value)
+    }
+
+    @Test
+    fun `lockdown lists installed exceptions and handles missing evidence`() = runTest {
+        suspend fun check(exceptions: Reading<String?>) =
+            AlwaysOnVpnCheck(settings(value("org.example.vpn"), value("1"), exceptions), inventory)
+                .run(context.copy(appPackage = "org.example.audit"))
+        val result = check(value("org.example.audit,org.example.removed"))
+        assertEquals(Status.FAIL, result.status)
+        assertTrue(result.evidence.any { it.packageName == "org.example.audit" })
+        assertEquals(Status.PASS, check(value("org.example.removed")).status)
+        assertEquals(Status.UNKNOWN, check(Reading.Unavailable("access denied", shellSource)).status)
+        assertEquals(Status.UNKNOWN, check(value("unexpected output")).status)
+    }
+
+    @Test
+    fun `companion associations report package names and keep unavailable reads unknown`() = runTest {
+        val check = CompanionAssociationsCheck({ Reading.Value(setOf("example.watch"), shellSource) }, inventory)
+        val result = check.run(context)
+        assertEquals(Status.PASS, result.status)
+        assertEquals("example.watch", result.evidence.single { it.label == "Associated app" }.packageName)
+        val empty = CompanionAssociationsCheck({ Reading.Value(emptySet(), shellSource) }, inventory)
+        assertEquals("No companion-device associations in this profile", empty.run(context).summary)
+        val denied = CompanionAssociationsCheck({ Reading.Unavailable("denied", shellSource) }, inventory)
+        assertEquals(Status.UNKNOWN, denied.run(context).status)
     }
 
     @Test

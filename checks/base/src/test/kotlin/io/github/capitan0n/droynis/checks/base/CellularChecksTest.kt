@@ -239,7 +239,7 @@ class CellularChecksTest {
             value(
                 listOf(
                     InstalledApp("org.kde.kdeconnect_tp", isSystem = false, isDebuggable = false, installer = "org.fdroid.fdroid", targetSdk = 34),
-                    InstalledApp("com.example.flashlight", isSystem = false, isDebuggable = false, installer = null, targetSdk = 30),
+                    InstalledApp("com.example.flashlight", isSystem = false, isDebuggable = false, installer = "com.android.packageinstaller", targetSdk = 30),
                     InstalledApp("com.samsung.android.messaging", isSystem = true, isDebuggable = false, installer = null, targetSdk = 34),
                     InstalledApp("com.android.phone", isSystem = true, isDebuggable = false, installer = null, targetSdk = 34),
                 ),

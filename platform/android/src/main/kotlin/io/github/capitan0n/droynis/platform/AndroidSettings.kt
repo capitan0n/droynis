@@ -6,6 +6,7 @@ import android.provider.Settings
 import io.github.capitan0n.droynis.checks.base.REDACTED_SETTINGS
 import io.github.capitan0n.droynis.checks.base.SETTINGS_REDACTION_SDK
 import io.github.capitan0n.droynis.checks.base.SystemSettings
+import io.github.capitan0n.droynis.checks.shizuku.AlwaysOnVpnCheck
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
 
@@ -39,7 +40,11 @@ internal class ShellBackedSettings(
 
     override fun global(key: String) = read("global", key, local.global(key))
 
-    override fun secure(key: String) = read("secure", key, local.secure(key))
+    override fun secure(key: String) = when (key) {
+        AlwaysOnVpnCheck.ALWAYS_ON_VPN_LOCKDOWN_ALLOWLIST -> shells.active()?.readSetting("secure", key)
+            ?: Reading.Unavailable("needs Shizuku or root", Source("Settings.Secure \"$key\""))
+        else -> read("secure", key, local.secure(key))
+    }
 
     override fun system(key: String) = read("system", key, local.system(key))
 

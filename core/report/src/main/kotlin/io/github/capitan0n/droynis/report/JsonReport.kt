@@ -2,6 +2,7 @@ package io.github.capitan0n.droynis.report
 
 import io.github.capitan0n.droynis.core.Finding
 import io.github.capitan0n.droynis.core.ScanContext
+import io.github.capitan0n.droynis.core.Status
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -38,7 +39,11 @@ object JsonReport {
         val started = context.startedAt.truncatedTo(ChronoUnit.MILLIS)
         val startedAt = if (hidePersonal) started.withZoneSameInstant(ZoneOffset.UTC) else started
         // Muted checks are in no verdict's count, so they get their own: the counts add up to the findings.
-        val verdicts = counts.entries.associateTo(linkedMapOf<String, Any?>()) { it.key.name to it.value }
+        // Keep schema v1's status and verdict names. The optional finding flag identifies a manual step.
+        val verdicts = counts.entries.filter { it.key != Verdict.MANUAL_REVIEW }
+            .associateTo(linkedMapOf<String, Any?>()) { (verdict, count) ->
+                verdict.name to if (verdict == Verdict.UNKNOWN) count + index.manualReview else count
+            }
         verdicts[MUTED] = index.muted.size
         val root = linkedMapOf(
             "schema" to SCHEMA,
@@ -63,18 +68,19 @@ object JsonReport {
                 "cappedBy" to index.cappedBy,
                 "passed" to index.passed,
                 "failed" to index.failed.entries.sortedByDescending { it.key }.associate { it.key.name to it.value },
-                "unknown" to index.unknown,
+                "unknown" to (index.unknown + index.manualReview),
                 "unsupported" to index.unsupported,
                 "muted" to index.muted,
             ),
             "verdicts" to verdicts,
             "findings" to shown.map { finding ->
+                val manualReview = finding.status == Status.MANUAL_REVIEW
                 linkedMapOf(
                     "id" to finding.spec.id,
                     "title" to finding.spec.title,
                     "category" to finding.spec.category.name,
-                    "status" to finding.status.name,
-                    "verdict" to finding.verdict.name,
+                    "status" to if (manualReview) Status.UNKNOWN.name else finding.status.name,
+                    "verdict" to if (manualReview) Verdict.UNKNOWN.name else finding.verdict.name,
                     "severity" to finding.severity.name,
                     "declaredSeverity" to finding.spec.severity.name,
                     "muted" to (finding.spec.id in index.muted),
@@ -93,7 +99,7 @@ object JsonReport {
                     "remediation" to finding.spec.remediation.text,
                     "remediationCommand" to finding.spec.remediation.command,
                     "elapsedMillis" to finding.elapsedMillis,
-                )
+                ).apply { if (manualReview) put("manualReview", true) }
             },
         )
         return buildString { write(root, indent = 0) }.trimEnd() + "\n"

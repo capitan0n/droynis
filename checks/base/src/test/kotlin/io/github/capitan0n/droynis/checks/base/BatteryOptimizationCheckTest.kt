@@ -18,7 +18,7 @@ class BatteryOptimizationCheckTest {
     private val apps = listOf(
         app("com.google.android.gms", system = true),
         app("org.thoughtcrime.securesms"),
-        app("org.example.tracker", installer = null),
+        app("org.example.tracker", installer = "com.android.packageinstaller"),
         app("org.osmand.plus"),
     )
 

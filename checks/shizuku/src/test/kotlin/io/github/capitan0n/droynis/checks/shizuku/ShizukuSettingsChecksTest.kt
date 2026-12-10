@@ -119,7 +119,7 @@ class ShizukuSettingsChecksTest {
     private val inventory = object : PackageInventory {
         private val labels = mapOf(bitwarden to "Bitwarden", keepass to "KeePassDX", gms to "Google Play services", stranger to "Vault")
         override fun installedApps(): Reading<List<InstalledApp>> = Reading.Value(
-            listOf(app(bitwarden, installer = "com.android.vending"), app(keepass), app(gms, system = true), app(stranger, installer = null)),
+            listOf(app(bitwarden, installer = "com.android.vending"), app(keepass), app(gms, system = true), app(stranger, installer = "com.android.packageinstaller")),
             shellSource,
         )
         override fun label(packageName: String) = labels[packageName] ?: packageName

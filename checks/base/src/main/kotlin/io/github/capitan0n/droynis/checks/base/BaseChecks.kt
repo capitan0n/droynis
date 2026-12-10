@@ -12,7 +12,7 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     StorageEncryptionCheck(probes.policy),
     StrongBoxCheck(probes.strongBox),
     BootloaderCheck(probes.attestation, probes.properties, probes.files, probes.packages),
-    OemUnlockingCheck(probes.properties, probes.attestation),
+    OemUnlockingCheck(probes.properties, probes.attestation, probes::privilegedOemUnlockSwitch),
     RootAccessCheck(probes.files, probes.packages),
     AndroidBuildCheck(probes.build, probes.properties),
     WebViewCheck(probes.webView),

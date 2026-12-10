@@ -16,10 +16,9 @@ internal fun notificationCodeEvidence(
     pm: PackageManager,
     listeners: List<String>,
     dumpsys: Dumpsys?,
-    shell: ShellAccess?,
+    associations: Reading<Set<String>>,
 ): List<Evidence> {
-    val associations = shell?.companionList() as? Reading.Value
-    val companionApps = associations?.value?.let(::activeCompanionPackages)
+    val companionApps = (associations as? Reading.Value)?.value
     val ops = dumpsys?.dump("appops") as? Reading.Value
     val allowed = ops?.let { AppOpModes.inModes(it.value, setOf(OP), setOf("allow")) as? AppOpModes.Result.Parsed }
     return listeners.map { pkg ->

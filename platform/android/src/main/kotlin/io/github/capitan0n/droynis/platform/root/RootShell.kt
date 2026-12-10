@@ -435,6 +435,11 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
     }
 
+    override fun oemUnlockSwitch(): Reading<String?> =
+        read("getprop sys.oem_unlock_allowed", "getprop sys.oem_unlock_allowed") { exit, output, source ->
+            if (exit == 0) Reading.Value(output.trim().takeIf(String::isNotBlank), source) else failed(exit, output, source)
+        }
+
     override fun selinuxMode(): Reading<String> =
         read("getenforce", "getenforce") { exit, output, source ->
             if (exit == 0) Reading.Value(output.trim(), source) else failed(exit, output, source)

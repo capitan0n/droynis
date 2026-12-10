@@ -225,6 +225,11 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
             Reading.Value(shell.companionList(Process.myUid() / PER_USER_RANGE), source)
         }
 
+    override fun oemUnlockSwitch(): Reading<String?> =
+        call(Source("getprop sys.oem_unlock_allowed", Grant.SHIZUKU)) { shell, source ->
+            Reading.Value(shell.oemUnlockSwitch()?.takeIf(String::isNotBlank), source)
+        }
+
     override fun selinuxMode(): Reading<String> =
         call(Source("getenforce", Grant.SHIZUKU)) { shell, source -> Reading.Value(shell.selinuxMode(), source) }
 

@@ -38,7 +38,7 @@ class TheftProtectionCheck(private val packages: PackageInventory) : Check {
             }
             val evidence = listOf(Evidence("Google Play services", state, installed.source))
             if (provider?.isEnabled == true) {
-                Outcome.unknown("Check theft protection switches in Settings", evidence)
+                Outcome.manualReview("Check theft protection switches in Settings", evidence)
             } else {
                 Outcome.unsupported("Google Play services is unavailable in this profile", evidence)
             }

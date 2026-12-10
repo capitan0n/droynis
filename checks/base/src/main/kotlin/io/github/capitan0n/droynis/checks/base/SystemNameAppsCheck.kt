@@ -73,15 +73,19 @@ class SystemNameAppsCheck(private val packages: PackageInventory) : Check {
         if (found.isEmpty()) return Outcome.pass(NONE, listOf(inspected))
 
         // An app store reviewed the app under that name, or the OS shipped it: a replacement, not a disguise.
-        val (fromStore, outside) = found.partition { it.holder.origin == AppOrigin.STORE || it.holder.origin == AppOrigin.PREINSTALLED }
+        val (fromStore, other) = found.partition { it.holder.origin == AppOrigin.STORE || it.holder.origin == AppOrigin.PREINSTALLED }
+        val (outside, unverified) = other.partition { it.holder.origin == AppOrigin.SIDELOADED }
         val (trusted, counted) = context.splitTrusted(outside) { it.holder.app.packageName }
         val evidence = listOf(inspected) + found.map { item ->
             val twin = item.twins.first()
             val more = if (item.twins.size > 1) " and ${count(item.twins.size - 1, "more app")}" else ""
-            item.holder.evidence(LABEL, apps.source, counted = item !in fromStore, trusted = item in trusted)
+            item.holder.evidence(LABEL, apps.source, counted = item in outside, trusted = item in trusted)
                 .let { it.copy(note = "same name as ${packages.label(twin)} ($twin)$more; ${it.note}") }
         }
         if (counted.isEmpty()) {
+            if (unverified.isNotEmpty()) {
+                return Outcome.unknown("Some apps use a built-in app's name and their installer is unavailable", evidence)
+            }
             val listed = if (fromStore.isEmpty()) "" else " (${count(fromStore.size, "app")} from an app store listed, not counted)"
             val head = if (trusted.isEmpty()) NONE else onlyTrusted("use a built-in app's name", trusted.map { it.holder.app.label })
             return Outcome.pass(head + listed, evidence)

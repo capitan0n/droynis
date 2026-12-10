@@ -39,4 +39,7 @@ interface IShellService {
 
     /** Companion associations for the requested Android user. */
     String companionList(int userId) = 8;
+
+    /** Reads the fixed sys.oem_unlock_allowed property. */
+    String oemUnlockSwitch() = 9;
 }

@@ -125,7 +125,7 @@ class SuspiciousAppsTest {
 
         val hidden = listOf(entry(enabled = false, turnedOff = true))
         assertEquals(Severity.CRITICAL, concern(hidden, packageInstaller))
-        assertEquals(Severity.CRITICAL, concern(hidden, null))
+        assertEquals(Severity.WARNING, concern(hidden, null))
         assertEquals(Severity.WARNING, concern(hidden, store))
         assertEquals(Severity.WARNING, concern(emptyList(), packageInstaller))
         assertEquals(Severity.NOTICE, concern(emptyList(), store))
@@ -300,7 +300,7 @@ class SuspiciousAppsTest {
     @Test
     fun `a sideloaded app without an icon is a warning, one that hides critical`() = runTest {
         val noIcon = autostart(
-            footprint("x.svc", entries = emptyList(), requested = arrayOf(FOREGROUND_SERVICE)) to app("x.svc", installer = null),
+            footprint("x.svc", entries = emptyList(), requested = arrayOf(FOREGROUND_SERVICE)) to app("x.svc", installer = packageInstaller),
         ).outcome()
         assertEquals(Status.FAIL, noIcon.status)
         assertNull(noIcon.escalation)
@@ -331,7 +331,7 @@ class SuspiciousAppsTest {
     @Test
     fun `unreadable battery limits are noted but don't hide the finding`() = runTest {
         val outcome = autostart(
-            footprint("x.svc", entries = emptyList(), requested = arrayOf(REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)) to app("x.svc", null),
+            footprint("x.svc", entries = emptyList(), requested = arrayOf(REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)) to app("x.svc", packageInstaller),
             battery = FakeBattery(unavailable("binder died")),
         ).outcome()
         assertEquals(Status.FAIL, outcome.status)

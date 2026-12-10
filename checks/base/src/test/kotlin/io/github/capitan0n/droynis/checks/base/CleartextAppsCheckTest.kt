@@ -18,7 +18,7 @@ class CleartextAppsCheckTest {
     private val apps = listOf(
         app("com.android.systemui", cleartext = true, system = true),
         app("org.example.radio", cleartext = true),
-        app("org.example.camera", cleartext = true, installer = null),
+        app("org.example.camera", cleartext = true, installer = "com.android.packageinstaller"),
         app("org.example.offline", cleartext = true),
         app("org.thoughtcrime.securesms", cleartext = false),
     )

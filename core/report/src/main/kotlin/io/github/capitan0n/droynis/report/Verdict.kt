@@ -14,6 +14,7 @@ enum class Verdict(val symbol: String, val label: String) {
     CRITICAL("✗", "Critical"),
     UNKNOWN("?", "Unknown"),
     NOT_AVAILABLE("·", "Not available"),
+    MANUAL_REVIEW("☰", "Manual review"),
 }
 
 val Finding.verdict: Verdict
@@ -22,6 +23,7 @@ val Finding.verdict: Verdict
         Status.FAIL -> if (severity == Severity.CRITICAL) Verdict.CRITICAL else Verdict.ATTENTION
         Status.UNKNOWN -> Verdict.UNKNOWN
         Status.UNSUPPORTED -> Verdict.NOT_AVAILABLE
+        Status.MANUAL_REVIEW -> Verdict.MANUAL_REVIEW
     }
 
 fun List<Finding>.countByVerdict(): Map<Verdict, Int> =

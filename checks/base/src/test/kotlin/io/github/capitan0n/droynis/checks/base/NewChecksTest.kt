@@ -36,7 +36,7 @@ class NewChecksTest {
                     app("com.google.android.apps.messaging", system = true),
                     app("com.samsung.android.dialer", system = true),
                     app("org.kde.kdeconnect_tp"),
-                    app("com.example.flashlight", installer = null),
+                    app("com.example.flashlight", installer = "com.android.packageinstaller"),
                     app("com.android.carrierservices", system = true),
                 ),
             ),

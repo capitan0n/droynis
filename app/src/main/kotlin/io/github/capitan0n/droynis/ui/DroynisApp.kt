@@ -216,7 +216,7 @@ enum class CheckFilter(val verdicts: Set<Verdict>) {
     PASSED(setOf(Verdict.PASSED)),
     ATTENTION(setOf(Verdict.ATTENTION)),
     CRITICAL(setOf(Verdict.CRITICAL)),
-    UNVERIFIED(setOf(Verdict.UNKNOWN, Verdict.NOT_AVAILABLE)),
+    UNVERIFIED(setOf(Verdict.UNKNOWN, Verdict.MANUAL_REVIEW, Verdict.NOT_AVAILABLE)),
     MUTED(emptySet()),
     ;
 

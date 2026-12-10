@@ -26,9 +26,10 @@ data class HardeningIndex(
     val cappedBy: List<String>,
     /** Ids of checks in this scan that the user muted, in scan order. */
     val muted: List<String> = emptyList(),
+    val manualReview: Int = 0,
 ) {
     val evaluated: Int get() = passed + failed.values.sum()
-    val skipped: Int get() = unknown + unsupported
+    val skipped: Int get() = unknown + unsupported + manualReview
 
     companion object {
         const val CRITICAL_CAP = 40
@@ -54,6 +55,7 @@ data class HardeningIndex(
                 passed = passed.size,
                 failed = failed.groupingBy { it.severity }.eachCount(),
                 unknown = scored.count { it.status == Status.UNKNOWN },
+                manualReview = scored.count { it.status == Status.MANUAL_REVIEW },
                 unsupported = scored.count { it.status == Status.UNSUPPORTED },
                 cappedBy = cappedBy,
                 muted = findings.map { it.spec.id }.filter { it in muted },

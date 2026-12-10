@@ -91,6 +91,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val inputMethods: InputMethodProbe = AndroidInputMethods(app, packages::label)
     override val autofill: AutofillProbe = AndroidAutofill(app)
     override val properties: SystemProperties = AndroidSystemProperties
+    override fun privilegedOemUnlockSwitch(): Reading<String?> = shells.oemUnlockSwitch()
     override val files: FileProbe = AndroidFiles
     override val attestation: AttestationProbe = AndroidAttestation
     override val strongBox: StrongBoxProbe = AndroidStrongBox(app)
@@ -155,12 +156,15 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
         }
     }
 
+    private val companionCache = ScanCache<Set<String>>()
+    override fun companionPackages(): Reading<Set<String>> = companionCache.get(shells::companionPackages)
+
     override fun notificationCodeEvidence(listeners: List<String>): List<Evidence> {
         val shell = shells.active()
         val dumpsys = routedDumpsys.takeIf {
             shell != null || grants.detect().containsAll(setOf(Grant.DUMP, Grant.PACKAGE_USAGE_STATS))
         }
-        return notificationCodeEvidence(app.packageManager, listeners, dumpsys, shell)
+        return notificationCodeEvidence(app.packageManager, listeners, dumpsys, companionPackages())
     }
 
     override fun hasPrintServices(): Reading<Boolean> {
@@ -215,6 +219,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
         appFootprints.clearCache()
         androidPermissions.clearCache()
         devicePolicy.clearCache()
+        companionCache.clear()
         root.close()
     }
 

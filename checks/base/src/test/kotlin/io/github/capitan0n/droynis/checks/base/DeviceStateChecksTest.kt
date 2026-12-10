@@ -2,6 +2,8 @@ package io.github.capitan0n.droynis.checks.base
 
 import io.github.capitan0n.droynis.core.Capabilities
 import io.github.capitan0n.droynis.core.Grant
+import io.github.capitan0n.droynis.core.Source
+import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.Severity
 import io.github.capitan0n.droynis.core.Status
@@ -66,7 +68,7 @@ class DeviceStateChecksTest {
         val rooted = bootloader(none, lockedProps, files = su)
         assertEquals(Status.UNKNOWN, rooted.status)
         assertEquals(
-            "Boot properties say the bootloader is locked, but this phone is rooted, so they may be faked",
+            "Boot properties report a locked bootloader. Root indicators make that reading uncertain",
             rooted.summary,
         )
         assertEquals("/system/bin/su", rooted.evidence.single { it.label == "su binaries" }.value)
@@ -134,6 +136,21 @@ class DeviceStateChecksTest {
     }
 
     @Test
+    fun `OEM unlocking uses a privileged value when the local switch is missing`() = runTest {
+        val privileged = scanContext().copy(capabilities = Capabilities(setOf(Grant.SHIZUKU)))
+        val shellSource = Source("getprop sys.oem_unlock_allowed", Grant.SHIZUKU)
+        val check = OemUnlockingCheck(FakeProperties(), FakeAttestation()) { Reading.Value("1", shellSource) }
+
+        assertEquals(Status.UNKNOWN, check.run(scanContext()).status)
+        val result = check.run(privileged)
+        assertEquals(Status.FAIL, result.status)
+        assertEquals(shellSource, result.evidence.single { it.label == "OEM unlocking switch" }.source)
+
+        val missing = OemUnlockingCheck(FakeProperties(), FakeAttestation()) { Reading.Value(null, shellSource) }
+        assertEquals(Status.UNKNOWN, missing.run(privileged).status)
+    }
+
+    @Test
     fun `root access`() = runTest {
         fun app(name: String) = InstalledApp(name, isSystem = false, isDebuggable = false, installer = null, targetSdk = 35)
         val clean = FakePackages(value(listOf(app("org.fdroid.fdroid"))))
@@ -148,7 +165,8 @@ class DeviceStateChecksTest {
             FakeFiles(),
             FakePackages(value(listOf(app("com.topjohnwu.magisk"))), mapOf("com.topjohnwu.magisk" to "Magisk")),
         ).outcome()
-        assertEquals("Signs of root: Magisk installed", magisk.summary)
+        assertEquals(Status.UNKNOWN, magisk.status)
+        assertEquals("Root or hooking app installed; active root is unconfirmed: Magisk", magisk.summary)
 
         assertEquals(Status.UNKNOWN, RootAccessCheck(FakeFiles(unavailable()), clean).status())
 

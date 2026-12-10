@@ -644,6 +644,7 @@ data class RemovableVolume(
 
 /** Everything the base-tier checks read. Implemented by :platform-android. */
 interface BaseProbes {
+    fun privilegedOemUnlockSwitch(): Reading<String?>
     /** Android 15+ trust exceptions for the enabled notification listeners. */
     fun notificationCodeEvidence(listeners: List<String>): List<Evidence> = emptyList()
 
