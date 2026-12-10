@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="art/droynis-privacy-poster.webp" width="360" alt="Droynis owl characters. Be whoever you want to be. We will never know. Droynis does not connect to the internet or collect telemetry.">
+</p>
+
 # Droynis
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" align="right" alt="">
 
