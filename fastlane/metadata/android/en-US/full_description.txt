@@ -1,19 +1,16 @@
-Droynis checks the security and privacy settings of your phone, explains every finding in plain words, shows the raw evidence and opens the Settings screen that fixes it. It never changes anything itself.
+Droynis runs 130+ security and privacy checks on your Android device, entirely offline. See which settings need attention, why they matter, and what you can do about them. Droynis shows the evidence behind each finding and can open the relevant Android settings. You decide what to change.
 
-It is not an antivirus: it audits how the phone is set up and looks for signs adware leaves, not for malicious code.
-
-<b>What it checks</b>
+<b>What you can check</b>
 <ul>
-<li>Device integrity: patches, encryption, bootloader, root, SELinux, SD card, chips with unfixable boot flaws, StrongBox</li>
-<li>Access control: screen lock, biometrics, USB debugging, SIM PIN</li>
-<li>App security: accessibility, device admins, sideloaded apps, Shizuku, Termux and adb grants</li>
-<li>Privacy: notification access, SMS and call logs, background location, files and media, camera and microphone controls, and clipboard alerts</li>
-<li>Suspicious apps: hidden apps, background camera/mic use, trojan permissions</li>
-<li>Network: Private DNS, VPN, Wi-Fi, certificates, 2G, call forwarding, Bluetooth, NFC</li>
+<li>Device security: security patches, encryption, bootloader status, and screen lock.</li>
+<li>App access: accessibility services, notification access, sideloaded apps, and background access to the camera, microphone, or location.</li>
+<li>Network settings: VPN, Private DNS, Wi-Fi security, and Bluetooth.</li>
 </ul>
 
-<b>Honest results</b>
-A check passes only on a value it actually read; otherwise it is Unknown. A 0–100 score sums it up.
+Run a standard scan directly on your phone. ADB, Shizuku, or root can unlock additional checks. When Droynis cannot read the information needed for a check, it shows Unknown.
+
+<b>See what changed</b>
+Compare scans, save baselines on your device, and export reports when you choose.
 
 <b>Private by design</b>
-No internet permission, no Google Play Services, no analytics.
+No internet permission, no telemetry, and no diagnostic uploads.
