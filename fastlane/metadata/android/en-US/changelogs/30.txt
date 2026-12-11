@@ -1,0 +1,1 @@
+Droynis now includes 136 checks. Review parental supervision, photo library permissions, folder access granted to apps, and companion device associations. A new Manual review result marks checks that need your input. This release also improves Wi-Fi, VPN, and app security checks.
