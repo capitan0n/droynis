@@ -53,6 +53,7 @@ import io.github.capitan0n.droynis.checks.root.RootProbes
 import io.github.capitan0n.droynis.checks.shizuku.PrivilegedShell
 import io.github.capitan0n.droynis.checks.shizuku.ShizukuProbes
 import io.github.capitan0n.droynis.core.Capabilities
+import io.github.capitan0n.droynis.core.Evidence
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
@@ -82,6 +83,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val packages: PackageInventory = androidPackages
     private val devicePolicy = AndroidDevicePolicy(app, packages::label)
     override val policy: DevicePolicy = devicePolicy
+    override fun familyLinkProfileOwner(): Reading<Boolean> = devicePolicy.familyLinkProfileOwner()
     override val accessibility: AccessibilityProbe = AndroidAccessibility(app, packages::label)
     override val network: NetworkProbe = AndroidNetwork(app)
     override val certificates: CertificateStore = AndroidCertificates
@@ -89,6 +91,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val inputMethods: InputMethodProbe = AndroidInputMethods(app, packages::label)
     override val autofill: AutofillProbe = AndroidAutofill(app)
     override val properties: SystemProperties = AndroidSystemProperties
+    override fun privilegedOemUnlockSwitch(): Reading<String?> = shells.oemUnlockSwitch()
     override val files: FileProbe = AndroidFiles
     override val attestation: AttestationProbe = AndroidAttestation
     override val strongBox: StrongBoxProbe = AndroidStrongBox(app)
@@ -110,6 +113,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val shizukuServer: ShizukuServerProbe = AndroidShizukuServer(shizuku)
     private val routedDumpsys = RoutedDumpsys(grants, shells)
     override val dumpsys: Dumpsys = routedDumpsys
+    override fun androidSupervisionDump(): Reading<String> = routedDumpsys.dump("supervision")
     override val samsungWifiSettings = settings.takeIf { Build.MANUFACTURER.equals("samsung", ignoreCase = true) }
     override fun supportsPasspoint() = app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_PASSPOINT)
     override fun usbDefaultFromShizuku(): Reading<String> = shizuku.usbDefault()
@@ -150,6 +154,17 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
                 ?: return@probe Reading.Unsupported("sensor privacy service absent", source)
             Reading.Value(PrivacySensor.entries.filterTo(mutableSetOf()) { privacy.supportsSensorToggle(it.id) }, source)
         }
+    }
+
+    private val companionCache = ScanCache<Set<String>>()
+    override fun companionPackages(): Reading<Set<String>> = companionCache.get(shells::companionPackages)
+
+    override fun notificationCodeEvidence(listeners: List<String>): List<Evidence> {
+        val shell = shells.active()
+        val dumpsys = routedDumpsys.takeIf {
+            shell != null || grants.detect().containsAll(setOf(Grant.DUMP, Grant.PACKAGE_USAGE_STATS))
+        }
+        return notificationCodeEvidence(app.packageManager, listeners, dumpsys, companionPackages())
     }
 
     override fun hasPrintServices(): Reading<Boolean> {
@@ -204,6 +219,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
         appFootprints.clearCache()
         androidPermissions.clearCache()
         devicePolicy.clearCache()
+        companionCache.clear()
         root.close()
     }
 

@@ -14,6 +14,10 @@ interface ShellAccess {
     /** `settings get` as the shell, which Android never redacts or denies. */
     fun readSetting(table: String, key: String): Reading<String?>
 
+    fun companionList(): Reading<String>
+
+    fun oemUnlockSwitch(): Reading<String?>
+
     fun selinuxMode(): Reading<String>
 
     /** `/proc/cmdline`: the boot parameters the bootloader passed, which apps can't read. */
@@ -42,6 +46,27 @@ internal class ShellRouter(
         shizuku.isReady -> shizuku
         root.isReady -> root
         else -> null
+    }
+
+    fun companionPackages(): Reading<Set<String>> {
+        val shell = if (shizuku.isReady) readCompanionPackages(shizuku) else null
+        if (shell is Reading.Value) return shell
+        if (root.isReady) return readCompanionPackages(root)
+        return shell ?: Reading.Unavailable("neither Shizuku nor root is connected", Source("Android companion-device service"))
+    }
+
+    private fun readCompanionPackages(shell: ShellAccess): Reading<Set<String>> = when (val read = shell.companionList()) {
+        is Reading.Value -> activeCompanionPackages(read.value)?.let { Reading.Value(it, read.source) }
+            ?: Reading.Unavailable("unrecognized companion association table", read.source)
+        is Reading.Unsupported -> read
+        is Reading.Unavailable -> Reading.Unavailable("companion association query failed", read.source)
+    }
+
+    fun oemUnlockSwitch(): Reading<String?> {
+        val shell = if (shizuku.isReady) shizuku.oemUnlockSwitch() else null
+        if (shell is Reading.Value && shell.value in setOf("0", "1")) return shell
+        if (root.isReady) return root.oemUnlockSwitch()
+        return shell ?: Reading.Unavailable("neither Shizuku nor root is connected", Source("getprop sys.oem_unlock_allowed"))
     }
 
     override fun selinuxMode(): Reading<String> =

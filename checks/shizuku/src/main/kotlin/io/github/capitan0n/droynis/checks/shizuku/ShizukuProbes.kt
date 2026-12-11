@@ -30,6 +30,7 @@ interface PrivilegedShell {
  * as the shell user or root.
  */
 interface ShizukuProbes {
+    fun companionPackages(): Reading<Set<String>>
     val settings: SystemSettings
     val packages: PackageInventory
     val shell: PrivilegedShell

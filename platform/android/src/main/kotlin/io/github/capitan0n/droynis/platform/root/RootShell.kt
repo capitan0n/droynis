@@ -428,6 +428,18 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
     }
 
+    override fun companionList(): Reading<String> {
+        val user = Process.myUid() / PER_USER_RANGE
+        return read("companion associations", "cmd companiondevice list $user") { exit, output, source ->
+            if (exit == 0) Reading.Value(output, source) else Reading.Unavailable("companion service unavailable", source)
+        }
+    }
+
+    override fun oemUnlockSwitch(): Reading<String?> =
+        read("getprop sys.oem_unlock_allowed", "getprop sys.oem_unlock_allowed") { exit, output, source ->
+            if (exit == 0) Reading.Value(output.trim().takeIf(String::isNotBlank), source) else failed(exit, output, source)
+        }
+
     override fun selinuxMode(): Reading<String> =
         read("getenforce", "getenforce") { exit, output, source ->
             if (exit == 0) Reading.Value(output.trim(), source) else failed(exit, output, source)
@@ -686,8 +698,8 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         val KEY = Regex("[a-z0-9_.-]{1,100}")
         /** Run as `dumpsys <command>`: fixed strings only, never text from elsewhere. */
         val DUMPSYS_SERVICES = setOf("appops", "trust", "usb", "wifi", "print", "notification --zen",
-            "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services",
-            "telephony.registry", "user")
+            "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services", "activity permissions",
+            "telephony.registry", "user", "supervision")
 
         /** Manager apps by package; a hidden (renamed) Magisk app is not among them. */
         val MANAGER_APPS = linkedMapOf(

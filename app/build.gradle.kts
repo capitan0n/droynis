@@ -47,6 +47,7 @@ fun javaString(text: String): String = buildString {
 android {
     androidResources {
         generateLocaleConfig = true
+        localeFilters += listOf("en", "zh-rTW")
     }
 
     namespace = "io.github.capitan0n.droynis"

@@ -4,13 +4,14 @@ import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.Check
 import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Evidence
+import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Outcome
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
-import io.github.capitan0n.droynis.core.evaluate
+import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -21,6 +22,7 @@ import kotlin.time.Duration.Companion.seconds
 class OemUnlockingCheck(
     private val properties: SystemProperties,
     private val attestation: AttestationProbe,
+    private val privilegedSwitch: (() -> Reading<String?>)? = null,
 ) : Check {
 
     override val spec = CheckSpec(
@@ -57,13 +59,17 @@ class OemUnlockingCheck(
                 evidence + proof,
             )
         }
-        return props.evaluate("System properties", evidence) {
-            when {
-                values[OEM_UNLOCK_ALLOWED] == "1" -> Outcome.fail("OEM unlocking is allowed", evidence)
-                values[OEM_UNLOCK_ALLOWED] == "0" -> Outcome.pass("OEM unlocking is off", evidence)
-                values[OEM_UNLOCK_SUPPORTED] == "0" -> Outcome.pass("This phone does not allow bootloader unlocking", evidence)
-                else -> Outcome.unknown("This phone does not let apps read the OEM unlocking switch", evidence)
-            }
+        val local = values[OEM_UNLOCK_ALLOWED]
+        val shell = if (local !in setOf("0", "1") && values[OEM_UNLOCK_SUPPORTED] != "0" &&
+            context.capabilities.has(Grant.SHIZUKU)
+        ) privilegedSwitch?.invoke() else null
+        val switch = (shell as? Reading.Value)?.value ?: local
+        val readings = evidence + listOfNotNull(shell?.toEvidence("OEM unlocking switch") { it ?: "not reported" })
+        return when {
+            switch == "1" -> Outcome.fail("OEM unlocking is allowed", readings)
+            switch == "0" -> Outcome.pass("OEM unlocking is off", readings)
+            values[OEM_UNLOCK_SUPPORTED] == "0" -> Outcome.pass("This phone does not allow bootloader unlocking", readings)
+            else -> Outcome.unknown("Could not read the OEM unlocking switch. Check Developer options.", readings)
         }
     }
 

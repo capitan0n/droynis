@@ -66,6 +66,8 @@
     <string name="verdict_attention">Needs attention</string>
     <string name="verdict_critical">Critical</string>
     <string name="verdict_unknown">Unknown</string>
+    <string name="verdict_manual_review">Manual review</string>
+    <string name="verdict_desc_manual_review">Open Settings to review this item. It does not affect the score.</string>
     <string name="verdict_not_available">Not available</string>
     <string name="verdict_pending">Checking…</string>
     <string name="verdict_short_attention">Attention</string>
@@ -115,7 +117,7 @@
     <string name="capped_note">Capped at 40 by a critical problem</string>
     <string name="capped_note_raw">Capped at 40 by a critical problem (%1$d without the cap)</string>
     <string name="muted_note">%1$d muted · not in the score</string>
-    <string name="stat_unverified">Unknown · N/A</string>
+    <string name="stat_unverified">Unverified</string>
     <string name="section_results">Results</string>
     <string name="section_categories">Categories</string>
     <string name="section_top_issues">Top issues</string>

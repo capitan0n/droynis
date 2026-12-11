@@ -31,7 +31,7 @@ class AppAccessChecksTest {
                 app("com.x8bit.bitwarden"),
                 app("com.google.android.gms", system = true),
                 app("com.google.android.googlequicksearchbox", system = true),
-                app("org.example.assistant", installer = null),
+                app("org.example.assistant", installer = "com.android.packageinstaller"),
                 app("org.osmand.plus"),
                 app("org.example.tracker", installer = "com.google.android.packageinstaller"),
             ),

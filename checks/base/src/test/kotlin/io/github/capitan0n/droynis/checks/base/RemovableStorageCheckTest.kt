@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 
-/** Unencrypted SD card or USB drive (INTG-1091). */
+/** Portable storage mounted (INTG-1091). */
 class RemovableStorageCheckTest {
 
     private fun check(vararg volumes: RemovableVolume) = RemovableStorageCheck(FakeStorage(removable = value(volumes.toList())))
@@ -30,15 +30,15 @@ class RemovableStorageCheckTest {
     }
 
     @Test
-    fun `a mounted portable card fails, read-only too`() = runTest {
+    fun `mounted volumes are inventoried with encryption unverified`() = runTest {
         val outcome = check(
             RemovableVolume("SanDisk SD card", RemovableVolume.MOUNTED),
             RemovableVolume("USB drive", RemovableVolume.MOUNTED_READ_ONLY),
         ).outcome()
 
-        assertEquals(Status.FAIL, outcome.status)
-        assertEquals("2 SD cards or USB drives are in use without encryption: SanDisk SD card and USB drive", outcome.summary)
-        assertEquals(listOf("mounted, not encrypted", "mounted read-only, not encrypted"), outcome.evidence.map { it.note })
+        assertEquals(Status.PASS, outcome.status)
+        assertEquals("Portable storage mounted: SanDisk SD card and USB drive. Encryption unverified.", outcome.summary)
+        assertEquals(listOf("mounted; encryption unverified", "mounted read-only; encryption unverified"), outcome.evidence.map { it.note })
     }
 
     @Test

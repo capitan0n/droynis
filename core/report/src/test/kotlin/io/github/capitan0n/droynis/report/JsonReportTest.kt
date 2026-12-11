@@ -140,6 +140,21 @@ class JsonReportTest {
     }
 
     @Test
+    fun `manual review is unscored and keeps the existing JSON status names`() {
+        val review = finding("ACCS-2021", Status.MANUAL_REVIEW, Severity.INFO, "Review in Settings", emptyList())
+        val index = HardeningIndex.of(listOf(review))
+        assertEquals(0, index.unknown)
+        assertEquals(1, index.manualReview)
+        assertEquals(null, index.score)
+        val root = MiniJson.parse(JsonReport.render(context, listOf(review), index, emptyList(), "test")) as Map<*, *>
+        val item = (root["findings"] as List<*>).single() as Map<*, *>
+        assertEquals("UNKNOWN", item["status"])
+        assertEquals("UNKNOWN", item["verdict"])
+        assertEquals(true, item["manualReview"])
+        assertEquals(1L, (root["verdicts"] as Map<*, *>)["UNKNOWN"])
+    }
+
+    @Test
     fun `output is stable and line-oriented for diffing`() {
         assertEquals(json, JsonReport.render(context, findings, HardeningIndex.of(findings), listOf(DeviceFact("model", "Model", "FP6")), "0.4.0"))
         assertTrue("\n    \"schemaVersion\"" !in json) // two-space indent at the top level

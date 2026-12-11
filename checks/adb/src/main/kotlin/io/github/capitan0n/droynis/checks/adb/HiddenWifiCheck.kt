@@ -8,12 +8,10 @@ import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Evidence
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Outcome
-import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
-import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -46,46 +44,33 @@ class HiddenWifiCheck(private val dumpsys: Dumpsys) : Check {
         failsWhen = "a saved Wi-Fi network is hidden, so the phone calls out its name when it looks for Wi-Fi",
     )
 
-    override suspend fun run(context: ScanContext): Outcome {
-        val dump = dumpsys.dump(WifiMacCheck.SERVICE)
-        if (dump !is Reading.Value) {
-            return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
-        }
-        val networks = when (val result = SavedNetworksDump.parse(dump.value, context.sdkInt)) {
-            is SavedNetworksDump.Result.Failed -> return Outcome.unknown(
-                "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
-                listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
-            )
-            is SavedNetworksDump.Result.Parsed -> result.networks
-        }
-        // Networks apps added for now are not the user's saved networks, as in OpenWifiCheck.
-        val saved = networks.filterNot { it.ephemeral }
+    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt) { saved, source ->
         val hidden = saved.filter { it.hidden == true }
         val unread = saved.count { it.hidden == null }
 
         val evidence = buildList {
-            add(Evidence("Saved Wi-Fi networks", saved.size.toString(), dump.source))
+            add(Evidence("Saved Wi-Fi networks", saved.size.toString(), source))
             add(
                 Evidence(
                     "Hidden",
                     hidden.size.toString(),
-                    dump.source,
+                    source,
                     note = if (unread > 0) "${count(unread, "network doesn't", "networks don't")} say" else null,
                 ),
             )
             // A network's name can say where you live, work or travel.
             hidden.forEach {
-                add(Evidence("Hidden network", it.ssid, dump.source, note = it.autojoinNote, personal = true))
+                add(Evidence("Hidden network", it.ssid, source, note = it.autojoinNote, personal = true))
             }
         }
         if (hidden.isNotEmpty()) {
             val n = hidden.size
-            return Outcome.fail(
+            return@checkSavedNetworks Outcome.fail(
                 "${count(n, "saved Wi-Fi network is", "saved Wi-Fi networks are")} hidden: ${hidden.map { it.ssid }.joinNames()}",
                 evidence,
             )
         }
-        return when {
+        when {
             saved.isEmpty() -> Outcome.pass("No saved Wi-Fi networks", evidence)
             unread > 0 -> Outcome.unknown(
                 "The Wi-Fi service doesn't say whether ${count(unread, "saved network is", "saved networks are")} hidden",

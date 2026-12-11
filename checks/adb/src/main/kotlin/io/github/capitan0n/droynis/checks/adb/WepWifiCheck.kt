@@ -8,12 +8,10 @@ import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Evidence
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Outcome
-import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
-import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -52,40 +50,27 @@ class WepWifiCheck(private val dumpsys: Dumpsys) : Check {
         failsWhen = "a saved Wi-Fi network uses WEP",
     )
 
-    override suspend fun run(context: ScanContext): Outcome {
-        val dump = dumpsys.dump(WifiMacCheck.SERVICE)
-        if (dump !is Reading.Value) {
-            return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
-        }
-        val networks = when (val result = SavedNetworksDump.parse(dump.value, context.sdkInt)) {
-            is SavedNetworksDump.Result.Failed -> return Outcome.unknown(
-                "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
-                listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
-            )
-            is SavedNetworksDump.Result.Parsed -> result.networks
-        }
-        // Networks apps added for now are not the user's saved networks, as in OpenWifiCheck.
-        val saved = networks.filterNot { it.ephemeral }
+    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt) { saved, source ->
         val wep = saved.filter { it.usesWep == true }
         val unread = saved.count { it.usesWep == null }
 
         val evidence = buildList {
-            add(Evidence("Saved Wi-Fi networks", saved.size.toString(), dump.source))
-            add(Evidence("Using WEP", wep.size.toString(), dump.source))
-            if (unread > 0) add(Evidence("WEP status unverified", unread.toString(), dump.source))
+            add(Evidence("Saved Wi-Fi networks", saved.size.toString(), source))
+            add(Evidence("Using WEP", wep.size.toString(), source))
+            if (unread > 0) add(Evidence("WEP status unverified", unread.toString(), source))
             // A network's name can say where you live, work or travel.
             wep.forEach {
-                add(Evidence("WEP network", it.ssid, dump.source, note = it.autojoinNote, personal = true))
+                add(Evidence("WEP network", it.ssid, source, note = it.autojoinNote, personal = true))
             }
         }
         if (wep.isNotEmpty()) {
             val n = wep.size
-            return Outcome.fail(
+            return@checkSavedNetworks Outcome.fail(
                 "${count(n, "saved Wi-Fi network uses", "saved Wi-Fi networks use")} WEP: ${wep.map { it.ssid }.joinNames()}",
                 evidence,
             )
         }
-        return when {
+        when {
             saved.isEmpty() -> Outcome.pass("No saved Wi-Fi networks", evidence)
             unread > 0 -> Outcome.unknown("Could not rule out WEP for ${count(unread, "saved Wi-Fi network")}", evidence)
             else -> Outcome.pass("No saved Wi-Fi network uses WEP", evidence)

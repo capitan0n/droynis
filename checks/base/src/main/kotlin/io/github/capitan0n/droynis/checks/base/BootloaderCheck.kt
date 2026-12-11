@@ -84,7 +84,7 @@ class BootloaderCheck(
                     Outcome.pass("The bootloader is locked (reported by boot properties, not hardware-attested)", evidence)
                 } else {
                     Outcome.unknown(
-                        "Boot properties say the bootloader is locked, but this phone is rooted, so they may be faked",
+                        "Boot properties report a locked bootloader. Root indicators make that reading uncertain",
                         evidence + rooted,
                     )
                 }

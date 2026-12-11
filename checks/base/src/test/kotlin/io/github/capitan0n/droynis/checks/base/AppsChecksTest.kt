@@ -33,7 +33,7 @@ class AppsChecksTest {
 
     @Test
     fun `a sideloaded app with accessibility is a warning`() = runTest {
-        val apps = FakePackages(value(listOf(app(talkback.packageName, system = true), app(tasker.packageName, installer = null))))
+        val apps = FakePackages(value(listOf(app(talkback.packageName, system = true), app(tasker.packageName, installer = "com.android.packageinstaller"))))
         val outcome = AccessibilityServicesCheck(FakeAccessibility(value(listOf(talkback, tasker))), apps).outcome()
 
         assertEquals(Status.FAIL, outcome.status)
@@ -77,7 +77,7 @@ class AppsChecksTest {
         // Samsung's Knox Guard comes with the phone: listed, not counted. A sideloaded admin is a warning.
         val knoxGuard = AdminApp(AppRef("com.samsung.android.kgclient", "Device Services"), isDeviceOwner = false, isProfileOwner = false)
         val locker = AdminApp(AppRef("org.example.locker", "Locker"), isDeviceOwner = false, isProfileOwner = false)
-        val apps = FakePackages(value(listOf(app(knoxGuard.app.packageName, system = true), app(locker.app.packageName, installer = null))))
+        val apps = FakePackages(value(listOf(app(knoxGuard.app.packageName, system = true), app(locker.app.packageName, installer = "com.android.packageinstaller"))))
         val preinstalled = DeviceAdminsCheck(FakePolicy(admins = value(listOf(knoxGuard))), apps).outcome()
         assertEquals(Status.PASS, preinstalled.status)
         assertEquals("came with the phone; not counted", preinstalled.evidence.single().note)
@@ -118,11 +118,25 @@ class AppsChecksTest {
         assertEquals(Status.PASS, stock.status)
         assertEquals("Only apps that came with the phone can read your notifications", stock.summary)
 
-        val withSpy = FakePackages(value(listOf(app("com.sec.android.app.launcher", system = true), app("org.example.spy", installer = null))))
+        val withSpy = FakePackages(value(listOf(app("com.sec.android.app.launcher", system = true), app("org.example.spy", installer = "com.android.packageinstaller"))))
         val outcome = NotificationAccessCheck(listeners, withSpy).outcome()
         assertEquals(Status.FAIL, outcome.status)
         assertEquals(Severity.WARNING, outcome.escalation)
         assertEquals("came with the phone; not counted", outcome.evidence.first().note)
+    }
+
+    @Test
+    fun `code exception evidence is limited to enabled listeners on Android 15 and later`() = runTest {
+        val listeners = FakeSettings(secure = mapOf("enabled_notification_listeners" to value("com.watch/.Listener")))
+        val queried = mutableListOf<String>()
+        val check = NotificationAccessCheck(listeners, FakePackages()) { packages ->
+            queried += packages
+            emptyList()
+        }
+        check.run(scanContext(sdk = 34))
+        assertTrue(queried.isEmpty())
+        check.run(scanContext(sdk = 35))
+        assertEquals(listOf("com.watch"), queried)
     }
 
     @Test
@@ -190,11 +204,13 @@ class AppsChecksTest {
         val outcome = UnknownSourceAppsCheck(FakePackages(value(apps))).outcome()
 
         assertEquals(Status.FAIL, outcome.status)
-        assertEquals("2 apps from outside an app store: com.example.apk and com.example.adb", outcome.summary)
+        assertEquals("1 app from outside an app store: com.example.apk", outcome.summary)
         // The app is the value, who installed it the note.
         val listed = outcome.evidence.filter { it.label == "From outside an app store" }
-        assertEquals(listOf("com.example.apk (com.example.apk)", "com.example.adb (com.example.adb)"), listed.map { it.value })
-        assertEquals("installed from a file or over adb", listed.last().note)
+        assertEquals("com.example.apk (com.example.apk)", listed.single().value)
+        val missing = outcome.evidence.single { it.label == "Installer unavailable" }
+        assertEquals("com.example.adb", missing.packageName)
+        assertEquals(Status.UNKNOWN, UnknownSourceAppsCheck(FakePackages(value(listOf(apps.last())))).status())
         assertEquals(Status.PASS, UnknownSourceAppsCheck(FakePackages(value(apps.take(3)))).status())
     }
 

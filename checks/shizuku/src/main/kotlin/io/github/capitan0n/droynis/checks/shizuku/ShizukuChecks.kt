@@ -15,6 +15,7 @@ fun shizukuChecks(probes: ShizukuProbes): List<Check> = listOf(
     LockScreenControlsCheck(probes.settings),
     // App security
     CredentialProvidersCheck(probes.settings, probes.packages),
+    CompanionAssociationsCheck(probes::companionPackages, probes.packages),
     // Privacy
     ClipboardAlertsCheck(probes.settings),
     // Network

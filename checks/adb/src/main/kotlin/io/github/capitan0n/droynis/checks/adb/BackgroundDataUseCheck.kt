@@ -30,7 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * User apps that read SMS, the call log or contacts, or received SMS, while the user wasn't using
  * them, from the same app-ops history as SUSP-5102. The default SMS and phone apps are left out
- * for what their role needs, unless they came from outside an app store.
+ * for what their role needs when they came with the phone or from a known app store.
  */
 class BackgroundDataUseCheck(
     private val dumpsys: Dumpsys,
@@ -46,8 +46,8 @@ class BackgroundDataUseCheck(
         explanation = "Lists apps you installed that read your SMS, call log or contacts, or received SMS, while " +
             "you weren't using them, in the last ${WINDOW.inWholeDays} days. Stalkerware sends these out in the " +
             "background; so do apps that sync messages to a computer, such as KDE Connect, so check that each one " +
-            "is expected. Your default SMS and phone apps are left out for what their role needs. Android keeps this " +
-            "record in its app-ops service, which only the ADB or Shizuku tier can read.",
+            "is expected. Default SMS and phone apps from a known store or the system are left out for what " +
+            "their role needs. Android keeps this record in its app-ops service, which only the ADB or Shizuku tier can read.",
         remediation = Remediation(
             text = "Open Settings › Apps › the app › Permissions and remove SMS, Call logs and Contacts from apps " +
                 "that don't need them. Uninstall apps you don't recognize.",
@@ -100,12 +100,10 @@ class BackgroundDataUseCheck(
         val smsApp = (defaults.smsApp() as? Reading.Value)?.value
         val phoneApp = (defaults.phoneApp() as? Reading.Value)?.value
 
-        // A role explains its data only for an app that didn't come from outside an app store:
-        // an SMS stealer asks to become the default SMS app.
-        fun explained(pkg: String, data: Data): Boolean {
-            if (originOf(pkg, apps) == AppOrigin.SIDELOADED) return false
-            return (pkg == smsApp && data in SMS_ROLE) || (pkg == phoneApp && data in PHONE_ROLE)
-        }
+        // Count role holders when their installer is outside a store or could not be verified.
+        fun explained(pkg: String, data: Data): Boolean =
+            ((pkg == smsApp && data in SMS_ROLE) || (pkg == phoneApp && data in PHONE_ROLE)) &&
+                originOf(pkg, apps) in setOf(AppOrigin.STORE, AppOrigin.PREINSTALLED)
 
         // Unknown packages (another user's apps, for example) count as user-installed: never hide them.
         val userHits = hits.filter { apps[it.packageName]?.isSystem != true }

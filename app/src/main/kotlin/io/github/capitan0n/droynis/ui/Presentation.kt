@@ -42,6 +42,11 @@ val Verdict.style: VerdictStyle
             MaterialTheme.colorScheme.surface,
             Icons.Rounded.QuestionMark,
         )
+        Verdict.MANUAL_REVIEW -> VerdictStyle(
+            MaterialTheme.colorScheme.outline,
+            MaterialTheme.colorScheme.surface,
+            Icons.Rounded.Remove,
+        )
         Verdict.NOT_AVAILABLE -> VerdictStyle(
             MaterialTheme.colorScheme.outlineVariant,
             MaterialTheme.colorScheme.onSurfaceVariant,
@@ -55,6 +60,7 @@ val Verdict.labelRes: Int
         Verdict.ATTENTION -> R.string.verdict_attention
         Verdict.CRITICAL -> R.string.verdict_critical
         Verdict.UNKNOWN -> R.string.verdict_unknown
+        Verdict.MANUAL_REVIEW -> R.string.verdict_manual_review
         Verdict.NOT_AVAILABLE -> R.string.verdict_not_available
     }
 
@@ -72,6 +78,7 @@ val Verdict.descriptionRes: Int
         Verdict.ATTENTION -> R.string.verdict_desc_attention
         Verdict.CRITICAL -> R.string.verdict_desc_critical
         Verdict.UNKNOWN -> R.string.verdict_desc_unknown
+        Verdict.MANUAL_REVIEW -> R.string.verdict_desc_manual_review
         Verdict.NOT_AVAILABLE -> R.string.verdict_desc_not_available
     }
 
@@ -160,4 +167,4 @@ val HardeningIndex.color: Color?
     }
 
 /** Order of verdicts in legends, filters and bars. */
-val VerdictDisplayOrder = listOf(Verdict.PASSED, Verdict.ATTENTION, Verdict.CRITICAL, Verdict.UNKNOWN, Verdict.NOT_AVAILABLE)
+val VerdictDisplayOrder = listOf(Verdict.PASSED, Verdict.ATTENTION, Verdict.CRITICAL, Verdict.UNKNOWN, Verdict.MANUAL_REVIEW, Verdict.NOT_AVAILABLE)

@@ -1,6 +1,6 @@
 package io.github.capitan0n.droynis.core
 
-enum class Status { PASS, FAIL, UNKNOWN, UNSUPPORTED }
+enum class Status { PASS, FAIL, UNKNOWN, UNSUPPORTED, MANUAL_REVIEW }
 
 /**
  * How a value was obtained.
@@ -77,6 +77,9 @@ data class Outcome(
 
         fun unknown(summary: String, evidence: List<Evidence> = emptyList()) =
             Outcome(Status.UNKNOWN, summary, evidence)
+
+        fun manualReview(summary: String, evidence: List<Evidence> = emptyList()) =
+            Outcome(Status.MANUAL_REVIEW, summary, evidence)
 
         fun unsupported(summary: String, evidence: List<Evidence> = emptyList()) =
             Outcome(Status.UNSUPPORTED, summary, evidence)

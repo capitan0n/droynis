@@ -46,6 +46,21 @@ internal class AndroidDevicePolicy(
 
     override fun activeAdmins(): Reading<List<AdminApp>> = admins.get(::readAdmins)
 
+    fun familyLinkProfileOwner(): Reading<Boolean> {
+        val source = Source("DevicePolicyManager.getActiveAdmins() and isProfileOwnerApp()")
+        val policy = context.getSystemService(DevicePolicyManager::class.java)
+            ?: return Reading.Unsupported("no DevicePolicyManager service", source)
+        return probe(source) {
+            val receivers = policy.activeAdmins.orEmpty().filter { it.packageName == FAMILY_LINK_OWNER.packageName }
+            if (FAMILY_LINK_OWNER !in receivers || !policy.isProfileOwnerApp(FAMILY_LINK_OWNER.packageName)) {
+                return@probe Reading.Value(false, source)
+            }
+            // The public owner query identifies the package. A second receiver makes it ambiguous.
+            if (receivers.size != 1) return@probe Reading.Unavailable("profile owner receiver could not be verified", source)
+            Reading.Value(true, source)
+        }
+    }
+
     /** Drops the admins kept for one scan. */
     fun clearCache() = admins.clear()
 
@@ -110,5 +125,11 @@ internal class AndroidDevicePolicy(
 
     private companion object {
         const val ANDROID_16 = 36
+
+        // The default supervision owner component used for Family Link on Google-enabled builds.
+        val FAMILY_LINK_OWNER = ComponentName(
+            "com.google.android.gms",
+            "com.google.android.gms.kids.account.receiver.ProfileOwnerReceiver",
+        )
     }
 }

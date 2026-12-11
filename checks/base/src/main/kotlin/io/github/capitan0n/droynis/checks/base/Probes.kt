@@ -1,5 +1,7 @@
 package io.github.capitan0n.droynis.checks.base
 
+import io.github.capitan0n.droynis.core.Evidence
+import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import java.time.Instant
 import java.time.LocalDate
@@ -642,11 +644,21 @@ data class RemovableVolume(
 
 /** Everything the base-tier checks read. Implemented by :platform-android. */
 interface BaseProbes {
+    fun privilegedOemUnlockSwitch(): Reading<String?>
+    /** Android 15+ trust exceptions for the enabled notification listeners. */
+    fun notificationCodeEvidence(listeners: List<String>): List<Evidence> = emptyList()
+
     /** Whether this profile may add users on this device. */
     fun canAddUsers(): Reading<Boolean>
 
     /** Whether the selected component is an available system spell-checking service. */
     fun isSpellCheckerAvailable(component: String): Reading<Boolean>
+
+    /** Whether the active profile owner is the known Family Link receiver. */
+    fun familyLinkProfileOwner(): Reading<Boolean>
+
+    /** Raw Android 16+ supervision service output, available only with [Grant.DUMP]. */
+    fun androidSupervisionDump(): Reading<String>
 
     val settings: SystemSettings
     val keyguard: Keyguard

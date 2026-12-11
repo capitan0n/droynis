@@ -17,7 +17,7 @@ class ManagedDeviceCheckTest {
 
     private val apps = listOf(
         app("com.example.mdm"),
-        app("org.example.monitor", installer = null),
+        app("org.example.monitor", installer = "com.android.packageinstaller"),
         app("com.google.android.apps.work.clouddpc", system = true),
         app("org.example.findphone"),
     )

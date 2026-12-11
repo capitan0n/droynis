@@ -36,4 +36,10 @@ interface IShellService {
 
     /** USB functions saved for screen unlock, independent of the current connection. */
     String usbDefault() = 7;
+
+    /** Companion associations for the requested Android user. */
+    String companionList(int userId) = 8;
+
+    /** Reads the fixed sys.oem_unlock_allowed property. */
+    String oemUnlockSwitch() = 9;
 }

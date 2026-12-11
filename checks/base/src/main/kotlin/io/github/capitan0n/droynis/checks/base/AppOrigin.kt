@@ -16,6 +16,9 @@ enum class AppOrigin(val note: String) {
     /** Installed from a file or over adb, with no store's review: what most Android malware needs. */
     SIDELOADED("installed from outside an app store"),
 
+    /** The installer of record is unavailable. This cannot establish sideloading. */
+    INSTALLER_UNKNOWN("installer unavailable"),
+
     /** Missing from the app list (another user's app, say): counted, never escalated. */
     UNKNOWN("not in the app list"),
 }
@@ -29,6 +32,7 @@ fun originOf(packageName: String, apps: Map<String, InstalledApp>?): AppOrigin {
     return when {
         app.isSystem -> AppOrigin.PREINSTALLED
         app.installer in UnknownSourceAppsCheck.OS_INSTALLERS && apps[app.installer]?.isSystem == true -> AppOrigin.PREINSTALLED
+        app.installer.isNullOrBlank() -> AppOrigin.INSTALLER_UNKNOWN
         // An app that only uses a store's name, without its key, installed it: not that store.
         UnknownSourceAppsCheck.isStoreInstaller(app.installer) && !StoreKeys.isImpostor(app.installer, apps) -> AppOrigin.STORE
         else -> AppOrigin.SIDELOADED

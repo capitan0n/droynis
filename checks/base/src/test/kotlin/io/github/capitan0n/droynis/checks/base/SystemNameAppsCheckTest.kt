@@ -12,7 +12,7 @@ import kotlinx.coroutines.test.runTest
 /** Apps using a built-in app's name (SUSP-5008). */
 class SystemNameAppsCheckTest {
 
-    private fun app(pkg: String, system: Boolean = false, installer: String? = null, enabled: Boolean = true) =
+    private fun app(pkg: String, system: Boolean = false, installer: String? = "com.android.packageinstaller", enabled: Boolean = true) =
         InstalledApp(pkg, isSystem = system, isDebuggable = false, installer = installer, targetSdk = 35, isEnabled = enabled)
 
     private val system = listOf(
@@ -61,6 +61,14 @@ class SystemNameAppsCheckTest {
         assertEquals("wx.ys", row.packageName)
         assertEquals(Trust.COUNTED, row.trust)
         assertEquals("2", outcome.evidence.single { it.label == "User apps inspected" }.value)
+    }
+
+    @Test
+    fun `a missing installer does not establish a sideloaded name match`() = runTest {
+        val missing = check(app("wx.ys", installer = null)).outcome()
+        assertEquals(Status.UNKNOWN, missing.status)
+        assertNull(missing.escalation)
+        assertEquals(Trust.NOT_COUNTED, missing.evidence.single { it.packageName == "wx.ys" }.trust)
     }
 
     @Test

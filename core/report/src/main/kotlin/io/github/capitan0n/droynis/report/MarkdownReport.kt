@@ -93,7 +93,7 @@ object MarkdownReport {
             val note = item.note?.let { " ($it)" }.orEmpty()
             appendLine("- ${item.label}: `$value`$note, via ${item.source}")
         }
-        if (verdict == Verdict.CRITICAL || verdict == Verdict.ATTENTION) {
+        if (verdict in setOf(Verdict.CRITICAL, Verdict.ATTENTION, Verdict.MANUAL_REVIEW)) {
             val command = finding.spec.remediation.command?.let { " `$it`" }.orEmpty()
             appendLine("- What to do: ${finding.spec.remediation.text}$command")
         }

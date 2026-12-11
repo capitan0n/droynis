@@ -82,8 +82,7 @@ class BiometricUnlockCheck(private val keyguard: Keyguard, private val biometric
                         Outcome.pass("The ${state.hardware.single().label} unlock set up is strong (Class 3)", evidence)
                     } else {
                         Outcome.unknown(
-                            "A strong (Class 3) biometric is set up; Android doesn't tell apps whether a weaker " +
-                                "one is set up too",
+                            "Strong biometric enrolled (Class 3). Additional weaker unlock methods could not be verified.",
                             evidence,
                         )
                     }

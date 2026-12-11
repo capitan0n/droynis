@@ -39,6 +39,14 @@ class ShellService : IShellService.Stub() {
         return value.takeUnless { it == "null" }
     }
 
+    override fun companionList(userId: Int): String {
+        require(userId >= 0) { "invalid user" }
+        return run(listOf("/system/bin/cmd", "companiondevice", "list", userId.toString()))
+    }
+
+    override fun oemUnlockSwitch(): String =
+        run(listOf("/system/bin/getprop", "sys.oem_unlock_allowed")).trim()
+
     override fun selinuxMode(): String = run(listOf(GETENFORCE)).trim()
 
     override fun telephony(): String = TelephonyReader.read()
@@ -165,9 +173,11 @@ class ShellService : IShellService.Stub() {
             "notification --zen" to listOf("notification", "--zen"),
             "tethering" to listOf("tethering"),
             "connectivity tethering" to listOf("connectivity", "tethering"),
+            "activity permissions" to listOf("activity", "permissions"),
             "activity services" to listOf("activity", "services"),
             "telephony.registry" to listOf("telephony.registry"),
             "user" to listOf("user"),
+            "supervision" to listOf("supervision"),
         )
 
         const val COMMAND_TIMEOUT_SECONDS = 10L

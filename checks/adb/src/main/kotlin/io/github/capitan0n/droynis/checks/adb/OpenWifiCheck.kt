@@ -14,6 +14,7 @@ import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
+import io.github.capitan0n.droynis.core.Source
 import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.seconds
 
@@ -247,6 +248,24 @@ object SavedNetworksDump {
     }
 }
 
+internal fun Dumpsys.checkSavedNetworks(
+    sdkInt: Int,
+    check: (List<SavedNetworksDump.SavedNetwork>, Source) -> Outcome,
+): Outcome {
+    val dump = dump(WifiMacCheck.SERVICE)
+    if (dump !is Reading.Value) {
+        return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
+    }
+    return when (val result = SavedNetworksDump.parse(dump.value, sdkInt)) {
+        is SavedNetworksDump.Result.Failed -> Outcome.unknown(
+            "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
+            listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
+        )
+        // Ephemeral networks were added by apps temporarily.
+        is SavedNetworksDump.Result.Parsed -> check(result.networks.filterNot { it.ephemeral }, dump.source)
+    }
+}
+
 class OpenWifiCheck(
     private val dumpsys: Dumpsys,
     private val policy: DevicePolicy,
@@ -274,19 +293,7 @@ class OpenWifiCheck(
         failsWhen = "a saved open, Enhanced Open or WEP network joins automatically",
     )
 
-    override suspend fun run(context: ScanContext): Outcome {
-        val dump = dumpsys.dump(WifiMacCheck.SERVICE)
-        if (dump !is Reading.Value) {
-            return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
-        }
-        val networks = when (val result = SavedNetworksDump.parse(dump.value, context.sdkInt)) {
-            is SavedNetworksDump.Result.Failed -> return Outcome.unknown(
-                "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
-                listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
-            )
-            is SavedNetworksDump.Result.Parsed -> result.networks
-        }
-        val saved = networks.filterNot { it.ephemeral }
+    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt) { saved, source ->
         val autojoining = saved.filter { it.insecure && it.autojoin == true }
         val unread = saved.count { it.autojoin != false && (!it.securityKnown || it.insecure && it.autojoin == null) }
         // Android 17 skips these while Advanced Protection is on; only a positive reading counts.
@@ -299,25 +306,25 @@ class OpenWifiCheck(
         val counted = autojoining - heldBack.toSet()
 
         val evidence = buildList {
-            add(Evidence("Saved Wi-Fi networks", saved.size.toString(), dump.source))
-            add(Evidence("Without a password or using WEP", saved.count { it.insecure }.toString(), dump.source))
-            if (unread > 0) add(Evidence("Auto-join risk unverified", unread.toString(), dump.source))
+            add(Evidence("Saved Wi-Fi networks", saved.size.toString(), source))
+            add(Evidence("Without a password or using WEP", saved.count { it.insecure }.toString(), source))
+            if (unread > 0) add(Evidence("Auto-join risk unverified", unread.toString(), source))
             protection?.let { add(it.toEvidence("Advanced Protection")) }
             // A network's name can say where you live, work or travel.
-            counted.forEach { add(Evidence("Joins automatically", it.ssid, dump.source, note = kind(it), personal = true)) }
+            counted.forEach { add(Evidence("Joins automatically", it.ssid, source, note = kind(it), personal = true)) }
             heldBack.forEach {
-                add(Evidence("Kept from joining by Advanced Protection", it.ssid, dump.source, note = kind(it), personal = true))
+                add(Evidence("Kept from joining by Advanced Protection", it.ssid, source, note = kind(it), personal = true))
             }
         }
         if (counted.isNotEmpty()) {
             val n = counted.size
-            return Outcome.fail(
+            return@checkSavedNetworks Outcome.fail(
                 "${count(n, "saved Wi-Fi network")} without a password ${if (n == 1) "joins" else "join"} " +
                     "automatically: ${counted.map { it.ssid }.joinNames()}",
                 evidence,
             )
         }
-        return when {
+        when {
             saved.isEmpty() -> Outcome.pass("No saved Wi-Fi networks", evidence)
             unread > 0 -> Outcome.unknown("Could not verify auto-connect or security for ${count(unread, "saved Wi-Fi network")}", evidence)
             saved.all { it.securityKnown && !it.insecure } -> Outcome.pass("Every saved Wi-Fi network needs a password", evidence)

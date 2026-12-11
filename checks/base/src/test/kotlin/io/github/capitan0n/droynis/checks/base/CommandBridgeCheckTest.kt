@@ -43,7 +43,7 @@ class CommandBridgeCheckTest {
                 app(termuxApi, 10200),
                 app(tasker, 10300, installer = "com.android.vending"),
                 app(automation, 10400, installer = "com.android.vending"),
-                app(stranger, 10500, installer = null),
+                app(stranger, 10500, installer = "com.android.packageinstaller"),
             ),
         ),
         labels,
@@ -109,7 +109,7 @@ class CommandBridgeCheckTest {
 
     @Test
     fun `an app that only borrows Termux's name still counts`() = runTest {
-        val packages = FakePackages(value(listOf(app(termux, 10200), app("com.termux.fake", 10600, installer = null))))
+        val packages = FakePackages(value(listOf(app(termux, 10200), app("com.termux.fake", 10600, installer = "com.android.packageinstaller"))))
         val outcome = check(value(mapOf("com.termux.fake" to setOf(runCommand))), packages).outcome()
 
         assertEquals(Status.FAIL, outcome.status)

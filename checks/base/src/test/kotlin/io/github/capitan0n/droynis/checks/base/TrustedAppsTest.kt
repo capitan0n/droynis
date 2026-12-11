@@ -69,7 +69,7 @@ class TrustedAppsTest {
 
     @Test
     fun `a trusted app from outside an app store raises nothing`() = runTest {
-        val sideloaded = listOf(app(watch, installer = null), app(tasker, installer = null))
+        val sideloaded = listOf(app(watch, installer = "com.android.packageinstaller"), app(tasker, installer = "com.android.packageinstaller"))
         val check = notificationAccess("$watch/.L:$tasker/.L", sideloaded)
 
         assertEquals(Severity.WARNING, check.outcomeTrusting().escalation)
@@ -95,7 +95,7 @@ class TrustedAppsTest {
 
     @Test
     fun `apps you install and apps you trust`() = runTest {
-        val sideloaded = UnknownSourceAppsCheck(FakePackages(value(listOf(app(watch, installer = null))), labels))
+        val sideloaded = UnknownSourceAppsCheck(FakePackages(value(listOf(app(watch, installer = "com.android.packageinstaller"))), labels))
         assertEquals(Status.FAIL, sideloaded.outcomeTrusting().status)
         assertEquals(
             "Only apps you trust come from outside an app store: Gadgetbridge",

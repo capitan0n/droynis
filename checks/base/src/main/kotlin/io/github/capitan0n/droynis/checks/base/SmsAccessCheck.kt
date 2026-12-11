@@ -29,7 +29,8 @@ class SmsAccessCheck(
             "protected by them; SMS-stealing apps are among the most common Android malware. The call log " +
             "shows who you talk to. Your SMS and phone apps need these permissions and apps that came " +
             "with the phone are listed but don't count; any other app deserves a look, and one installed " +
-            "from outside an app store is a warning, your SMS or phone app included.",
+            "from outside an app store is a warning, your SMS or phone app included. A default app with an " +
+            "unavailable installer is listed for review at notice severity.",
         remediation = Remediation(
             text = "Open Settings › Privacy › Permission manager › SMS and Call logs (or Settings › Apps › the " +
                 "app › Permissions) and set them to \"Don't allow\" for apps that don't need them. Uninstall " +
@@ -37,8 +38,8 @@ class SmsAccessCheck(
             settingsActions = listOf(SettingsActions.PRIVACY, SettingsActions.APPS),
         ),
         timeout = 15.seconds,
-        failsWhen = "an app other than your SMS and phone apps, or one of those installed from outside an " +
-            "app store, can read SMS or the call log (a warning when it came from outside an app store)",
+        failsWhen = "a user app can read SMS or the call log without a trusted default role (a warning when " +
+            "it came from outside an app store)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -62,7 +63,7 @@ class SmsAccessCheck(
         // anyway: holding the role is how an SMS stealer gets every login code.
         fun explained(pkg: String, permission: String) =
             ((pkg == smsApp && permission in SMS) || (pkg == phoneApp && permission in CALL_LOG)) &&
-                originOf(pkg, inventory) != AppOrigin.SIDELOADED
+                originOf(pkg, inventory) in setOf(AppOrigin.STORE, AppOrigin.PREINSTALLED)
         val unexplained = granted.value.mapValues { (pkg, held) ->
             held.filterNot { explained(pkg, it) }.toSet()
         }.filterValues { it.isNotEmpty() }

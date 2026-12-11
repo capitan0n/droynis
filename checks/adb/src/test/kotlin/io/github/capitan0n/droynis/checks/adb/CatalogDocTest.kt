@@ -104,7 +104,7 @@ object CatalogDoc {
         appendLine()
         appendLine("${specs.size} checks. Each one's full explanation and fix are in the app: tap the check.")
         appendLine()
-        appendLine("- A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.")
+        appendLine("- A check passes only on a value it read. Unverified results are marked Unknown, Not available, or Manual review.")
         appendLine("- A failure weighs by severity ($weights); any critical failure caps the score at ${HardeningIndex.CRITICAL_CAP}.")
         appendLine("- Higher tiers need setup ([README](../README.md#tiers)) and also run every check of the tiers before them.")
         appendLine()

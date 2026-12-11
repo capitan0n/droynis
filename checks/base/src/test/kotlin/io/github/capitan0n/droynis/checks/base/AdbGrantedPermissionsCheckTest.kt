@@ -73,7 +73,7 @@ class AdbGrantedPermissionsCheckTest {
         assertEquals("WRITE_SECURE_SETTINGS: change secure settings; from an app store", tasks.note)
         assertEquals(Trust.COUNTED, tasks.trust)
         assertEquals(
-            "READ_LOGS: read the system log, DUMP: read system service dumps; installed from outside an app store",
+            "READ_LOGS: read the system log, DUMP: read system service dumps; installer unavailable",
             outcome.evidence.single { it.packageName == logcat }.note,
         )
     }

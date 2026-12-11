@@ -27,7 +27,8 @@ class RootAccessCheck(
         severity = Severity.CRITICAL,
         explanation = "Root lets any app you approve read every other app's data, log what you type and " +
             "hide itself from the system. It also switches off much of Android's app sandbox. Root can be " +
-            "hidden, so a clean result means no signs were found, not that the phone cannot be rooted.",
+            "hidden, so a clean result means no signs were found. A root manager or hooking app can be installed " +
+            "on a phone without active root; Droynis reports these apps as unconfirmed evidence.",
         remediation = Remediation(
             text = "If you did not root this phone yourself, back up your data and reinstall the official " +
                 "firmware. If you did, remove the root manager when you no longer need it and grant root only " +
@@ -35,8 +36,7 @@ class RootAccessCheck(
             settingsActions = listOf(SettingsActions.APPS),
         ),
         timeout = 15.seconds,
-        failsWhen = "an su binary, a root manager (Magisk, KernelSU, APatch…) or Xposed/LSPosed is found, or " +
-            "Droynis itself was given a root shell",
+        failsWhen = "an su binary is found or Droynis was given a root shell",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -55,9 +55,14 @@ class RootAccessCheck(
             rootApps.forEach { add(rootAppEvidence(it.packageName, packages, apps.source)) }
         }
         val signs = listOfNotNull("Droynis was given a root shell".takeIf { ownShell }) +
-            found.map { "su at $it" } + rootApps.map { "${packages.label(it.packageName)} installed" }
+            found.map { "su at $it" }
         return when {
             signs.isNotEmpty() -> Outcome.fail("Signs of root: ${signs.joinNames()}", evidence)
+            rootApps.isNotEmpty() -> Outcome.unknown(
+                "Root or hooking app installed; active root is unconfirmed: " +
+                    rootApps.map { packages.label(it.packageName) }.joinNames(),
+                evidence,
+            )
             suFiles is Reading.Value && apps is Reading.Value -> Outcome.pass("No signs of root were found", evidence)
             else -> Outcome.unknown("Not every root indicator could be read", evidence)
         }
@@ -101,7 +106,7 @@ class RootAccessCheck(
         )
 
         /**
-         * Evidence of each sign of root this check fails on: su binaries, then root or hooking apps.
+         * Evidence of su binaries and installed root or hooking apps.
          * Empty when none was found or the indicators could not be read.
          */
         fun signsOfRoot(files: FileProbe, packages: PackageInventory): List<Evidence> {
