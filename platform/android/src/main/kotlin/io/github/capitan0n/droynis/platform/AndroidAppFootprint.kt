@@ -41,12 +41,16 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
     fun clearCache() = cache.clear()
 
     private fun read(): Reading<List<AppFootprint>> {
-        val source = Source("PackageManager.getInstalledPackages(), queryIntentActivities(MAIN, LAUNCHER)")
+        val source = Source("PackageManager.getInstalledPackages(), queryIntentActivities(MAIN, LAUNCHER), " +
+            "queryBroadcastReceivers(BOOT_COMPLETED, LOCKED_BOOT_COMPLETED)")
         return probe(source) {
             // Every launcher entry, disabled ones included, and the ones the app drawer shows now.
             val declared = launcherActivities(PackageManager.MATCH_DISABLED_COMPONENTS).groupBy { it.activityInfo.packageName }
             val shown = launcherActivities(0).mapTo(HashSet()) { it.component() }
-            val atBoot = BOOT_ACTIONS.flatMapTo(HashSet()) { action -> receivers(action).map { it.activityInfo.packageName } }
+            val atBoot = receivers(Intent.ACTION_BOOT_COMPLETED).mapTo(HashSet()) { it.activityInfo.packageName }
+            val beforeUnlock = receivers(Intent.ACTION_LOCKED_BOOT_COMPLETED)
+                .filter { it.activityInfo.directBootAware }
+                .mapTo(HashSet()) { it.activityInfo.packageName }
             // Android binds an accessibility service only when it requires this permission.
             val accessibility = services(ACCESSIBILITY_SERVICE)
                 .filter { it.serviceInfo?.permission == BIND_ACCESSIBILITY_SERVICE }
@@ -60,7 +64,9 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
                     packageName = info.packageName,
                     appLabel = packageManager.getApplicationLabel(app).toString(),
                     launcherEntries = declared[info.packageName].orEmpty().map { entry(it, it.component() in shown) },
-                    startsAtBoot = info.packageName in atBoot && RECEIVE_BOOT_COMPLETED in requested,
+                    startsAtBoot = RECEIVE_BOOT_COMPLETED in requested &&
+                        (info.packageName in atBoot || info.packageName in beforeUnlock),
+                    startsBeforeUnlock = RECEIVE_BOOT_COMPLETED in requested && info.packageName in beforeUnlock,
                     requested = requested intersect AppFootprintProbe.WATCHED,
                     accessibilityService = info.packageName in accessibility,
                     signerSubjects = signers(info).mapNotNull(::subject),
@@ -196,9 +202,6 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
         @SuppressLint("PackageManagerGetSignatures")
         val PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-
-        /** Both start an app's receivers after a reboot; LOCKED_BOOT_COMPLETED before the first unlock. */
-        val BOOT_ACTIONS = listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED)
 
         /** Set with `setComponentEnabledSetting`: by the app itself, or by a tool with its rights. */
         val TURNED_OFF = setOf(

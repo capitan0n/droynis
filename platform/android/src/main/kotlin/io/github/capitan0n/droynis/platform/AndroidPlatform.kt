@@ -81,6 +81,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val build: BuildInfo = AndroidBuildInfo
     private val androidPackages = AndroidPackages(app, signersOf = StoreKeys.PACKAGES)
     override val packages: PackageInventory = androidPackages
+    override fun hasBroadAppQuery(packageName: String) = app.packageManager.broadAppQuery(packageName)
     private val devicePolicy = AndroidDevicePolicy(app, packages::label)
     override val policy: DevicePolicy = devicePolicy
     override fun familyLinkProfileOwner(): Reading<Boolean> = devicePolicy.familyLinkProfileOwner()

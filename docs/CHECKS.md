@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-136 checks. Each one's full explanation and fix are in the app: tap the check.
+139 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read. Unverified results are marked Unknown, Not available, or Manual review.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -14,10 +14,10 @@
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
 | [Access control](#access-control) | 19 | 2 | 2 | 3 | 26 |
 | [App security](#app-security) | 20 | 9 | 2 | 5 | 36 |
-| [Privacy](#privacy) | 6 | 4 | 1 | – | 11 |
+| [Privacy](#privacy) | 9 | 4 | 1 | – | 14 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 8 | 3 | 2 | 26 |
-| **All** | 83 | 28 | 10 | 15 | 136 |
+| **All** | 86 | 28 | 10 | 15 | 139 |
 
 ## Device integrity
 
@@ -129,6 +129,9 @@
 | APPS-4023 | Apps that request the Advertising ID | Base | Info | an app declares the Advertising ID permission (information only) |
 | APPS-4024 | Advertising ID settings | Base | Info | never (manual review of the Advertising ID in Settings) |
 | APPS-4026 | Apps with photo library permissions | Base | Info | never (reports photo read grants and original-location permission) |
+| APPS-4027 | Apps requesting broad visibility of installed apps (Android 11+) | Base | Info | never (lists QUERY_ALL_PACKAGES and broad MAIN queries in user apps) |
+| APPS-4028 | Apps requesting high-rate motion sensor access (Android 12+) | Base | Info | never (lists requests for high sampling rates on motion and position sensors) |
+| APPS-4029 | Older apps with local network access (Android 17+) | Base | Info | never (lists user apps targeting API 36 or lower with Internet and local network grants) |
 | APPS-4103 | Apps with access to all files (Android 11+) | ADB | Notice | a user app has all files access |
 | APPS-4107 | Apps that can manage your media (Android 12+) | ADB | Info | a user app may change or delete media without asking (information only) |
 | APPS-4113 | Camera and microphone privacy switches (Android 12+) | ADB | Info | never (reports the camera and microphone privacy switches) |

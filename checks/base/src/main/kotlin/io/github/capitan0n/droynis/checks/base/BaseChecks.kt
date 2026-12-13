@@ -65,6 +65,9 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     // Privacy
     NotificationAccessCheck(probes.settings, probes.packages, probes::notificationCodeEvidence),
     PhotoMetadataCheck(probes.permissions, probes.packages),
+    AppVisibilityCheck(probes.permissions, probes.packages, probes::hasBroadAppQuery),
+    HighRateSensorsCheck(probes.permissions, probes.packages),
+    LocalNetworkCheck(probes.permissions, probes.packages),
     SmsAccessCheck(probes.permissions, probes.defaultApps, probes.packages),
     BackgroundLocationCheck(probes.permissions, probes.packages),
     AdvertisingIdAppsCheck(probes.permissions, probes.packages),

@@ -1,6 +1,7 @@
 package io.github.capitan0n.droynis.platform
 
 import android.os.Build
+import android.util.Xml
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.capitan0n.droynis.checks.adb.AppOpsDump
@@ -33,6 +34,30 @@ class AndroidPlatformTest {
 
     @After
     fun close() = platform.close()
+
+    @Test
+    fun appVisibilityReadsCompiledBaseManifest() {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        assertValue(platform.hasBroadAppQuery(target.packageName))
+    }
+
+    @Test
+    fun broadQueriesAreSeparateFromLauncherEntriesAndNarrowIntegrations() {
+        val main = """<action android:name="android.intent.action.MAIN"/>"""
+        val launcher = """<category android:name="android.intent.category.LAUNCHER"/>"""
+        fun matches(body: String): Boolean {
+            val xml = Xml.newPullParser()
+            xml.setInput("""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="test.app">$body</manifest>""".reader())
+            return xml.hasBroadAppQuery("test.app")
+        }
+        assertTrue(matches("<queries><intent>$main</intent></queries>"))
+        assertTrue(matches("<queries><intent>$launcher$main</intent></queries>"))
+        assertFalse(matches("<application><activity><intent-filter>$main$launcher</intent-filter></activity></application>"))
+        assertFalse(matches("""<queries><package android:name="other.app"/></queries>"""))
+        assertFalse(matches("""<queries><intent>$main<data android:scheme="test"/></intent></queries>"""))
+        assertFalse(matches("""<queries><intent>$main<category android:name="specific.app"/></intent></queries>"""))
+        assertFalse(matches("""<queries><intent><action android:name="android.intent.action.VIEW"/></intent></queries>"""))
+    }
 
     @Test
     fun probesReadRealValues() {

@@ -44,6 +44,7 @@ class ReportArchiveTest {
         val baseline = capture("Daily driver")
         val archivedJson = baseline.exportJson()
         assertTrue("\"schema\": \"droynis-report\"" in archivedJson)
+        assertTrue("\"schemaVersion\": 2" in archivedJson)
         assertTrue("\"personalDetails\": \"hidden\"" in archivedJson)
         assertTrue("\"startedAt\": \"2026-12-01T10:00:00.000Z\"" in archivedJson)
         assertTrue("Wi-Fi network" in archivedJson)
@@ -51,6 +52,14 @@ class ReportArchiveTest {
         assertEquals(archivedJson, baseline.copy(name = "Renamed").exportJson())
         assertTrue(baseline.exportFileName().startsWith("droynis-Daily-driver-"))
         assertTrue(baseline.exportFileName().endsWith(".json"))
+    }
+
+    @Test
+    fun archivedVersionOneReportStillExportsAsSaved() {
+        val legacyJson = """{"schema":"droynis-report","schemaVersion":1,"findings":[]}""" + "\n"
+        val baseline = capture("Old scan").copy(reportJson = legacyJson)
+
+        assertEquals(legacyJson, baseline.exportJson())
     }
 
     private fun capture(name: String): ReportBaseline {

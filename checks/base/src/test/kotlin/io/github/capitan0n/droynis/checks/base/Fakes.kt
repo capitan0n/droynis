@@ -253,6 +253,7 @@ class FakeProbes(
     override fun privilegedOemUnlockSwitch() = value(null)
     override fun canAddUsers() = value(false)
     override fun isSpellCheckerAvailable(component: String) = value(false)
+    override fun hasBroadAppQuery(packageName: String) = value(false)
     override fun familyLinkProfileOwner() = value(false)
     override fun androidSupervisionDump() = unavailable("supervision service unavailable")
 }

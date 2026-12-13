@@ -30,6 +30,21 @@ The APK has no `INTERNET` permission. Scans run on the phone. When you share a r
 names and trusted computers. App names, the phone model and the Android version remain
 visible so the recipient can interpret the findings.
 
+New JSON reports use schema `droynis-report` version 2. Fix instructions previously stored
+as `remediation` and `remediationCommand` are available in the app and Markdown report.
+
+| Omitted field | Meaning in version 2 |
+| --- | --- |
+| Finding `muted` | `false` |
+| Finding `declaredSeverity` | Same as `severity` |
+| Finding `evidence` | Empty list |
+| Evidence `grant`, `note`, `trust` | `null` |
+| Evidence `personal` | `false` |
+
+An unreadable evidence value is written as `"value": null`. Manual reviews use `UNKNOWN`
+for status and verdict and set `manualReview` to `true`. Saved reports export in their
+original format.
+
 ## Code layout
 
 - [platform/android](../platform/android) reads Android APIs and implements the Shizuku and root services.

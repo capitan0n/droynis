@@ -500,6 +500,8 @@ data class AppFootprint(
      * or show an icon, so the checks about hiding leave it out; the debug/test signing-key check still reads it.
      */
     val enabled: Boolean = true,
+    /** An enabled Direct Boot receiver for LOCKED_BOOT_COMPLETED with boot permission. */
+    val startsBeforeUnlock: Boolean = false,
 )
 
 interface AppFootprintProbe {
@@ -644,6 +646,9 @@ data class RemovableVolume(
 
 /** Everything the base-tier checks read. Implemented by :platform-android. */
 interface BaseProbes {
+    /** A broad MAIN or launcher intent in the base APK's queries element. */
+    fun hasBroadAppQuery(packageName: String): Reading<Boolean>
+
     fun privilegedOemUnlockSwitch(): Reading<String?>
     /** Android 15+ trust exceptions for the enabled notification listeners. */
     fun notificationCodeEvidence(listeners: List<String>): List<Evidence> = emptyList()

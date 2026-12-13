@@ -35,6 +35,7 @@ class HiddenAutostartCheck(
             "does: it starts with the phone, keeps a service running and pops up over other apps. Droynis lists " +
             "apps without a visible app drawer icon that declare one of these: starting when the phone starts, " +
             "foreground services, drawing over other apps, full-screen pop-ups, or skipping battery limits. " +
+            "A Direct Boot receiver can run before the first unlock after a restart. " +
             "Add-ons such as plugins often have no icon of their own; from an app store they are listed, not counted.",
         remediation = Remediation(
             text = "Uninstall apps listed here that you don't recognize. For an add-on you use, check that the app " +
@@ -82,6 +83,7 @@ class HiddenAutostartCheck(
 
     internal enum class Trait(val note: String) {
         BOOT("starts when the phone starts"),
+        DIRECT_BOOT("can start before the first unlock after a restart (LOCKED_BOOT_COMPLETED)"),
         FOREGROUND("can run foreground services"),
         OVERLAY("asks to draw over other apps"),
         FULL_SCREEN("requests full-screen pop-ups"),
@@ -93,7 +95,10 @@ class HiddenAutostartCheck(
         const val EXEMPT = "skips battery limits"
 
         fun traits(footprint: AppFootprint): List<Trait> = buildList {
-            if (footprint.startsAtBoot) add(Trait.BOOT)
+            when {
+                footprint.startsBeforeUnlock -> add(Trait.DIRECT_BOOT)
+                footprint.startsAtBoot -> add(Trait.BOOT)
+            }
             if (FOREGROUND_SERVICE in footprint.requested) add(Trait.FOREGROUND)
             if (SYSTEM_ALERT_WINDOW in footprint.requested) add(Trait.OVERLAY)
             if (USE_FULL_SCREEN_INTENT in footprint.requested) add(Trait.FULL_SCREEN)
