@@ -49,6 +49,10 @@ The APK has no `INTERNET` permission. Scans run on the phone. When you share a r
 names and trusted computers. App names, the phone model and the Android version remain
 visible so the recipient can interpret the findings.
 
+If you allow Nearby devices in Droynis's App info on Android 12 or later, NETW-3109 can read the
+current GATT peer count when the Bluetooth diagnostics omit it. Scans never prompt for this
+permission. Bluetooth accessory names and addresses are omitted from evidence and reports.
+
 Local comparison snapshots store the status, severity and keyed hashes of counted package names
 for each failed check. The HMAC key is random per installation. Neither keys nor tokens appear in
 exports. A new package in a check that already fails counts as a regression even at the same

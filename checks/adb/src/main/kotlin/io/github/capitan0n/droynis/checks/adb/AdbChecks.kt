@@ -25,6 +25,8 @@ fun adbChecks(probes: AdbProbes): List<Check> = (
         FullScreenAlertsCheck(probes.dumpsys, probes.packages, probes.permissions) +
         DoNotDisturbAccessCheck(probes.dumpsys, probes.packages) +
         SensorPrivacyCheck(probes.dumpsys, probes::supportedPrivacySensors) +
+        MotionSensorListenersCheck(probes.dumpsys, probes.packages) +
+        BluetoothDevicesCheck(probes.dumpsys, probes::connectedGattPeers) +
         CallForwardingCheck(probes.dumpsys, probes.cellular) +
         HiddenBackgroundCheck(probes.dumpsys, probes.footprints, probes.packages) +
         BackgroundDataUseCheck(probes.dumpsys, probes.packages, probes.defaultApps) +

@@ -88,7 +88,9 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val accessibility: AccessibilityProbe = AndroidAccessibility(app, packages::label)
     override val network: NetworkProbe = AndroidNetwork(app)
     override val certificates: CertificateStore = AndroidCertificates
-    override val radios: RadioProbe = AndroidRadios(app)
+    private val androidRadios = AndroidRadios(app)
+    override val radios: RadioProbe = androidRadios
+    override fun connectedGattPeers(): Reading<Int> = androidRadios.connectedGattPeers()
     override val inputMethods: InputMethodProbe = AndroidInputMethods(app, packages::label)
     override val autofill: AutofillProbe = AndroidAutofill(app)
     override val properties: SystemProperties = AndroidSystemProperties

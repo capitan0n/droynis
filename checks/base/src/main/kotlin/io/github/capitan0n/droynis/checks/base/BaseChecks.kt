@@ -68,6 +68,7 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     AppVisibilityCheck(probes.permissions, probes.packages, probes::hasBroadAppQuery),
     HighRateSensorsCheck(probes.permissions, probes.packages),
     LocalNetworkCheck(probes.permissions, probes.packages),
+    LinkToWindowsCheck(probes.packages, probes.settings),
     SmsAccessCheck(probes.permissions, probes.defaultApps, probes.packages),
     BackgroundLocationCheck(probes.permissions, probes.packages),
     AdvertisingIdAppsCheck(probes.permissions, probes.packages),
