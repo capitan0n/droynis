@@ -25,27 +25,17 @@ checks and their failure conditions.
 
 ## Apps to review
 
-Each app appears once. Risky configuration groups combinations of permissions and settings.
-Suspicious behavior highlights combinations involving concealment, installation, impersonation
-or recorded activity. Both groups are review prompts. Neither diagnoses an infection.
-
-Known malware matches is a separate, optional check against a file you select. Use a trusted
-local UTF-8 text file up to 2 MiB with one 64-digit hexadecimal SHA-256 per line. Blank lines
-and lines starting with `#` are ignored. Invalid entries reject the whole list. Droynis cannot
-authenticate the file. A match means the bytes of a base APK match an entry in that file.
-
-The comparison covers readable user-installed base APKs in the current profile, including
-trusted apps, excluding Droynis and system apps. It skips split APKs and private app data.
-An update or a different build can change a hash. Unreadable APKs are counted separately.
-Droynis keeps no file permission or copy of the list. Results remain in memory until cleared,
-the next full foreground scan or the end of the session. They never affect the score, automatic
-scans or exports. SUSP-5007 remains inactive.
+Each app appears once and can carry both labels. **Risky** highlights permissions, settings and
+other findings worth reviewing. **Suspicious** highlights combinations involving concealment,
+installation, impersonation or recorded activity. Both labels prompt a review, and legitimate apps
+can qualify. The filters show all apps or only apps with the selected label.
 
 Tap **Trust app** in Apps to review, or expand **Manage app trust** under Checks → Suspicious apps.
 The category lists each eligible package once alongside its visible check IDs, even when only
-one check flags it. App labels can be identical, so verify the package name. Trust applies
+one check flags it. A single check's label reflects whether it describes access or configuration,
+or reports behavior. App labels can be identical, so verify the package name. Trust applies
 across checks that support it. You can reverse it in **Trusted apps** or from the category.
-SUSP-5004 also honors trust in the installer of a package. A manual hash comparison still includes trusted apps.
+SUSP-5004 also honors trust in the installer of a package.
 
 Trust exceptions store the package name and the current set of signing certificate SHA-256
 fingerprints. Android-verified signing history supports rotation for a single signer. Multiple

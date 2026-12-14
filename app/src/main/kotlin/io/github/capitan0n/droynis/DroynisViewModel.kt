@@ -8,8 +8,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.capitan0n.droynis.checks.base.DeviceSummary
 import io.github.capitan0n.droynis.checks.base.NetworkSnapshot
-import io.github.capitan0n.droynis.core.ApkComparison
-import io.github.capitan0n.droynis.core.ApkHashes
 import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Finding
 import io.github.capitan0n.droynis.core.Grant
@@ -24,7 +22,6 @@ import io.github.capitan0n.droynis.history.ReportSnapshot
 import io.github.capitan0n.droynis.history.exportFileName
 import io.github.capitan0n.droynis.history.exportJson
 import io.github.capitan0n.droynis.platform.PermissionOverview
-import io.github.capitan0n.droynis.platform.installedBaseApks
 import io.github.capitan0n.droynis.platform.root.RootState
 import io.github.capitan0n.droynis.platform.root.RootStatus
 import io.github.capitan0n.droynis.platform.shizuku.ShizukuState
@@ -79,7 +76,6 @@ enum class ReportFormat(val extension: String, val mimeType: String) {
 
 data class UiState(
     val scanning: Boolean = false,
-    val apkComparison: ApkComparison = ApkComparison.NotRun,
     val total: Int = 0,
     /** Results by check id: the scan in progress, or the last one once [scanning] is false. */
     val findings: Map<String, Finding> = emptyMap(),
@@ -200,7 +196,6 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private var scanJob: Job? = null
-    private var comparisonJob: Job? = null
     private var initialScanStarted = false
 
     /** Whether Droynis already scanned again for the Shizuku that runs now. */
@@ -260,41 +255,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         SharedPlatform.release(platform)
     }
 
-    /** Optional local file. No persisted URI permission, indicator list, report field or score change. */
-    fun compareApks(uri: Uri) {
-        if (_state.value.scanning || _state.value.result == null) return
-        clearApkComparison()
-        val app = getApplication<Application>()
-        _state.update { it.copy(apkComparison = ApkComparison.Running(0, 0)) }
-        comparisonJob = viewModelScope.launch {
-            val result = try {
-                withContext(Dispatchers.IO) {
-                    if (uri.scheme != ContentResolver.SCHEME_CONTENT) return@withContext ApkComparison.Unavailable
-                    val input = app.contentResolver.openInputStream(uri) ?: return@withContext ApkComparison.Unavailable
-                    val hashes = input.use { ApkHashes.read(it) } ?: return@withContext ApkComparison.InvalidList
-                    hashes.compare(installedBaseApks(app)) { done, total ->
-                        withContext(Dispatchers.Main.immediate) {
-                            _state.update { it.copy(apkComparison = ApkComparison.Running(done, total)) }
-                        }
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                ApkComparison.Unavailable
-            }
-            _state.update { it.copy(apkComparison = result) }
-        }
-    }
-
-    fun clearApkComparison() {
-        comparisonJob?.cancel()
-        comparisonJob = null
-        _state.update { it.copy(apkComparison = ApkComparison.NotRun) }
-    }
-
     fun scan(rememberForReports: Boolean = false) {
-        clearApkComparison()
         val previous = scanJob
         previous?.cancel()
         // Off the main thread from start to end: when the app opens, the main thread is busy drawing

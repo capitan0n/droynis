@@ -98,7 +98,6 @@ import io.github.capitan0n.droynis.AppIcon
 import io.github.capitan0n.droynis.R
 import io.github.capitan0n.droynis.ReportFormat
 import io.github.capitan0n.droynis.UiState
-import io.github.capitan0n.droynis.core.ApkComparison
 import io.github.capitan0n.droynis.core.Capabilities
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.CheckSpec
@@ -118,8 +117,6 @@ import kotlinx.coroutines.flow.Flow
 @Stable
 interface AppActions {
     fun scan()
-    fun compareApks()
-    fun clearApkComparison()
     fun refreshTools()
     fun setThemeMode(mode: ThemeMode)
     fun setAccent(accent: ThemeAccent)
@@ -305,9 +302,8 @@ fun DroynisApp(
 
     val openSpec = catalog.firstOrNull { it.id == openCheckId }
     val issueCount = state.result?.findings?.withoutMuted(state.muted)?.issues()?.size ?: 0
-    val matches = (state.apkComparison as? ApkComparison.Complete)?.matches.orEmpty()
-    val appReviews = remember(state.result, state.muted, state.trusted, matches) {
-        state.result?.let { appsToReview(it.findings, state.muted, state.trusted, matches) }
+    val appReviews = remember(state.result, state.muted, state.trusted) {
+        state.result?.let { appsToReview(it.findings, state.muted, state.trusted) }
     }
     val showChecks = { newFilter: CheckFilter, newCategory: Category? ->
         // Clear existing search and tier filters when opening a group of checks.
@@ -454,9 +450,6 @@ fun DroynisApp(
                             trusted = state.trusted,
                             onTrust = actions::setTrusted,
                             onManageTrusted = { showTrusted = true },
-                            comparison = state.apkComparison,
-                            onCompare = actions::compareApks,
-                            onClear = actions::clearApkComparison,
                             scanning = state.scanning,
                             onOpenCheck = { openCheckId = it },
                             onOpenAppInfo = { actions.openAppSettings(emptyList(), it) },
@@ -494,6 +487,7 @@ fun DroynisApp(
                                 onShowAppsToReview = { showAppsToReview = true },
                             )
                             Tab.CHECKS -> ChecksScreen(
+                                appReviews = appReviews,
                                 scanning = state.scanning,
                                 trusted = state.trusted,
                                 onTrust = actions::setTrusted,

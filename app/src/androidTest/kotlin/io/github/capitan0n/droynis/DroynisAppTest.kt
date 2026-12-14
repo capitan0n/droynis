@@ -1,5 +1,7 @@
 package io.github.capitan0n.droynis
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -52,19 +54,17 @@ class DroynisAppTest {
     }
 
     @Test
-    fun reviewGroupsSeparateConfigurationBehaviorAndOptionalHashMatches() {
+    fun reviewOffersCategoryFiltersAndTrustSettings() {
         waitForScan()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.app_review_title)))
         compose.onNodeWithText(text(R.string.app_review_title)).performClick()
         compose.onNodeWithText(text(R.string.trusted_title)).performClick()
         compose.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
         compose.onNodeWithText(text(R.string.app_review_title)).assertExists()
-        for (group in listOf(R.string.review_config_title, R.string.review_behavior_title, R.string.review_hash_title)) {
-            compose.onNodeWithText(text(group)).performScrollTo().performClick().assertIsSelected()
+        for (group in listOf(R.string.review_config_title, R.string.review_behavior_title, R.string.review_filter_all)) {
+            compose.onNode(hasText(text(group)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+                .performScrollTo().performClick().assertIsSelected()
         }
-        compose.onNodeWithText(text(R.string.apk_not_checked)).assertExists()
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.apk_select)))
-        compose.onNodeWithText(text(R.string.apk_select)).assertExists()
     }
 
     @Test

@@ -19,9 +19,8 @@ screen that fixes it. It never changes anything itself.
 - **Honest:** a check passes only on a value it actually read. When Android won't say, the result
   is Unknown, never Passed.
 
-> **Scope.** Droynis audits device settings and app access. You can compare installed base APKs with
-> a local list of SHA-256 hashes. Droynis has no built-in malware database, does not analyze code
-> for malicious behavior and never removes anything.
+> **Scope.** Droynis audits device settings, app access and activity that Android exposes.
+> Its findings help you decide what to review. Droynis never removes anything.
 
 ## Install
 
@@ -76,11 +75,11 @@ Tap Scan again, then turn USB debugging off. The grants survive reboots; `pm rev
 - **Trust** an app that needs a lot of access on purpose, such as a watch app: it stays listed but
   stops counting in checks that support trust. Tap **Trust app** on an **Apps to review** card or
   open **Checks → Suspicious apps → Manage app trust**. You can also stop trusting an app there.
-  Exact APK hash matches remain visible. Trust requires a matching signing identity. Older exceptions
+  Trust requires a matching signing identity. Older exceptions
   saved by package name alone show as inactive under **⋮ › Trusted apps** until you trust them again.
-- **Apps to review** groups findings by app. Choose **Known malware matches → Choose hash list**
-  for an optional comparison with a trusted local text file, one APK SHA-256 per line. [Scope and
-  limits](docs/DESIGN.md#apps-to-review).
+- **Apps to review** groups findings by app. The **Suspicious** and **Risky** labels can appear
+  together. Filter the list by either label in **Apps to review** or **Manage app trust**.
+  See [scope and limits](docs/DESIGN.md#apps-to-review).
 - **Reports:** save or share as Markdown or JSON from the ⋮ menu. **Hide personal details** (on by
   default) hides IP addresses, DNS and proxy servers, trusted computers and Wi-Fi names. JSON keeps
   a fixed order, so `diff` compares two scans.

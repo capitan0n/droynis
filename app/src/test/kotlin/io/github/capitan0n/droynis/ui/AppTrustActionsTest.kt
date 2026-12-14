@@ -1,5 +1,6 @@
 package io.github.capitan0n.droynis.ui
 
+import io.github.capitan0n.droynis.core.AppAssessment
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Evidence
@@ -37,6 +38,21 @@ class AppTrustActionsTest {
             SuspiciousAppRow(first, "Maps", listOf("SUSP-5001", "SUSP-5102")),
             SuspiciousAppRow(other, "Maps", listOf("SUSP-5001")),
         ), result)
+    }
+
+    @Test
+    fun bothFiltersIncludeAnAppWithBothLabels() {
+        val result = suspiciousAppRows(
+            listOf(
+                finding("SUSP-5001", row(first)),
+                finding("SUSP-5006", row(first), row(other)),
+            ),
+            emptySet(),
+        )
+        assertEquals(setOf(AppAssessment.SUSPICIOUS, AppAssessment.RISKY), result.first().assessments)
+        assertEquals(listOf(first), result.filter { it.matches(AppAssessment.SUSPICIOUS) }.map { it.pkg })
+        assertEquals(listOf(first, other), result.filter { it.matches(AppAssessment.RISKY) }.map { it.pkg })
+        assertEquals(result, result.filter { it.matches(null) })
     }
 
     @Test

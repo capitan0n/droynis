@@ -58,6 +58,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.capitan0n.droynis.R
+import io.github.capitan0n.droynis.core.AppAssessment
+import io.github.capitan0n.droynis.core.AppReviews
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Finding
@@ -82,6 +84,7 @@ fun ChecksScreen(
     onOpenCheck: (String) -> Unit,
     onUnmuteAll: () -> Unit,
     scanning: Boolean,
+    appReviews: AppReviews?,
     trusted: Set<String>,
     onTrust: (String, Boolean) -> Unit,
     onOpenAppInfo: (String) -> Unit,
@@ -119,11 +122,17 @@ fun ChecksScreen(
     }
 
     var trustExpanded by rememberSaveable { mutableStateOf(false) }
-    val apps = remember(groups, findings, muted, trusted, scanning) {
+    var appFilter by rememberSaveable { mutableStateOf<AppAssessment?>(null) }
+    val apps = remember(groups, findings, muted, trusted, scanning, appReviews) {
         val shown = groups.firstOrNull { it.category == Category.SUSPICIOUS_APPS }
         if (scanning || shown == null) emptyList()
-        else suspiciousAppRows(shown.specs.filterNot { it.id in muted }.mapNotNull { findings[it.id] }, trusted)
+        else suspiciousAppRows(
+            shown.specs.filterNot { it.id in muted }.mapNotNull { findings[it.id] },
+            trusted,
+            appReviews?.apps.orEmpty().associate { it.packageName to it.assessments },
+        )
     }
+    val filteredApps = apps.filter { it.matches(appFilter) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(CHECKS_LIST_TAG),
@@ -194,6 +203,9 @@ fun ChecksScreen(
                     AppTrustHeader(apps.size, trustExpanded) { trustExpanded = !trustExpanded }
                 }
                 if (trustExpanded) {
+                    item(key = "app-trust-filter") {
+                        AppAssessmentFilters(appFilter) { appFilter = it }
+                    }
                     item(key = "app-trust-scope") {
                         Text(
                             stringResource(R.string.app_trust_scope),
@@ -201,7 +213,16 @@ fun ChecksScreen(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    items(apps, key = { "trust-${it.pkg}" }, contentType = { "app-trust-row" }) { app ->
+                    if (filteredApps.isEmpty()) {
+                        item(key = "app-trust-empty") {
+                            Text(
+                                stringResource(R.string.review_empty_group),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                    items(filteredApps, key = { "trust-${it.pkg}" }, contentType = { "app-trust-row" }) { app ->
                         SuspiciousAppTrustRow(app, app.pkg in trusted, onTrust, onOpenAppInfo)
                     }
                 }

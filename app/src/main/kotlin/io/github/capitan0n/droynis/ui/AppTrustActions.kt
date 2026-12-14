@@ -30,15 +30,34 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.capitan0n.droynis.R
+import io.github.capitan0n.droynis.core.AppAssessment
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.Finding
 import io.github.capitan0n.droynis.core.Status
 import io.github.capitan0n.droynis.core.Trust
 
-internal data class SuspiciousAppRow(val pkg: String, val label: String, val checkIds: List<String>)
+internal data class SuspiciousAppRow(
+    val pkg: String,
+    val label: String,
+    val checkIds: List<String>,
+    val reviewAssessments: Set<AppAssessment> = emptySet(),
+) {
+    val assessments: Set<AppAssessment> = reviewAssessments + checkIds.map { id ->
+        when (id) {
+            "SUSP-5002", "SUSP-5005", "SUSP-5006", "SUSP-5103" -> AppAssessment.RISKY
+            else -> AppAssessment.SUSPICIOUS
+        }
+    }
+
+    fun matches(filter: AppAssessment?): Boolean = filter == null || filter in assessments
+}
 
 /** One row per package, even for one check or several different findings with the same label. */
-internal fun suspiciousAppRows(findings: List<Finding>, trusted: Set<String>): List<SuspiciousAppRow> {
+internal fun suspiciousAppRows(
+    findings: List<Finding>,
+    trusted: Set<String>,
+    reviewAssessments: Map<String, Set<AppAssessment>> = emptyMap(),
+): List<SuspiciousAppRow> {
     val labels = mutableMapOf<String, String>()
     val ids = mutableMapOf<String, MutableSet<String>>()
     for (finding in findings) {
@@ -57,7 +76,9 @@ internal fun suspiciousAppRows(findings: List<Finding>, trusted: Set<String>): L
             ids.getOrPut(pkg) { linkedSetOf() }.add(finding.spec.id)
         }
     }
-    return ids.map { (pkg, checks) -> SuspiciousAppRow(pkg, labels[pkg] ?: pkg, checks.toList()) }
+    return ids.map { (pkg, checks) ->
+        SuspiciousAppRow(pkg, labels[pkg] ?: pkg, checks.toList(), reviewAssessments[pkg].orEmpty())
+    }
         .sortedWith(compareBy({ it.label.lowercase() }, { it.pkg }))
 }
 
@@ -93,7 +114,7 @@ internal fun SuspiciousAppTrustRow(
 ) {
     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(app.label, style = MaterialTheme.typography.titleSmall)
+            AppAssessmentTitle(app.label, app.assessments)
             if (app.label != app.pkg) {
                 Text(app.pkg, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
             }

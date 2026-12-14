@@ -2,6 +2,8 @@ package io.github.capitan0n.droynis.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,16 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,11 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.capitan0n.droynis.R
-import io.github.capitan0n.droynis.core.ApkComparison
 import io.github.capitan0n.droynis.core.AppAssessment
 import io.github.capitan0n.droynis.core.AppReview
 import io.github.capitan0n.droynis.core.AppReviewReason
@@ -65,18 +63,14 @@ fun AppsToReviewEntry(review: AppReviews?, scanning: Boolean, onOpen: () -> Unit
 fun AppsToReviewScreen(
     review: AppReviews?,
     scanning: Boolean,
-    comparison: ApkComparison,
-    onCompare: () -> Unit,
-    onClear: () -> Unit,
     onOpenCheck: (String) -> Unit,
     onOpenAppInfo: (String) -> Unit,
     trusted: Set<String>,
     onTrust: (String, Boolean) -> Unit,
     onManageTrusted: () -> Unit,
 ) {
-    val groups = review?.apps.orEmpty().groupBy { it.assessment }
     var selected by rememberSaveable { mutableStateOf<AppAssessment?>(null) }
-    val active = selected ?: groups.keys.firstOrNull() ?: AppAssessment.KNOWN_MALWARE_MATCH
+    val apps = review?.apps.orEmpty().filter { selected == null || selected in it.assessments }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -98,33 +92,12 @@ fun AppsToReviewScreen(
             }
         }
         if (review != null) {
-            item {
-                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (group in AppAssessment.entries) {
-                        val count = if (group == AppAssessment.KNOWN_MALWARE_MATCH &&
-                            (comparison !is ApkComparison.Complete || comparison.compared == 0)
-                        ) {
-                            stringResource(if (comparison is ApkComparison.Running) R.string.apk_comparing else R.string.apk_not_checked)
-                        } else groups[group].orEmpty().size.toString()
-                        AssessmentRow(group, count, group == active) { selected = group }
-                    }
-                }
-            }
-            item {
-                when (active) {
-                    AppAssessment.KNOWN_MALWARE_MATCH -> ComparePanel(comparison, scanning, onCompare, onClear)
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val hint = if (active == AppAssessment.SUSPICIOUS_BEHAVIOR) R.string.review_behavior_hint
-                            else R.string.review_config_hint
-                        Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium)
-                        if (groups[active].isNullOrEmpty()) {
-                            Text(stringResource(R.string.review_empty_group), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
+            item { AppAssessmentFilters(selected) { selected = it } }
+            if (selected != null && apps.isEmpty()) {
+                item { Text(stringResource(R.string.review_empty_group), style = MaterialTheme.typography.bodyMedium) }
             }
         }
-        items(groups[active].orEmpty(), key = { it.packageName }) { app ->
+        items(apps, key = { it.packageName }) { app ->
             AppReviewCard(app, app.packageName in trusted, scanning, onTrust, onOpenCheck, onOpenAppInfo)
         }
     }
@@ -148,25 +121,28 @@ private fun AppReviewCard(
     onOpenAppInfo: (String) -> Unit,
 ) {
     val priority = if (app.reviewFirst) R.string.app_review_first else R.string.app_review_worth
-    val reason = when (app.reason) {
-        AppReviewReason.APK_HASH_MATCH -> R.string.review_hash_reason
-        AppReviewReason.SENSITIVE_ACTIVITY -> R.string.review_activity_reason
-        AppReviewReason.HIDDEN_WITH_ACCESS -> R.string.app_review_hidden_access
-        AppReviewReason.INSTALL_OR_IMPERSONATION_WITH_ACCESS -> R.string.app_review_install_access
-        AppReviewReason.COMBINED_APP_CONTROL -> R.string.app_review_combined_control
-        AppReviewReason.SEVERAL_FINDINGS -> R.string.app_review_several
-    }
     val accent = if (app.reviewFirst) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    SectionCard(title = app.label, icon = Icons.Rounded.Warning, accent = accent) {
+    SectionCard(
+        title = app.label,
+        icon = Icons.Rounded.Warning,
+        accent = accent,
+        titleContent = { AppAssessmentTitle(app.label, app.assessments) },
+    ) {
         Text(app.packageName, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
         Text(
             stringResource(priority), color = accent, style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Text(stringResource(reason), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
-        app.match?.let { match ->
-            SelectionContainer {
-                Text(stringResource(R.string.apk_fingerprint, match.sha256), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (reason in app.reasons) {
+                val text = when (reason) {
+                    AppReviewReason.SENSITIVE_ACTIVITY -> R.string.review_activity_reason
+                    AppReviewReason.HIDDEN_WITH_ACCESS -> R.string.app_review_hidden_access
+                    AppReviewReason.INSTALL_OR_IMPERSONATION_WITH_ACCESS -> R.string.app_review_install_access
+                    AppReviewReason.COMBINED_APP_CONTROL -> R.string.app_review_combined_control
+                    AppReviewReason.SEVERAL_FINDINGS -> R.string.app_review_several
+                }
+                Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
             }
         }
         for (finding in app.findings) {
@@ -193,70 +169,55 @@ private fun AppReviewCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AssessmentRow(group: AppAssessment, count: String, selected: Boolean, onSelect: () -> Unit) {
-    val title = when (group) {
-        AppAssessment.KNOWN_MALWARE_MATCH -> R.string.review_hash_title
-        AppAssessment.SUSPICIOUS_BEHAVIOR -> R.string.review_behavior_title
-        AppAssessment.RISKY_CONFIGURATION -> R.string.review_config_title
-    }
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.selectable(selected, role = Role.Tab, onClick = onSelect).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+internal fun AppAssessmentFilters(selected: AppAssessment?, onSelect: (AppAssessment?) -> Unit) {
+    Column(Modifier.padding(horizontal = 4.dp)) {
+        Text(stringResource(R.string.review_filter), style = MaterialTheme.typography.labelLarge)
+        FlowRow(
+            Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            Text(count, style = MaterialTheme.typography.labelLarge)
+            FilterChip(selected = selected == null, onClick = { onSelect(null) },
+                label = { Text(stringResource(R.string.review_filter_all)) })
+            for (assessment in AppAssessment.entries) {
+                FilterChip(selected = selected == assessment, onClick = { onSelect(assessment) },
+                    label = { Text(stringResource(assessment.labelResource)) })
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ComparePanel(status: ApkComparison, scanning: Boolean, onCompare: () -> Unit, onClear: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.review_hash_hint), style = MaterialTheme.typography.bodyMedium)
-        when (status) {
-            ApkComparison.NotRun -> Unit
-            ApkComparison.Unavailable -> Text(stringResource(R.string.apk_compare_unavailable), color = MaterialTheme.colorScheme.error)
-            ApkComparison.InvalidList -> Text(stringResource(R.string.apk_invalid_list), color = MaterialTheme.colorScheme.error)
-            is ApkComparison.Running -> {
-                if (status.total == 0) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else {
-                    LinearProgressIndicator(
-                        progress = { status.completed.toFloat() / status.total },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(stringResource(R.string.apk_progress, status.completed, status.total))
-                }
-            }
-            is ApkComparison.Complete -> {
-                Text(stringResource(R.string.apk_coverage, status.compared, status.skipped, status.indicators))
-                if (status.compared == 0) {
-                    Text(stringResource(R.string.apk_none_readable), color = MaterialTheme.colorScheme.error)
-                } else if (status.matches.isEmpty()) {
-                    Text(stringResource(R.string.apk_no_matches))
-                }
-            }
-        }
-        if (status !is ApkComparison.Running) {
-            Text(stringResource(R.string.apk_list_format), style = MaterialTheme.typography.bodySmall)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (status !is ApkComparison.Running) {
-                TextButton(onClick = onCompare, enabled = !scanning) { Text(stringResource(R.string.apk_select)) }
-            }
-            if (status != ApkComparison.NotRun) {
-                TextButton(onClick = onClear) {
-                    Text(stringResource(if (status is ApkComparison.Running) R.string.cancel else R.string.apk_clear))
-                }
+internal fun AppAssessmentTitle(label: String, assessments: Set<AppAssessment>) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium)
+        for (assessment in AppAssessment.entries) {
+            if (assessment !in assessments) continue
+            val suspicious = assessment == AppAssessment.SUSPICIOUS
+            Surface(
+                color = if (suspicious) colors.errorContainer else colors.secondaryContainer,
+                contentColor = if (suspicious) colors.onErrorContainer else colors.onSecondaryContainer,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    stringResource(assessment.labelResource),
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
     }
 }
+
+private val AppAssessment.labelResource: Int
+    get() = when (this) {
+        AppAssessment.SUSPICIOUS -> R.string.review_behavior_title
+        AppAssessment.RISKY -> R.string.review_config_title
+    }
