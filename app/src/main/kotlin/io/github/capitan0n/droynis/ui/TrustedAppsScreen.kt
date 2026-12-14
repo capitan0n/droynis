@@ -50,6 +50,7 @@ import io.github.capitan0n.droynis.core.Trust
 fun TrustedAppsScreen(
     /** Package names. */
     trusted: Set<String>,
+    inactive: Set<String>,
     /** App labels by package; a package without one shows its package name. */
     labels: Map<String, String>,
     /** The last results by check id, to show where each trust applies. */
@@ -60,7 +61,7 @@ fun TrustedAppsScreen(
     onOpenCheck: (String) -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
-    val apps = trusted.sortedBy { (labels[it] ?: it).lowercase() }
+    val apps = (trusted + inactive).sortedBy { (labels[it] ?: it).lowercase() }
 
     Column(
         modifier = Modifier
@@ -70,11 +71,15 @@ fun TrustedAppsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            stringResource(if (trusted.isEmpty()) R.string.trusted_empty else R.string.trusted_intro),
+            stringResource(if (apps.isEmpty()) R.string.trusted_empty else R.string.trusted_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+
+        if (inactive.isNotEmpty()) {
+            Text(stringResource(R.string.trust_inactive_hint), style = MaterialTheme.typography.bodyMedium)
+        }
 
         for (pkg in apps) {
             val label = labels[pkg] ?: pkg
@@ -97,6 +102,10 @@ fun TrustedAppsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
+                if (pkg in inactive) {
+                    Text(stringResource(R.string.trust_inactive), color = MaterialTheme.colorScheme.error)
+                    return@SectionCard
+                }
                 Text(
                     stringResource(if (listedIn.isEmpty()) R.string.trusted_not_listed else R.string.trusted_listed_in),
                     style = MaterialTheme.typography.labelLarge,
@@ -108,7 +117,7 @@ fun TrustedAppsScreen(
             }
         }
 
-        if (trusted.isNotEmpty()) {
+        if (apps.isNotEmpty()) {
             OutlinedButton(onClick = { confirm = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))

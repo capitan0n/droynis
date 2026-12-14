@@ -137,6 +137,18 @@ class BackgroundSensorUseCheckTest {
         assertTrue("app list" in outcome.summary)
     }
 
+    @Test
+    fun `same label on different packages counts both, multiple sensors count once`() = runTest {
+        val outcome = check(dump(
+            *app("org.example.recorder", "CAMERA", "bg", "-1h0m0s0ms"),
+            *app("org.example.other", "RECORD_AUDIO", "bg", "-2h0m0s0ms"),
+            *app("org.example.recorder", "RECORD_AUDIO", "bg", "-1h0m0s0ms"),
+        )).run(context)
+        assertTrue(outcome.summary.startsWith("2 apps used"))
+        assertTrue("Recorder (org.example.recorder)" in outcome.summary)
+        assertTrue("Recorder (org.example.other)" in outcome.summary)
+    }
+
     private fun app(pkg: String, op: String, state: String, ago: String) = arrayOf(
         "  Uid u0a${pkg.length}:",
         "    Package $pkg:",
@@ -152,6 +164,6 @@ class BackgroundSensorUseCheckTest {
             InstalledApp("org.example.recorder", isSystem = false, isDebuggable = false, installer = null, targetSdk = 36),
             InstalledApp("com.android.phone", isSystem = true, isDebuggable = false, installer = null, targetSdk = 37),
         )
-        val LABELS = mapOf("org.example.maps" to "Maps", "org.example.recorder" to "Recorder")
+        val LABELS = mapOf("org.example.other" to "Recorder", "org.example.maps" to "Maps", "org.example.recorder" to "Recorder")
     }
 }

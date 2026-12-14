@@ -3,6 +3,7 @@ package io.github.capitan0n.droynis.schedule
 import android.content.Context
 import io.github.capitan0n.droynis.DroynisViewModel
 import io.github.capitan0n.droynis.core.CheckSpec
+import java.security.SecureRandom
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -61,7 +62,18 @@ class ScheduleSettings(context: Context) {
     /** The last scheduled scan's score; null before the first, or when it had none. */
     val lastScore: Int? get() = prefs.getInt(KEY_LAST_SCORE, -1).takeIf { it >= 0 }
 
-    /** How many checks the last scheduled scan found newly failing. */
+    /** Private to this installation. Shared by automatic and manually saved comparisons. */
+    internal val snapshotKey: ByteArray
+        get() = synchronized(Companion) {
+            val stored = prefs.getString("snapshot_hmac_key", null)
+            if (stored != null && stored.matches(Regex("[0-9a-f]{64}"))) stored.hexToByteArray()
+            else ByteArray(32).also { bytes ->
+                SecureRandom().nextBytes(bytes)
+                prefs.edit().putString("snapshot_hmac_key", bytes.toHexString()).apply()
+            }
+        }
+
+    /** Number of checks that regressed or flagged a new app. */
     val lastNewIssues: Int get() = prefs.getInt(KEY_LAST_NEW_ISSUES, 0)
 
     fun recordRun(at: Long, score: Int?, newIssues: Int) {
@@ -117,9 +129,6 @@ class ScheduleSettings(context: Context) {
     /** Checks the user muted, by their current ids; left out of the score and of what counts as a change. */
     val muted: Set<String>
         get() = prefs.getStringSet(DroynisViewModel.KEY_MUTED, null).orEmpty().mapTo(HashSet()) { CheckSpec.currentId(it) }
-
-    /** Apps the user trusts: every check still lists them, but none counts them. */
-    val trusted: Set<String> get() = prefs.getStringSet(DroynisViewModel.KEY_TRUSTED, null).orEmpty().toSet()
 
     internal companion object {
         private const val KEY_INTERVAL = "schedule_interval"

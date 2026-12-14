@@ -71,8 +71,12 @@ object ScanNotifier {
 
     /** What got worse, got fixed or could not run, or that nothing changed. */
     private fun detailedLines(context: Context, findings: List<Finding>, changes: ScanChanges): List<String> {
-        val titles = findings.associate { it.spec.id to it.spec.title }
         val res = context.resources
+        val titles = findings.associate { finding ->
+            val count = changes.addedApps[finding.spec.id]
+            val suffix = if (count == null) "" else " (" + res.getQuantityString(R.plurals.newly_flagged_apps, count, count) + ")"
+            finding.spec.id to (finding.spec.title + suffix)
+        }
         return buildList {
             if (changes.newIssues.isNotEmpty()) {
                 val n = changes.newIssues.size

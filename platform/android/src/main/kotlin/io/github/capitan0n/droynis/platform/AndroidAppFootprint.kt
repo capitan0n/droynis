@@ -60,6 +60,7 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
                 val app = info.applicationInfo ?: return@mapNotNull null
                 if (!isUserApp(app) || info.packageName == context.packageName) return@mapNotNull null
                 val requested = info.requestedPermissions.orEmpty().toSet()
+                val current = info.currentSigners()
                 AppFootprint(
                     packageName = info.packageName,
                     appLabel = packageManager.getApplicationLabel(app).toString(),
@@ -69,7 +70,8 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
                     startsBeforeUnlock = RECEIVE_BOOT_COMPLETED in requested && info.packageName in beforeUnlock,
                     requested = requested intersect AppFootprintProbe.WATCHED,
                     accessibilityService = info.packageName in accessibility,
-                    signerSubjects = signers(info).mapNotNull(::subject),
+                    signerSubjects = current.mapNotNull(::subject),
+                    signerSha256 = current.mapTo(mutableSetOf()) { it.certificateSha256() },
                     enabled = app.enabled,
                 )
             }
@@ -155,17 +157,6 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
             packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(PACKAGE_FLAGS.toLong()))
         } else {
             legacyInstalledPackages()
-        }
-
-    /** Every signer, past keys included where the package rotated its key (API 28+), like [AndroidPackageDetails]. */
-    @Suppress("DEPRECATION") // PackageInfo.signatures is all Android 8 has
-    private fun signers(info: PackageInfo): List<Signature> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signing = info.signingInfo ?: return emptyList()
-            val signers = if (signing.hasMultipleSigners()) signing.apkContentsSigners else signing.signingCertificateHistory
-            signers.orEmpty().toList()
-        } else {
-            info.signatures.orEmpty().toList()
         }
 
     /** The certificate's subject in RFC 2253 form; null when it isn't an X.509 certificate. */

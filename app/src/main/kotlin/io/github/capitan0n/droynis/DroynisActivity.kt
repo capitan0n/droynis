@@ -60,6 +60,25 @@ class DroynisActivity : ComponentActivity(), AppActions {
             if (uri != null && id != null) viewModel.writeSavedReport(uri, id)
         }
 
+    private val pickApkHashes = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) result.data?.data?.let(viewModel::compareApks)
+    }
+
+    override fun compareApks() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+        }
+        try {
+            pickApkHashes.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            viewModel.message(R.string.apk_compare_unavailable)
+        }
+    }
+
+    override fun clearApkComparison() = viewModel.clearApkComparison()
+
     // Android 13+ asks the user before an app may notify; only the scheduled scan's switch asks.
     private val requestNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->

@@ -156,6 +156,7 @@ class AndroidPlatformTest {
             assertFalse("${app.packageName} is a system app", app.packageName in system)
             // Every installed app is signed, so its certificate's subject must be readable.
             assertTrue("${app.packageName} has no signer", app.signerSubjects.isNotEmpty())
+            assertTrue(app.signerSha256.isNotEmpty() && app.signerSha256.all { it.matches(Regex("[0-9a-f]{64}")) })
             for (entry in app.launcherEntries) {
                 // Enabled entries get their icon drawn; disabled ones never do.
                 if (!entry.enabled) assertEquals(null, entry.iconCoverage)

@@ -151,11 +151,17 @@ class SuspiciousSignsTest {
 
     private val trojanPermissions = setOf(RECEIVE_SMS, SYSTEM_ALERT_WINDOW)
 
-    private fun trojan(installer: String? = store, enabled: List<AppRef> = emptyList(), requested: Set<String> = trojanPermissions) =
+    private fun trojan(
+        installer: String? = store,
+        enabled: List<AppRef> = emptyList(),
+        requested: Set<String> = trojanPermissions,
+        accessibility: AccessibilityProbe = FakeAccessibility(value(enabled)),
+        permissions: PermissionProbe = FakePermissions(),
+    ) =
         TrojanPermissionsCheck(
             footprints(footprint("com.bank.helper", accessibility = true, requested = requested)),
             inventory(app("com.bank.helper", installer)),
-            FakeAccessibility(value(enabled)),
+            accessibility, permissions,
         )
 
     @Test
@@ -163,14 +169,31 @@ class SuspiciousSignsTest {
         val outcome = trojan().outcome()
         assertEquals(Status.FAIL, outcome.status)
         assertNull(outcome.escalation)
-        assertEquals("1 app with accessibility, SMS and overlay permissions: Helper", outcome.summary)
-        assertEquals("accessibility service off; from an app store", outcome.evidence.last().note)
+        assertEquals("1 app requesting accessibility, SMS and overlays: Helper", outcome.summary)
+        assertEquals("accessibility service off, SMS access not granted, overlay requested; from an app store", outcome.evidence.last().note)
     }
 
     @Test
-    fun `sideloaded, or with its accessibility service on, is critical`() = runTest {
-        assertEquals(Severity.CRITICAL, trojan(installer = packageInstaller).outcome().escalation)
-        assertEquals(Severity.CRITICAL, trojan(enabled = listOf(AppRef("com.bank.helper", "Helper"))).outcome().escalation)
+    fun `critical needs all three on the same sideloaded app`() = runTest {
+        val enabled = listOf(AppRef("com.bank.helper", "Helper"))
+        val permissions = FakePermissions(value(mapOf("com.bank.helper" to setOf(READ_SMS))))
+        assertNull(trojan(installer = packageInstaller).outcome().escalation)
+        assertNull(trojan(packageInstaller, enabled).outcome().escalation)
+        assertNull(trojan(enabled = enabled, permissions = permissions).outcome().escalation)
+        assertEquals(Severity.CRITICAL, trojan(packageInstaller, enabled, permissions = permissions).outcome().escalation)
+        val other = FakePermissions(value(mapOf("org.other" to setOf(RECEIVE_SMS))))
+        assertNull(trojan(packageInstaller, enabled, permissions = other).outcome().escalation)
+    }
+
+    @Test
+    fun `unreadable grants stay unknown even though the declarations are visible`() = runTest {
+        val result = trojan(
+            installer = packageInstaller,
+            accessibility = FakeAccessibility(unavailable()),
+            permissions = FakePermissions(unavailable()),
+        ).outcome()
+        assertTrue("accessibility service unknown, SMS access unknown" in result.evidence.last().note.orEmpty())
+        assertNull(result.escalation)
     }
 
     @Test
@@ -180,7 +203,7 @@ class SuspiciousSignsTest {
         val noService = TrojanPermissionsCheck(
             footprints(footprint("com.bank.helper", requested = trojanPermissions)),
             inventory(app("com.bank.helper")),
-            FakeAccessibility(),
+            FakeAccessibility(), FakePermissions(),
         )
         assertEquals(Status.PASS, noService.status())
     }
@@ -198,43 +221,32 @@ class SuspiciousSignsTest {
     private val testKey = "1.2.840.113549.1.9.1=#1613616e64726f696440616e64726f69642e636f6d,CN=Android,OU=Android,O=Android," +
         "L=Mountain View,ST=California,C=US"
 
-    @Test
-    fun `debug and public test keys are told apart from other keys`() {
-        assertEquals(TestKeyAppsCheck.Key.DEBUG, TestKeyAppsCheck.keyOf(listOf(debugKey)))
-        assertEquals(TestKeyAppsCheck.Key.TEST, TestKeyAppsCheck.keyOf(listOf(testKey)))
-        assertEquals(TestKeyAppsCheck.Key.TEST, TestKeyAppsCheck.keyOf(listOf("CN=Real Dev,O=X,C=US", testKey)))
-        assertNull(TestKeyAppsCheck.keyOf(listOf("CN=Signal,OU=Whisper,O=Open Whisper Systems,L=San Francisco,ST=California,C=US")))
-        assertNull(TestKeyAppsCheck.keyOf(listOf("CN=Android Debug,O=Android\\, Inc,C=US")))
-        assertNull(TestKeyAppsCheck.keyOf(emptyList()))
-        assertEquals(mapOf("CN" to "Foo, Inc", "C" to "US"), TestKeyAppsCheck.attributes("CN=Foo\\, Inc,C=US"))
-    }
+    private val aosp = "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"
 
-    private fun signed(subject: String, debuggable: Boolean) = TestKeyAppsCheck(
-        footprints(footprint("com.mod.app", signers = listOf(subject))),
-        inventory(app("com.mod.app", installer = packageInstaller, debuggable = debuggable)),
-    )
-
-    @Test
-    fun `a developer's debuggable build is a notice, a re-signed release or a test key a warning`() = runTest {
-        val devBuild = signed(debugKey, debuggable = true).outcome()
-        assertEquals(Status.FAIL, devBuild.status)
-        assertNull(devBuild.escalation)
-        assertEquals("1 app signed with a debug or test key: App", devBuild.summary)
-        assertEquals("Android's debug key; installed from outside an app store", devBuild.evidence.last().note)
-
-        val repackaged = signed(debugKey, debuggable = false).outcome()
-        assertEquals(Severity.WARNING, repackaged.escalation)
-        assertEquals(
-            "Android's debug key, on an app that isn't debuggable; installed from outside an app store",
-            repackaged.evidence.last().note,
+    private fun signed(subject: String, debuggable: Boolean, digests: Set<String> = setOf("0".repeat(64))) =
+        TestKeyAppsCheck(
+            footprints(footprint("com.mod.app", signers = listOf(subject)).copy(signerSha256 = digests)),
+            inventory(app("com.mod.app", installer = packageInstaller, debuggable = debuggable)),
         )
 
-        assertEquals(Severity.WARNING, signed(testKey, debuggable = true).outcome().escalation)
+    @Test
+    fun `a copied subject does not prove a public test certificate or a debug build`() = runTest {
+        assertEquals(Status.PASS, signed(testKey, false).status())
+        assertEquals(Status.PASS, signed(debugKey, false).status())
+        assertEquals(Status.PASS, signed("CN=Some Developer,O=Example,C=DE", false).status())
+        assertEquals(Status.UNKNOWN, signed(testKey, false, emptySet()).status())
     }
 
     @Test
-    fun `apps with their own key pass`() = runTest {
-        assertEquals(Status.PASS, signed("CN=Some Developer,O=Example,C=DE", debuggable = false).status())
+    fun `public test certificates use exact SHA256 and debug requires independent evidence`() = runTest {
+        val test = signed("CN=Other", false, setOf("a".repeat(64), aosp)).outcome()
+        assertEquals(Severity.WARNING, test.escalation)
+        assertTrue(aosp in test.evidence.last().note.orEmpty())
+        val devBuild = signed(debugKey, true).outcome()
+        assertEquals(Status.FAIL, devBuild.status)
+        assertNull(devBuild.escalation)
+        assertTrue("certificate name" in devBuild.evidence.last().note.orEmpty())
+        assertEquals(mapOf("CN" to "Foo, Inc", "C" to "US"), TestKeyAppsCheck.attributes("CN=Foo\\, Inc,C=US"))
     }
 
     @Test
@@ -242,7 +254,7 @@ class SuspiciousSignsTest {
         val probes = FakeProbes()
         listOf(
             InstalledByAppCheck(probes.packages),
-            TrojanPermissionsCheck(probes.footprints, probes.packages, probes.accessibility),
+            TrojanPermissionsCheck(probes.footprints, probes.packages, probes.accessibility, probes.permissions),
             TestKeyAppsCheck(probes.footprints, probes.packages),
         ).forEach { assertEquals(Category.SUSPICIOUS_APPS, it.spec.category, it.spec.id) }
     }

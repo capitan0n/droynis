@@ -502,6 +502,8 @@ data class AppFootprint(
     val enabled: Boolean = true,
     /** An enabled Direct Boot receiver for LOCKED_BOOT_COMPLETED with boot permission. */
     val startsBeforeUnlock: Boolean = false,
+    /** SHA-256 of each current signing certificate (DER). Never inferred from the subject. */
+    val signerSha256: Set<String> = emptySet(),
 )
 
 interface AppFootprintProbe {

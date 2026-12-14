@@ -64,6 +64,34 @@ class AppReviewTest {
         assertEquals(1, app.findings.last().evidence.size)
     }
 
+    @Test
+    fun `access alone and actual sensitive activity use different groups`() {
+        val control = finding("APPS-4001", row())
+        val access = finding("APPS-4002", row())
+        val use = finding("SUSP-5102", row())
+        assertEquals(AppAssessment.RISKY_CONFIGURATION, review(control, access).apps.single().assessment)
+        assertEquals(AppAssessment.SUSPICIOUS_BEHAVIOR, review(control, use, singleUser()).apps.single().assessment)
+        assertEquals(AppAssessment.SUSPICIOUS_BEHAVIOR, review(control, finding("SUSP-5001", row())).apps.single().assessment)
+        assertTrue(review(control, use).apps.isEmpty())
+        val ordinary = review(finding("APPS-4012", row()), use, singleUser())
+        assertEquals(AppAssessment.RISKY_CONFIGURATION, ordinary.apps.single().assessment)
+    }
+
+    @Test
+    fun `only an exact match enters the hash group and each app occurs once`() {
+        val signals = listOf(finding("SUSP-5001", row()), finding("APPS-4001", row()))
+        val match = ApkMatch("Test", "a".repeat(64))
+        val apps = appsToReview(signals, emptySet(), emptySet(), mapOf(PACKAGE to match)).apps
+        assertEquals(AppAssessment.KNOWN_MALWARE_MATCH, apps.single().assessment)
+        assertEquals(2, apps.single().findings.size)
+        assertEquals(match, apps.single().match)
+        val trusted = appsToReview(signals, emptySet(), setOf(PACKAGE), mapOf(PACKAGE to match)).apps.single()
+        assertTrue(trusted.findings.isEmpty())
+        assertEquals(match, trusted.match)
+        val inactive = review(finding("SUSP-5007", row()), finding("SUSP-5006", row()))
+        assertTrue(inactive.apps.isEmpty())
+    }
+
     private fun review(vararg findings: Finding) = appsToReview(findings.toList(), emptySet(), emptySet())
 
     private fun singleUser() = finding(

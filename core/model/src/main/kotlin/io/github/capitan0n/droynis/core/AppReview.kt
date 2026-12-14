@@ -1,8 +1,13 @@
 package io.github.capitan0n.droynis.core
 
+/** Display groups only. A heuristic or a check severity can never produce a hash match. */
+enum class AppAssessment { KNOWN_MALWARE_MATCH, SUSPICIOUS_BEHAVIOR, RISKY_CONFIGURATION }
+
 /** A reason to look at the app sooner. This is separate from check severity. */
 enum class AppReviewReason {
+    APK_HASH_MATCH,
     HIDDEN_WITH_ACCESS,
+    SENSITIVE_ACTIVITY,
     INSTALL_OR_IMPERSONATION_WITH_ACCESS,
     COMBINED_APP_CONTROL,
     SEVERAL_FINDINGS,
@@ -15,14 +20,27 @@ data class AppReview(
     val label: String,
     val reason: AppReviewReason,
     val findings: List<AppReviewFinding>,
+    val match: ApkMatch? = null,
 ) {
+    val assessment: AppAssessment get() = when {
+        match != null -> AppAssessment.KNOWN_MALWARE_MATCH
+        reason == AppReviewReason.HIDDEN_WITH_ACCESS || reason == AppReviewReason.SENSITIVE_ACTIVITY ||
+            reason == AppReviewReason.INSTALL_OR_IMPERSONATION_WITH_ACCESS -> AppAssessment.SUSPICIOUS_BEHAVIOR
+        else -> AppAssessment.RISKY_CONFIGURATION
+    }
+
     val reviewFirst: Boolean get() = reason != AppReviewReason.SEVERAL_FINDINGS
 }
 
 data class AppReviews(val apps: List<AppReview>, val unattributedFindings: Boolean)
 
 /** Correlates positive, app-specific evidence from one completed scan. No score or probe changes. */
-fun appsToReview(findings: List<Finding>, muted: Set<String>, trusted: Set<String>): AppReviews {
+fun appsToReview(
+    findings: List<Finding>,
+    muted: Set<String>,
+    trusted: Set<String>,
+    matches: Map<String, ApkMatch> = emptyMap(),
+): AppReviews {
     val singleUser = findings.any { finding ->
         finding.spec.id == "APPS-4017" && finding.status == Status.PASS &&
             finding.evidence.any { it.label == "Users and profiles of the phone" && it.value == "1" }
@@ -48,17 +66,21 @@ fun appsToReview(findings: List<Finding>, muted: Set<String>, trusted: Set<Strin
         }
     }
 
+    // A user-requested exact comparison is independent of check scoring and app trust.
+    for (pkg in matches.keys) byPackage.getOrPut(pkg) { mutableListOf() }
     val apps = byPackage.mapNotNull { (pkg, evidence) ->
         val ids = evidence.mapTo(mutableSetOf()) { it.spec.id }
         val signals = ids.mapNotNullTo(mutableSetOf()) { signalsByCheck[it] }
-        val reason = reviewReason(ids, signals) ?: return@mapNotNull null
+        val match = matches[pkg]
+        val reason = if (match != null) AppReviewReason.APK_HASH_MATCH else reviewReason(ids, signals) ?: return@mapNotNull null
         val label = evidence.asSequence().flatMap { it.evidence.asSequence() }.mapNotNull { row ->
             // Most rows use "Label (package)"; accessibility uses "Label (package/Service)".
             row.value?.substringBeforeLast(" ($pkg")?.takeIf { it.isNotBlank() && it != row.value }
         }.firstOrNull() ?: pkg
-        AppReview(pkg, label, reason, evidence) to (signals - Signal.CONTEXT).size
+        AppReview(pkg, match?.label ?: label, reason, evidence, match) to (signals - Signal.CONTEXT).size
     }.sortedWith(
-        compareByDescending<Pair<AppReview, Int>> { it.first.reviewFirst }
+        compareBy<Pair<AppReview, Int>> { it.first.assessment }
+            .thenByDescending { it.first.reviewFirst }
             .thenByDescending { it.second }
             .thenBy { it.first.label.lowercase() }
             .thenBy { it.first.packageName },
@@ -73,9 +95,12 @@ private fun reviewReason(ids: Set<String>, signals: Set<Signal>): AppReviewReaso
     val observed = Signal.BACKGROUND_ACCESS in signals || "SUSP-5105" in ids
     val powerfulAccess = accessibility || admin || screen || Signal.SHELL in signals
     return when {
-        "SUSP-5001" in ids && (powerfulAccess || observed) -> AppReviewReason.HIDDEN_WITH_ACCESS
+        "SUSP-5001" in ids && (powerfulAccess || observed || Signal.NOTIFICATIONS in signals) ->
+            AppReviewReason.HIDDEN_WITH_ACCESS
         (Signal.INSTALLER in signals || Signal.IMPERSONATION in signals) && (powerfulAccess || observed) ->
             AppReviewReason.INSTALL_OR_IMPERSONATION_WITH_ACCESS
+        observed && (accessibility || admin || Signal.CONCEALMENT in signals || Signal.SHELL in signals ||
+            Signal.OVERLAY in signals || Signal.NOTIFICATIONS in signals) -> AppReviewReason.SENSITIVE_ACTIVITY
         accessibility && (admin || screen ||
             (Signal.OVERLAY in signals && (Signal.NOTIFICATIONS in signals || Signal.MESSAGES in signals))) ->
             AppReviewReason.COMBINED_APP_CONTROL

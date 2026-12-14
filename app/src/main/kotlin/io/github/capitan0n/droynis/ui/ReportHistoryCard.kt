@@ -365,7 +365,11 @@ private fun ComparisonDialog(
                         R.plurals.report_history_compared, comparison.comparedCount, comparison.comparedCount,
                     ))
                 }
-                comparisonGroup(R.string.report_history_new_issues, comparison.newIssues, titles)
+                comparisonGroup(R.string.report_history_new_issues, comparison.newIssues, titles) { id ->
+                    comparison.addedApps[id]?.let { count ->
+                        pluralStringResource(R.plurals.newly_flagged_apps, count, count)
+                    }
+                }
                 comparisonGroup(R.string.report_history_fixed, comparison.fixed, titles)
                 comparisonGroup(R.string.report_history_less_severe, comparison.lessSevere, titles)
                 comparisonGroup(R.string.report_history_could_not_verify, comparison.couldNotVerify, titles)

@@ -8,6 +8,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.capitan0n.droynis.checks.base.DeviceSummary
 import io.github.capitan0n.droynis.checks.base.NetworkSnapshot
+import io.github.capitan0n.droynis.core.ApkComparison
+import io.github.capitan0n.droynis.core.ApkHashes
 import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Finding
 import io.github.capitan0n.droynis.core.Grant
@@ -22,6 +24,7 @@ import io.github.capitan0n.droynis.history.ReportSnapshot
 import io.github.capitan0n.droynis.history.exportFileName
 import io.github.capitan0n.droynis.history.exportJson
 import io.github.capitan0n.droynis.platform.PermissionOverview
+import io.github.capitan0n.droynis.platform.installedBaseApks
 import io.github.capitan0n.droynis.platform.root.RootState
 import io.github.capitan0n.droynis.platform.root.RootStatus
 import io.github.capitan0n.droynis.platform.shizuku.ShizukuState
@@ -76,6 +79,7 @@ enum class ReportFormat(val extension: String, val mimeType: String) {
 
 data class UiState(
     val scanning: Boolean = false,
+    val apkComparison: ApkComparison = ApkComparison.NotRun,
     val total: Int = 0,
     /** Results by check id: the scan in progress, or the last one once [scanning] is false. */
     val findings: Map<String, Finding> = emptyMap(),
@@ -92,6 +96,8 @@ data class UiState(
     val muted: Set<String> = emptySet(),
     /** Packages of apps the user trusts: every check still lists them, but none counts them. */
     val trusted: Set<String> = emptySet(),
+    /** Missing, legacy or changed signers. These exceptions are inactive. */
+    val inactiveTrust: Set<String> = emptySet(),
     /** Labels of the [trusted] apps by package; the package name when the app is gone. */
     val trustedLabels: Map<String, String> = emptyMap(),
     /** Null until first read. */
@@ -150,7 +156,6 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         UiState(
             total = checks.size,
             muted = readMuted(),
-            trusted = readTrusted(),
             hidePersonal = prefs.getBoolean(KEY_HIDE_PERSONAL, true),
             schedule = schedule.interval,
             notify = schedule.notify,
@@ -179,6 +184,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
 
     /** One icon switch at a time. */
     private val appIconLock = Mutex()
+    private val trustLock = Mutex()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
@@ -194,6 +200,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private var scanJob: Job? = null
+    private var comparisonJob: Job? = null
     private var initialScanStarted = false
 
     /** Whether Droynis already scanned again for the Shizuku that runs now. */
@@ -232,7 +239,6 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         initialScanStarted = true
         val application = getApplication<Application>()
         scan()
-        refreshTrustedLabels()
         // Brings the schedule back after a force stop, which cancels it; a matching job is left alone.
         val interval = schedule.interval
         if (interval != ScanInterval.OFF) {
@@ -254,7 +260,41 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         SharedPlatform.release(platform)
     }
 
+    /** Optional local file. No persisted URI permission, indicator list, report field or score change. */
+    fun compareApks(uri: Uri) {
+        if (_state.value.scanning || _state.value.result == null) return
+        clearApkComparison()
+        val app = getApplication<Application>()
+        _state.update { it.copy(apkComparison = ApkComparison.Running(0, 0)) }
+        comparisonJob = viewModelScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    if (uri.scheme != ContentResolver.SCHEME_CONTENT) return@withContext ApkComparison.Unavailable
+                    val input = app.contentResolver.openInputStream(uri) ?: return@withContext ApkComparison.Unavailable
+                    val hashes = input.use { ApkHashes.read(it) } ?: return@withContext ApkComparison.InvalidList
+                    hashes.compare(installedBaseApks(app)) { done, total ->
+                        withContext(Dispatchers.Main.immediate) {
+                            _state.update { it.copy(apkComparison = ApkComparison.Running(done, total)) }
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ApkComparison.Unavailable
+            }
+            _state.update { it.copy(apkComparison = result) }
+        }
+    }
+
+    fun clearApkComparison() {
+        comparisonJob?.cancel()
+        comparisonJob = null
+        _state.update { it.copy(apkComparison = ApkComparison.NotRun) }
+    }
+
     fun scan(rememberForReports: Boolean = false) {
+        clearApkComparison()
         val previous = scanJob
         previous?.cancel()
         // Off the main thread from start to end: when the app opens, the main thread is busy drawing
@@ -268,7 +308,8 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
             _state.update { it.copy(scanning = true, findings = emptyMap()) }
             // A scheduled scan may be running on the same platform: wait for it to finish.
             val context = SharedPlatform.scanLock.withLock {
-                val scanContext = platform.newScanContext().copy(trustedApps = _state.value.trusted)
+                val trusted = verifiedTrust()
+                val scanContext = platform.newScanContext().copy(trustedApps = trusted)
                 // Read after newScanContext, which connects Shizuku and opens root, and shown in one update.
                 val shizuku = platform.shizuku.status()
                 val root = platform.root.status()
@@ -295,7 +336,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun completeReportScan(result: ScanResult, rememberForReports: Boolean) {
         reportHistoryLoaded.join()
-        val current = ReportSnapshot.of(result)
+        val current = ReportSnapshot.of(result, schedule.snapshotKey)
         var previous: ReportSnapshot? = null
         try {
             ReportHistoryStore.update(getApplication()) { history ->
@@ -416,25 +457,40 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /**
-     * Trusts [packageName] in every check, or stops trusting it. The checks that list the app run
-     * again at once, so their results and the score follow; the rest of the scan stays as it is.
-     */
-    fun setTrusted(packageName: String, trusted: Boolean) {
-        val current = _state.value.trusted
-        if ((packageName in current) == trusted) return
-        saveTrusted(if (trusted) current + packageName else current - packageName)
-        message(if (trusted) R.string.app_trusted else R.string.app_untrusted)
-        recheck(checksListing(setOf(packageName)))
+    fun setTrusted(packageName: String, trusted: Boolean) = changeTrust(packageName, trusted)
+
+    fun untrustAll() = changeTrust(null, false)
+
+    private fun changeTrust(pkg: String?, trusted: Boolean) {
+        viewModelScope.launch {
+            trustLock.withLock {
+                val app = getApplication<Application>()
+                val saved = withContext(Dispatchers.IO) {
+                    if (pkg == null) {
+                        AppTrust.clear(app)
+                        true
+                    } else AppTrust.set(app, pkg, trusted)
+                }
+                if (!saved) {
+                    message(R.string.trust_unavailable)
+                    return@withLock
+                }
+                message(when {
+                    pkg == null -> R.string.all_untrusted
+                    trusted -> R.string.app_trusted
+                    else -> R.string.app_untrusted
+                })
+                recheckTrust()
+            }
+        }
     }
 
-    /** Stops trusting every app, and runs the checks that listed one again. */
-    fun untrustAll() {
-        val trusted = _state.value.trusted
-        if (trusted.isEmpty()) return
-        saveTrusted(emptySet())
-        message(R.string.all_untrusted)
-        recheck(checksListing(trusted))
+    /** Called under the shared scan lock, off the UI thread, including for partial rechecks. */
+    private fun verifiedTrust(): Set<String> {
+        val verified = AppTrust.verified(getApplication())
+        val labels = (verified.active + verified.inactive).associateWith { platform.packages.label(it) }
+        _state.update { it.copy(trusted = verified.active, inactiveTrust = verified.inactive, trustedLabels = labels) }
+        return verified.active
     }
 
     /** Ids of the checks whose last result lists one of [packages] as an app it counts or trusts. */
@@ -443,37 +499,10 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
             .filter { finding -> finding.evidence.any { it.trust in TRUSTABLE && it.packageName in packages } }
             .mapTo(HashSet()) { it.spec.id }
 
-    private fun saveTrusted(packages: Set<String>) {
-        prefs.edit().putStringSet(KEY_TRUSTED, packages).apply()
-        _state.update { it.copy(trusted = packages) }
-        refreshTrustedLabels()
-    }
-
-    /** Loads the label of every trusted app, off the main thread: each one opens that app's resources. */
-    private fun refreshTrustedLabels() {
-        val packages = _state.value.trusted.toList()
-        viewModelScope.launch(Dispatchers.IO) {
-            val labels = packages.associateWith { platform.packages.label(it) }
-            _state.update { it.copy(trustedLabels = labels) }
-        }
-    }
-
-    /**
-     * Runs only the checks in [checkIds] again, with the trusted apps as they are now, and puts their
-     * results into the last scan. While a full scan runs, or before the first one, it scans instead.
-     */
-    private fun recheck(checkIds: Set<String>) {
-        // A running scan started with the old trust, and may not have reached these checks yet.
+    /** Refresh every affected check, even when only the installer was trusted. */
+    private fun recheckTrust() {
         if (_state.value.scanning || _state.value.result == null) {
             scan()
-            return
-        }
-        val subset = checks.filter { it.spec.id in checkIds }
-        if (subset.isEmpty()) {
-            // No check lists these apps, so no result changes; reports still name the trusted apps.
-            _state.update { state ->
-                state.copy(result = state.result?.let { it.copy(context = it.context.copy(trustedApps = state.trusted)) })
-            }
             return
         }
         val previous = scanJob
@@ -483,8 +512,13 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
             val fresh = HashMap<String, Finding>()
             // Like a full scan, it waits for a scheduled scan on the same platform to finish.
             val context = SharedPlatform.scanLock.withLock {
-                val scanContext = platform.newScanContext().copy(trustedApps = _state.value.trusted)
+                val trusted = verifiedTrust()
+                val scanContext = platform.newScanContext().copy(trustedApps = trusted)
                 try {
+                    val old = _state.value.result?.context?.trustedApps.orEmpty()
+                    val changed = (old - trusted) + (trusted - old)
+                    val affected = checksListing(changed) + "SUSP-5004"
+                    val subset = checks.filter { it.spec.id in affected }
                     scanner.scan(subset, scanContext).collect { fresh[it.spec.id] = it }
                 } finally {
                     withContext(NonCancellable) { platform.scanFinished() }
@@ -543,7 +577,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
                 return@editReportHistory history
             }
             val facts = reportFacts(state.device ?: platform.build.device())
-            val baseline = ReportBaseline.capture(label, result, facts)
+            val baseline = ReportBaseline.capture(label, result, facts, schedule.snapshotKey)
             history.copy(baselines = if (replaceIndex < 0) baselines + baseline else {
                 baselines.toMutableList().apply { set(replaceIndex, baseline) }
             })
@@ -672,7 +706,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
 
     private fun recordBaseline(result: ScanResult) {
         if (schedule.interval == ScanInterval.OFF) return
-        val snapshot = ScanSnapshot.of(result.findings, result.index.score, System.currentTimeMillis())
+        val snapshot = ScanSnapshot.of(result.findings, result.index.score, System.currentTimeMillis(), schedule.snapshotKey)
         ScanHistory.record(getApplication(), snapshot)
     }
 
@@ -784,9 +818,6 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         return muted
     }
 
-    /** A copy: Android's returned set must not be changed. */
-    private fun readTrusted(): Set<String> = prefs.getStringSet(KEY_TRUSTED, null).orEmpty().toSet()
-
     private fun readThemeMode(): ThemeMode {
         val name = prefs.getString(KEY_THEME, null)
         return ThemeMode.entries.firstOrNull { it.name == name } ?: ThemeMode.SYSTEM
@@ -803,7 +834,6 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         private const val KEY_THEME = "theme"
         private const val KEY_ACCENT = "accent"
         internal const val KEY_MUTED = "muted_checks"
-        internal const val KEY_TRUSTED = "trusted_apps"
 
         /** Evidence whose result changes with trust; a NOT_COUNTED app never counts anyway. */
         private val TRUSTABLE = setOf(Trust.COUNTED, Trust.TRUSTED)

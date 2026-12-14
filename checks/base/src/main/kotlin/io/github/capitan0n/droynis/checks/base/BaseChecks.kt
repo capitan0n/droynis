@@ -77,7 +77,7 @@ fun baseChecks(probes: BaseProbes): List<Check> = listOf(
     HiddenAutostartCheck(probes.footprints, probes.packages, probes.battery),
     HiddenScreensCheck(probes.footprints, probes.packages, probes.usageHistory),
     InstalledByAppCheck(probes.packages),
-    TrojanPermissionsCheck(probes.footprints, probes.packages, probes.accessibility),
+    TrojanPermissionsCheck(probes.footprints, probes.packages, probes.accessibility, probes.permissions),
     TestKeyAppsCheck(probes.footprints, probes.packages),
     StalkerwareCheck,
     SystemNameAppsCheck(probes.packages),

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -80,6 +81,10 @@ fun ChecksScreen(
     onTier: (Tier?) -> Unit,
     onOpenCheck: (String) -> Unit,
     onUnmuteAll: () -> Unit,
+    scanning: Boolean,
+    trusted: Set<String>,
+    onTrust: (String, Boolean) -> Unit,
+    onOpenAppInfo: (String) -> Unit,
 ) {
     // Derived once per scan or filter change, not on every frame while the list scrolls.
     val verdicts = remember(findings) { findings.mapValues { it.value.verdict } }
@@ -111,6 +116,13 @@ fun ChecksScreen(
             }
             CheckGroup(group, shown, scored.count { verdicts[it.id] == Verdict.PASSED }, scored.size)
         }
+    }
+
+    var trustExpanded by rememberSaveable { mutableStateOf(false) }
+    val apps = remember(groups, findings, muted, trusted, scanning) {
+        val shown = groups.firstOrNull { it.category == Category.SUSPICIOUS_APPS }
+        if (scanning || shown == null) emptyList()
+        else suspiciousAppRows(shown.specs.filterNot { it.id in muted }.mapNotNull { findings[it.id] }, trusted)
     }
 
     LazyColumn(
@@ -176,6 +188,23 @@ fun ChecksScreen(
         for (group in groups) {
             item(key = "header-${group.category.name}", contentType = "header") {
                 CategoryHeader(group.category, passed = group.passed, total = group.total)
+            }
+            if (group.category == Category.SUSPICIOUS_APPS && apps.isNotEmpty()) {
+                item(key = "app-trust") {
+                    AppTrustHeader(apps.size, trustExpanded) { trustExpanded = !trustExpanded }
+                }
+                if (trustExpanded) {
+                    item(key = "app-trust-scope") {
+                        Text(
+                            stringResource(R.string.app_trust_scope),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    items(apps, key = { "trust-${it.pkg}" }, contentType = { "app-trust-row" }) { app ->
+                        SuspiciousAppTrustRow(app, app.pkg in trusted, onTrust, onOpenAppInfo)
+                    }
+                }
             }
             itemsIndexed(group.specs, key = { _, spec -> spec.id }, contentType = { _, _ -> "check" }) { index, spec ->
                 CheckRow(

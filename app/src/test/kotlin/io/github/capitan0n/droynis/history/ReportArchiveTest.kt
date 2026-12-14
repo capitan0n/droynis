@@ -73,6 +73,6 @@ class ReportArchiveTest {
             elapsedMillis = 1,
         )
         val findings = listOf(finding)
-        return ReportBaseline.capture(name, ScanResult(context, findings, HardeningIndex.of(findings)), emptyList())
+        return ReportBaseline.capture(name, ScanResult(context, findings, HardeningIndex.of(findings)), emptyList(), ByteArray(32))
     }
 }
