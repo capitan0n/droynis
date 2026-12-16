@@ -3,9 +3,9 @@
 # In use: AGP 9.5.1, Kotlin 2.4.21, Gradle 9.9.0. Kotlin's documented range (2.4.20: AGP <= 9.3.x,
 # Gradle <= 9.7.x) trails the releases; past it, CI is the evidence.
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 coroutines = "1.11.0"
-compose-bom = "2026.09.00"
+compose-bom = "2026.12.00"
 activity = "1.13.0"
 lifecycle = "2.11.0"
 # Material icons stopped at 1.7.8 (superseded by Material Symbols); pinned explicitly.
