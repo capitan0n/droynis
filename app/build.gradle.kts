@@ -51,7 +51,11 @@ android {
     }
 
     namespace = "io.github.capitan0n.droynis"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.capitan0n.droynis"

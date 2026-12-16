@@ -90,7 +90,7 @@ Tap Scan again, then turn USB debugging off. The grants survive reboots; `pm rev
 
 ## Build
 
-JDK 21 and the Android SDK (compileSdk 37).
+JDK 21 and Android SDK Platforms 37.0 and 37.1 (`platforms;android-37.0` and `platforms;android-37.1`).
 
 ```sh
 ./gradlew check          # unit tests, lint, and docs/CHECKS.md matching the code
