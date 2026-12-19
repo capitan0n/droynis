@@ -21,6 +21,7 @@ import io.github.capitan0n.droynis.checks.root.WirelessDebuggingNetworksCheck
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
+import io.github.capitan0n.droynis.platform.SHORT_DUMPSYS_COMMANDS
 import io.github.capitan0n.droynis.platform.ShellAccess
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
@@ -451,10 +452,10 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
 
     override fun dumpsys(service: String): Reading<String> {
-        if (service !in DUMPSYS_SERVICES) {
-            return Reading.Unavailable("not an allowed dumpsys service", Source("su: dumpsys", Grant.ROOT))
-        }
-        return read("dumpsys $service", "dumpsys $service", DUMPSYS_TIMEOUT_MILLIS) { _, output, source ->
+        val arguments = SHORT_DUMPSYS_COMMANDS[service]?.joinToString(" ")
+            ?: service.takeIf { it in DUMPSYS_SERVICES }
+            ?: return Reading.Unavailable("not an allowed dumpsys service", Source("su: dumpsys", Grant.ROOT))
+        return read("dumpsys $service", "dumpsys $arguments", DUMPSYS_TIMEOUT_MILLIS) { _, output, source ->
             readDumpsys(StringReader(output), source)
         }
     }

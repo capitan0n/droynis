@@ -135,7 +135,9 @@ class BackgroundSensorUseCheck(
                 evidence,
             )
         }
-        val names = latest.map { packages.label(it.first.first) }.distinct()
+        val labels = latest.map { it.first.first }.distinct().associateWith(packages::label)
+        val occurrences = labels.values.groupingBy { it }.eachCount()
+        val names = labels.map { (pkg, label) -> if (occurrences[label] == 1) label else "$label ($pkg)" }
         val sensors = latest.map { it.first.second }.distinct().sortedBy { it.ordinal }
         return Outcome.fail(
             "${count(names.size, "app")} used ${sensors.joinToString(" and ") { it.noun }} from the background: " +

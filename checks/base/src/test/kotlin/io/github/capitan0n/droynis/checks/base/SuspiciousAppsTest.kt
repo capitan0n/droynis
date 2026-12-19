@@ -286,6 +286,17 @@ class SuspiciousAppsTest {
     }
 
     @Test
+    fun `direct boot is named once and does not escalate a store add-on`() = runTest {
+        val plugin = footprint("a.plugin", entries = emptyList(), boot = true).copy(startsBeforeUnlock = true)
+        val outcome = autostart(plugin to app("a.plugin")).outcome()
+        val note = outcome.evidence.last().note.orEmpty()
+        assertTrue("before the first unlock" in note)
+        assertFalse("starts when the phone starts" in note)
+        assertEquals(Status.PASS, outcome.status)
+        assertNull(outcome.escalation)
+    }
+
+    @Test
     fun `an add-on from an app store is listed, not counted`() = runTest {
         val outcome = autostart(footprint("a.plugin", entries = emptyList(), boot = true) to app("a.plugin")).outcome()
 

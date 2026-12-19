@@ -15,6 +15,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class JsonReportTest {
@@ -28,8 +29,9 @@ class JsonReportTest {
         summary: String,
         evidence: List<Evidence>,
         command: String? = null,
+        declaredSeverity: Severity = severity,
     ) = Finding(
-        spec = CheckSpec(id, Category.DEVICE_INTEGRITY, "Title of $id", severity, "Why.", Remediation("Fix \"it\".", command = command)),
+        spec = CheckSpec(id, Category.DEVICE_INTEGRITY, "Title of $id", declaredSeverity, "Why.", Remediation("Fix \"it\".", command = command)),
         status = status,
         severity = severity,
         summary = summary,
@@ -42,10 +44,11 @@ class JsonReportTest {
             "INTG-1040", Status.FAIL, Severity.CRITICAL, "The bootloader is unlocked",
             listOf(Evidence("Device locked (attested)", "false", Source("Key attestation"), note = "line 1\nline 2")),
             command = "fastboot flashing lock",
+            declaredSeverity = Severity.NOTICE,
         ),
         finding(
             "ACCS-2011", Status.PASS, Severity.WARNING, "Path C:\\temp \"quoted\"\ttab",
-            listOf(Evidence("adb_enabled", null, Source("Settings.Global", Grant.DUMP), note = "bell\u0007")),
+            listOf(Evidence("adb_enabled", null, Source("Settings.Global", Grant.DUMP), note = "bell\u0007", personal = true)),
         ),
     )
 
@@ -62,7 +65,7 @@ class JsonReportTest {
         val root = MiniJson.parse(json) as Map<*, *>
 
         assertEquals("droynis-report", root["schema"])
-        assertEquals(1L, root["schemaVersion"])
+        assertEquals(2L, root["schemaVersion"])
         val scan = root["scan"] as Map<*, *>
         assertEquals("2026-10-05T14:02:00.000+03:00", scan["startedAt"])
         assertEquals("BASE", scan["tier"])
@@ -70,20 +73,28 @@ class JsonReportTest {
         assertEquals(mapOf("model" to "FP6"), root["device"])
 
         val score = root["score"] as Map<*, *>
-        assertEquals(33L, score["value"]) // 5 / 15; the cap never raises a score
-        assertEquals(33L, score["uncapped"])
-        assertEquals("F", score["grade"])
+        assertEquals(40L, score["value"])
+        assertEquals(71L, score["uncapped"]) // 5 / 7 before the cap for the effective CRITICAL severity
+        assertEquals("D", score["grade"])
         assertEquals(listOf("INTG-1040"), score["cappedBy"])
         assertEquals(mapOf("CRITICAL" to 1L), score["failed"])
 
         val first = (root["findings"] as List<*>).first() as Map<*, *>
         assertEquals("INTG-1040", first["id"])
         assertEquals("CRITICAL", first["verdict"])
-        assertEquals("Fix \"it\".", first["remediation"])
-        assertEquals("fastboot flashing lock", first["remediationCommand"])
-        assertEquals(null, ((root["findings"] as List<*>)[1] as Map<*, *>)["remediationCommand"])
-        assertEquals(false, first["muted"])
+        assertEquals("CRITICAL", first["severity"])
+        assertEquals("NOTICE", first["declaredSeverity"])
+        assertFalse("remediation" in first)
+        assertFalse("remediationCommand" in first)
+        assertFalse("muted" in first)
+        assertFalse("manualReview" in first)
         assertEquals(emptyList<Any>(), score["muted"])
+
+        val evidence = (first["evidence"] as List<*>).single() as Map<*, *>
+        assertEquals(
+            mapOf("label" to "Device locked (attested)", "value" to "false", "source" to "Key attestation", "note" to "line 1\nline 2"),
+            evidence,
+        )
     }
 
     @Test
@@ -99,8 +110,10 @@ class JsonReportTest {
         val verdicts = root["verdicts"] as Map<*, *>
         assertEquals(1L, verdicts["MUTED"])
         assertEquals(findings.size.toLong(), verdicts.values.sumOf { it as Long })
-        val muted = (root["findings"] as List<*>).map { (it as Map<*, *>)["muted"] }
-        assertEquals(listOf(true, false), muted) // still reported, with its real result
+        val results = (root["findings"] as List<*>).map { it as Map<*, *> }
+        assertEquals(true, results[0]["muted"])
+        assertEquals("FAIL", results[0]["status"])
+        assertFalse("muted" in results[1])
     }
 
     @Test
@@ -133,9 +146,11 @@ class JsonReportTest {
         val evidence = (second["evidence"] as List<*>).single() as Map<*, *>
 
         assertEquals("Path C:\\temp \"quoted\"\ttab", second["summary"])
+        assertTrue("value" in evidence)
         assertEquals(null, evidence["value"])
         assertEquals("DUMP", evidence["grant"])
         assertEquals("bell\u0007", evidence["note"])
+        assertEquals(true, evidence["personal"])
         assertTrue("\\u0007" in json)
     }
 
@@ -151,6 +166,9 @@ class JsonReportTest {
         assertEquals("UNKNOWN", item["status"])
         assertEquals("UNKNOWN", item["verdict"])
         assertEquals(true, item["manualReview"])
+        assertFalse("evidence" in item)
+        assertFalse("declaredSeverity" in item)
+        assertEquals(1L, (root["score"] as Map<*, *>)["unknown"])
         assertEquals(1L, (root["verdicts"] as Map<*, *>)["UNKNOWN"])
     }
 
@@ -158,7 +176,7 @@ class JsonReportTest {
     fun `output is stable and line-oriented for diffing`() {
         assertEquals(json, JsonReport.render(context, findings, HardeningIndex.of(findings), listOf(DeviceFact("model", "Model", "FP6")), "0.4.0"))
         assertTrue("\n    \"schemaVersion\"" !in json) // two-space indent at the top level
-        assertTrue("\n  \"schemaVersion\": 1,\n" in json)
+        assertTrue("\n  \"schemaVersion\": 2,\n" in json)
         assertTrue(json.endsWith("}\n"))
     }
 }

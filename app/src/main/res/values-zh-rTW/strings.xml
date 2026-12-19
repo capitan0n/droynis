@@ -191,8 +191,8 @@
     <string name="app_untrusted">已取消信任：該應用程式將重新計入檢查。正在重新檢查…</string>
     <string name="all_untrusted">已取消所有受信任應用程式。正在重新檢查…</string>
     <string name="trusted_title">信任的應用程式</string>
-    <string name="trusted_intro">各檢查項目仍會列出這些應用程式，但評估結果時不會計為安全缺失。輕觸叉號即可取消信任。</string>
-    <string name="trusted_empty">目前尚未將任何應用程式設為信任。若要設定信任，請開啟列有該應用程式的檢查項目（例如「通知存取權」），並於該應用程式下方輕觸「信任」。</string>
+    <string name="trusted_intro">信任僅適用於套件名稱與已驗證的簽署身分均相符的應用程式。輕觸叉號即可移除信任設定。</string>
+    <string name="trusted_empty">目前尚未將任何應用程式設為信任。請在「待檢視的應用程式」或「檢查」中的「可疑應用程式」輕觸「信任應用程式」。</string>
     <string name="trusted_listed_in">已列出但未計入缺失的項目：</string>
     <string name="trusted_not_listed">在最近一次掃描中，未見於任何檢查項目。</string>
     <string name="untrust_all">全部取消信任</string>
@@ -317,7 +317,7 @@
     <string name="schedule_run_failed">排程掃描失敗</string>
     <string name="schedule_notifications_denied">未允許通知權限。請再次切換開關，或前往 Android「設定」允許通知。</string>
     <string name="channel_worse">安全性惡化</string>
-    <string name="channel_worse_desc">排程掃描發現先前通過但現在未通過的檢查項目。</string>
+    <string name="channel_worse_desc">排程掃描發現新問題、嚴重程度升高，或有其他應用程式遭標示。</string>
     <string name="channel_results">掃描結果</string>
     <string name="channel_results_desc">每次排程掃描完成後的安全性評分。</string>
     <string name="notify_title">安全性評分 %1$d/100</string>
@@ -455,4 +455,36 @@
     <!-- Accessibility -->
     <string name="cd_expand">展開</string>
     <string name="cd_collapse">收合</string>
+
+    <string name="trust_unavailable">無法驗證已安裝應用程式的簽署憑證，未儲存信任設定。</string>
+    <string name="trust_inactive">信任未生效 · 仍計入檢查結果</string>
+    <string name="trust_inactive_hint">舊版的信任記錄缺少憑證、簽署者已變更，或應用程式無法使用。請先確認應用程式，再於檢查結果中重新輕觸「信任」。</string>
+    <plurals name="newly_flagged_apps">
+        <item quantity="other">新增 %d 個待檢視的應用程式</item>
+    </plurals>
+    <string name="review_trust_app">信任應用程式</string>
+    <string name="manage_app_trust">管理應用程式信任設定（%1$d）</string>
+    <string name="app_trust_scope">信任設定適用於支援此功能的檢查。信任安裝工具也可能影響其安裝的應用程式。</string>
+    <string name="app_review_title">待檢視的應用程式</string>
+    <string name="app_review_intro">每個應用程式只會列出一次，並可同時有兩種標籤。您可在「信任的應用程式」中取消信任。</string>
+    <string name="app_review_run_scan">執行掃描以檢視應用程式</string>
+    <string name="app_review_scanning">正在等候掃描完成</string>
+    <string name="app_review_empty">此掃描層級沒有標示任何應用程式</string>
+    <plurals name="app_review_count">
+        <item quantity="other">%d 個待檢視的應用程式</item>
+    </plurals>
+    <string name="app_review_previous">新掃描正在執行，目前顯示上一次的結果。</string>
+    <string name="app_review_profile_limit">Android 無法確認部分全裝置結果屬於哪個使用者設定檔，因此這些結果只會顯示在「檢查」中。</string>
+    <string name="review_filter">篩選應用程式</string>
+    <string name="review_filter_all">全部</string>
+    <string name="review_config_title">有風險</string>
+    <string name="review_behavior_title">可疑</string>
+    <string name="review_activity_reason">Android 記錄到此應用程式的敏感活動，且另有其他發現。</string>
+    <string name="review_empty_group">本次掃描沒有屬於此類別的應用程式。</string>
+    <string name="app_review_first">優先檢視</string>
+    <string name="app_review_worth">建議檢視</string>
+    <string name="app_review_hidden_access">此應用程式隱藏了圖示，且具有高權限或近期曾進行敏感活動。</string>
+    <string name="app_review_install_access">此應用程式的安裝來源或身分異常，且具有高權限或近期曾進行敏感活動。</string>
+    <string name="app_review_combined_control">此應用程式已啟用無障礙服務及其他可用於控制或監控裝置的權限。</string>
+    <string name="app_review_several">多項發現指向此應用程式。</string>
 </resources>

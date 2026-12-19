@@ -1,6 +1,7 @@
 package io.github.capitan0n.droynis.platform.shizuku
 
 import android.os.ParcelFileDescriptor
+import io.github.capitan0n.droynis.platform.SHORT_DUMPSYS_COMMANDS
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
 import io.github.capitan0n.droynis.platform.root.RootConfigReader
@@ -178,7 +179,7 @@ class ShellService : IShellService.Stub() {
             "telephony.registry" to listOf("telephony.registry"),
             "user" to listOf("user"),
             "supervision" to listOf("supervision"),
-        )
+        ) + SHORT_DUMPSYS_COMMANDS
 
         const val COMMAND_TIMEOUT_SECONDS = 10L
         const val DUMPSYS_TIMEOUT_SECONDS = 30L

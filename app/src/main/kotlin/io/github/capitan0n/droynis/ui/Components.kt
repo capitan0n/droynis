@@ -232,6 +232,7 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     accent: Color = MaterialTheme.colorScheme.primary,
     trailing: @Composable () -> Unit = {},
+    titleContent: @Composable () -> Unit = { Text(title, style = MaterialTheme.typography.titleMedium) },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
@@ -243,7 +244,7 @@ fun SectionCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(icon, accent, size = 36.dp)
                 Spacer(Modifier.width(12.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Box(Modifier.weight(1f)) { titleContent() }
                 trailing()
             }
             Spacer(Modifier.height(12.dp))

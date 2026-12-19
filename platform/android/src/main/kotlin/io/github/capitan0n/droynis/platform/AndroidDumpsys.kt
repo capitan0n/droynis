@@ -10,6 +10,12 @@ import java.io.Reader
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
+/** Fixed read-only dumps with short service-side deadlines, shared by every privilege route. */
+internal val SHORT_DUMPSYS_COMMANDS = mapOf(
+    "sensorservice" to listOf("-t", "1", "sensorservice"),
+    "bluetooth_manager" to listOf("-t", "2", "bluetooth_manager"),
+)
+
 /**
  * Runs `/system/bin/dumpsys` as Droynis itself. The service checks our permissions (DUMP, and for
  * some services PACKAGE_USAGE_STATS) and answers "Permission Denial" without them. No hidden API
@@ -22,7 +28,8 @@ internal object AndroidDumpsys : Dumpsys {
     override fun dump(service: String, vararg args: String): Reading<String> {
         val source = Source((listOf("dumpsys", service) + args).joinToString(" "), Grant.DUMP)
         return probe(source) {
-            val process = ProcessBuilder(listOf(DUMPSYS, service) + args).redirectErrorStream(true).start()
+            val arguments = SHORT_DUMPSYS_COMMANDS[service]?.takeIf { args.isEmpty() } ?: (listOf(service) + args)
+            val process = ProcessBuilder(listOf(DUMPSYS) + arguments).redirectErrorStream(true).start()
             try {
                 process.outputStream.close()
                 val result = process.inputStream.bufferedReader().use { readDumpsys(it, source) }
@@ -54,7 +61,8 @@ internal class RoutedDumpsys(
         val key = (listOf(service) + args).joinToString(" ")
         // These single-check dumps can contain unrelated personal details.
         when (key) {
-            "notification --zen", "usb", "supervision", "activity permissions" -> return read(service, *args)
+            "notification --zen", "usb", "supervision", "activity permissions",
+            "sensorservice", "bluetooth_manager" -> return read(service, *args)
         }
         return synchronized(locks.computeIfAbsent(key) { Any() }) {
             val now = System.nanoTime()

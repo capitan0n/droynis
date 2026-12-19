@@ -296,7 +296,7 @@ fun DroynisApp(
     BackHandler(enabled = openCheckId == null && setup != null) { setupTier = null }
     BackHandler(enabled = openCheckId == null && showCatalog) { showCatalog = false }
     BackHandler(enabled = openCheckId == null && showTrusted) { showTrusted = false }
-    BackHandler(enabled = openCheckId == null && showAppsToReview) { showAppsToReview = false }
+    BackHandler(enabled = openCheckId == null && showAppsToReview && !showTrusted) { showAppsToReview = false }
     BackHandler(enabled = openCheckId != null) { openCheckId = null }
     BackHandler(enabled = showAbout) { showAbout = false }
 
@@ -436,6 +436,7 @@ fun DroynisApp(
                     is Tier -> AccessSetupScreen(target, catalog, state, actions)
                     TrustedPage -> TrustedAppsScreen(
                         trusted = state.trusted,
+                        inactive = state.inactiveTrust,
                         labels = state.trustedLabels,
                         findings = state.findings,
                         catalog = catalog,
@@ -446,6 +447,9 @@ fun DroynisApp(
                     AppsToReviewPage -> tabStates.SaveableStateProvider("apps_to_review") {
                         AppsToReviewScreen(
                             review = appReviews,
+                            trusted = state.trusted,
+                            onTrust = actions::setTrusted,
+                            onManageTrusted = { showTrusted = true },
                             scanning = state.scanning,
                             onOpenCheck = { openCheckId = it },
                             onOpenAppInfo = { actions.openAppSettings(emptyList(), it) },
@@ -483,6 +487,11 @@ fun DroynisApp(
                                 onShowAppsToReview = { showAppsToReview = true },
                             )
                             Tab.CHECKS -> ChecksScreen(
+                                appReviews = appReviews,
+                                scanning = state.scanning,
+                                trusted = state.trusted,
+                                onTrust = actions::setTrusted,
+                                onOpenAppInfo = { actions.openAppSettings(emptyList(), it) },
                                 catalog = catalog,
                                 findings = state.findings,
                                 muted = state.muted,

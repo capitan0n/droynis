@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-136 checks. Each one's full explanation and fix are in the app: tap the check.
+142 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read. Unverified results are marked Unknown, Not available, or Manual review.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -14,10 +14,10 @@
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
 | [Access control](#access-control) | 19 | 2 | 2 | 3 | 26 |
 | [App security](#app-security) | 20 | 9 | 2 | 5 | 36 |
-| [Privacy](#privacy) | 6 | 4 | 1 | – | 11 |
+| [Privacy](#privacy) | 10 | 5 | 1 | – | 16 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
-| [Network and radios](#network-and-radios) | 13 | 8 | 3 | 2 | 26 |
-| **All** | 83 | 28 | 10 | 15 | 136 |
+| [Network and radios](#network-and-radios) | 13 | 9 | 3 | 2 | 27 |
+| **All** | 87 | 30 | 10 | 15 | 142 |
 
 ## Device integrity
 
@@ -129,10 +129,15 @@
 | APPS-4023 | Apps that request the Advertising ID | Base | Info | an app declares the Advertising ID permission (information only) |
 | APPS-4024 | Advertising ID settings | Base | Info | never (manual review of the Advertising ID in Settings) |
 | APPS-4026 | Apps with photo library permissions | Base | Info | never (reports photo read grants and original-location permission) |
+| APPS-4027 | Apps requesting broad visibility of installed apps (Android 11+) | Base | Info | never (lists QUERY_ALL_PACKAGES and broad MAIN queries in user apps) |
+| APPS-4028 | Apps requesting high-rate motion sensor access (Android 12+) | Base | Info | never (lists requests for high sampling rates on motion and position sensors) |
+| APPS-4029 | Older apps with local network access (Android 17+) | Base | Info | never (lists user apps targeting API 36 or lower with Internet and local network grants) |
+| APPS-4030 | Link to Windows app and notification access | Base | Info | never (reports known Link to Windows packages and their notification access) |
 | APPS-4103 | Apps with access to all files (Android 11+) | ADB | Notice | a user app has all files access |
 | APPS-4107 | Apps that can manage your media (Android 12+) | ADB | Info | a user app may change or delete media without asking (information only) |
 | APPS-4113 | Camera and microphone privacy switches (Android 12+) | ADB | Info | never (reports the camera and microphone privacy switches) |
 | APPS-4115 | Apps with persistent folder access | ADB | Notice | a user app has a persisted writable directory-tree grant from another provider |
+| APPS-4116 | Apps registered for motion sensors | ADB | Info | never (lists current motion sensor registrations in this profile) |
 | APPS-4202 | Clipboard access alerts (Android 12+) | Shizuku | Notice | "Show clipboard access" is off, so apps read the clipboard silently |
 
 ## Suspicious apps
@@ -143,8 +148,8 @@
 | SUSP-5002 | Hidden apps set up to run in the background | Base | Warning | an app that hides from the app drawer, or one without an icon from outside an app store, declares it starts at boot, runs foreground services, draws over other apps, shows full-screen pop-ups or skips battery limits (critical when it hides and came from outside an app store) |
 | SUSP-5003 | Hidden apps showing screens | Base | Warning | an app that hides from the app drawer, or one without an icon from outside an app store, brought its own screen to the front in the last 7 days (critical when it hides and came from outside an app store) |
 | SUSP-5004 | Apps installed by another app | Base | Warning | an app was installed by another app you installed that isn't an app store or an installer tool |
-| SUSP-5005 | Apps with banking-trojan permissions | Base | Warning | an installed app declares an accessibility service and asks for SMS and to draw over other apps (critical when it came from outside an app store or its accessibility service is on) |
-| SUSP-5006 | Apps signed with a debug or test key | Base | Notice | a user app is signed with Android's debug key or a public test key (warning for a test key, or a debug key on an app that isn't debuggable) |
+| SUSP-5005 | Apps requesting accessibility, SMS and overlays | Base | Warning | an installed app declares an accessibility service and asks for SMS and to draw over other apps (critical when it came from outside an app store and has both enabled accessibility and an SMS grant) |
+| SUSP-5006 | Public test certificates and debug builds | Base | Notice | a user app matches a public AOSP test certificate (warning) or is debuggable and uses the standard Android Debug certificate name |
 | SUSP-5007 | Known stalkerware and monitoring apps (inactive) | Base | Info | never (inactive by design) |
 | SUSP-5008 | Apps using a built-in app's name | Base | Notice | an app from outside an app store shows the same name as an app that came with the phone (a warning when that app is a core one, such as Settings or Google Play services) |
 | SUSP-5009 | Apps posing as an app store | Base | Warning | a user app uses the package name of an app store whose signing keys Droynis knows, but none of them (critical when it has installed other apps) |
@@ -179,6 +184,7 @@
 | NETW-3106 | Call forwarding | ADB | Warning | a SIM in use forwards all calls to another number |
 | NETW-3107 | Hotspot 2.0 (Passpoint) | ADB | Notice | Hotspot 2.0 (Passpoint) is enabled |
 | NETW-3108 | Enterprise Wi-Fi server validation (Android 11+) | ADB | Warning | a saved enterprise Wi-Fi network is configured to skip server certificate validation |
+| NETW-3109 | Paired Bluetooth wearables and LE connections | ADB | Info | never (reports observed Bluetooth pairings and available GATT connections) |
 | NETW-3201 | Always-on VPN lockdown | Shizuku | Notice | lockdown is off for an always-on VPN, or installed apps are exempt from lockdown |
 | NETW-3202 | Mobile network encryption (Android 14+) | Shizuku | Notice | the phone accepts mobile connections without encryption (Require encryption is off) |
 | NETW-3203 | Mobile network security alerts (Android 15+) | Shizuku | Notice | the phone doesn't warn about signs of a fake cell tower (Network notifications are off) |

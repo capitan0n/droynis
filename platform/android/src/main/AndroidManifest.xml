@@ -21,6 +21,11 @@
     <!-- Read whether Android 16 Advanced Protection is on, for INTG-1030. -->
     <uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />
 
+    <!-- Optional NETW-3109 live GATT inventory. Granted only through the user's App info. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+
     <!--
         Optional ADB tier. Not granted at install: only `adb shell pm grant` can give them, and
         `pm revoke` takes them back. Without them the ADB-tier checks show as N/A.

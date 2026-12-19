@@ -21,11 +21,11 @@ data class ReportSnapshot(
     val muted: Set<String>,
 ) {
     companion object {
-        fun of(result: ScanResult) = ReportSnapshot(
+        fun of(result: ScanResult, key: ByteArray) = ReportSnapshot(
             scan = ScanSnapshot.of(
                 result.findings,
                 result.index.score,
-                result.context.startedAt.toInstant().toEpochMilli(),
+                result.context.startedAt.toInstant().toEpochMilli(), key,
             ),
             appVersion = BuildConfig.VERSION_NAME,
             sdkInt = result.context.sdkInt,
@@ -44,10 +44,10 @@ data class ReportBaseline(
     val reportJson: String? = null,
 ) {
     companion object {
-        fun capture(name: String, result: ScanResult, facts: List<DeviceFact>) = ReportBaseline(
+        fun capture(name: String, result: ScanResult, facts: List<DeviceFact>, key: ByteArray) = ReportBaseline(
             id = UUID.randomUUID().toString(),
             name = name,
-            snapshot = ReportSnapshot.of(result),
+            snapshot = ReportSnapshot.of(result, key),
             reportJson = JsonReport.render(
                 result.context, result.findings, result.index, facts, BuildConfig.VERSION_NAME, hidePersonal = true,
             ),
@@ -81,6 +81,7 @@ data class ReportComparison(
     val lessSevere: List<String>,
     val comparedCount: Int,
     val scoreCoverageChanged: Boolean,
+    val addedApps: Map<String, Int>,
 ) {
     companion object {
         fun between(before: ReportSnapshot, current: ReportSnapshot): ReportComparison {
@@ -93,6 +94,7 @@ data class ReportComparison(
             val compared = currentlyVerified.keys.intersect(previouslyVerified.keys)
             return ReportComparison(
                 newIssues = changes.newIssues,
+                addedApps = changes.addedApps,
                 fixed = changes.fixed,
                 couldNotVerify = changes.notRun,
                 newlyChecked = currentlyVerified.keys.filter { it !in previouslyVerified },
@@ -100,7 +102,7 @@ data class ReportComparison(
                 lessSevere = compared.filter { id ->
                     val old = previouslyVerified.getValue(id)
                     val now = currentlyVerified.getValue(id)
-                    old.status == now.status && now.status == Status.FAIL &&
+                    id !in changes.addedApps && old.status == now.status && now.status == Status.FAIL &&
                         now.severity < old.severity
                 },
                 comparedCount = compared.size,

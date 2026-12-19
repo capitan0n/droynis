@@ -1,8 +1,11 @@
 package io.github.capitan0n.droynis
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -47,6 +50,20 @@ class DroynisAppTest {
         // The gauge reads "/ 100" once the first scan has finished; before, it shows the logo.
         compose.waitUntil(SCAN_TIMEOUT_MS) {
             compose.onAllNodesWithText(text(R.string.score_out_of)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun reviewOffersCategoryFiltersAndTrustSettings() {
+        waitForScan()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text(R.string.app_review_title)))
+        compose.onNodeWithText(text(R.string.app_review_title)).performClick()
+        compose.onNodeWithText(text(R.string.trusted_title)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.navigate_back)).performClick()
+        compose.onNodeWithText(text(R.string.app_review_title)).assertExists()
+        for (group in listOf(R.string.review_config_title, R.string.review_behavior_title, R.string.review_filter_all)) {
+            compose.onNode(hasText(text(group)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+                .performScrollTo().performClick().assertIsSelected()
         }
     }
 

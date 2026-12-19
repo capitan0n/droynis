@@ -2,6 +2,8 @@ package io.github.capitan0n.droynis.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +24,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.capitan0n.droynis.R
+import io.github.capitan0n.droynis.core.AppAssessment
 import io.github.capitan0n.droynis.core.AppReview
 import io.github.capitan0n.droynis.core.AppReviewReason
 import io.github.capitan0n.droynis.core.AppReviews
@@ -56,7 +65,12 @@ fun AppsToReviewScreen(
     scanning: Boolean,
     onOpenCheck: (String) -> Unit,
     onOpenAppInfo: (String) -> Unit,
+    trusted: Set<String>,
+    onTrust: (String, Boolean) -> Unit,
+    onManageTrusted: () -> Unit,
 ) {
+    var selected by rememberSaveable { mutableStateOf<AppAssessment?>(null) }
+    val apps = review?.apps.orEmpty().filter { selected == null || selected in it.assessments }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -65,7 +79,10 @@ fun AppsToReviewScreen(
         item {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.app_review_intro), style = MaterialTheme.typography.bodyMedium)
-                Text(appReviewStatus(review, scanning), style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(appReviewStatus(review, scanning), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = onManageTrusted) { Text(stringResource(R.string.trusted_title)) }
+                }
                 if (scanning && review != null) {
                     Text(stringResource(R.string.app_review_previous), style = MaterialTheme.typography.bodySmall)
                 }
@@ -74,8 +91,14 @@ fun AppsToReviewScreen(
                 }
             }
         }
-        items(review?.apps.orEmpty(), key = { it.packageName }) { app ->
-            AppReviewCard(app, onOpenCheck, onOpenAppInfo)
+        if (review != null) {
+            item { AppAssessmentFilters(selected) { selected = it } }
+            if (selected != null && apps.isEmpty()) {
+                item { Text(stringResource(R.string.review_empty_group), style = MaterialTheme.typography.bodyMedium) }
+            }
+        }
+        items(apps, key = { it.packageName }) { app ->
+            AppReviewCard(app, app.packageName in trusted, scanning, onTrust, onOpenCheck, onOpenAppInfo)
         }
     }
 }
@@ -89,22 +112,39 @@ private fun appReviewStatus(review: AppReviews?, scanning: Boolean): String = wh
 }
 
 @Composable
-private fun AppReviewCard(app: AppReview, onOpenCheck: (String) -> Unit, onOpenAppInfo: (String) -> Unit) {
+private fun AppReviewCard(
+    app: AppReview,
+    trusted: Boolean,
+    scanning: Boolean,
+    onTrust: (String, Boolean) -> Unit,
+    onOpenCheck: (String) -> Unit,
+    onOpenAppInfo: (String) -> Unit,
+) {
     val priority = if (app.reviewFirst) R.string.app_review_first else R.string.app_review_worth
-    val reason = when (app.reason) {
-        AppReviewReason.HIDDEN_WITH_ACCESS -> R.string.app_review_hidden_access
-        AppReviewReason.INSTALL_OR_IMPERSONATION_WITH_ACCESS -> R.string.app_review_install_access
-        AppReviewReason.COMBINED_APP_CONTROL -> R.string.app_review_combined_control
-        AppReviewReason.SEVERAL_FINDINGS -> R.string.app_review_several
-    }
     val accent = if (app.reviewFirst) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    SectionCard(title = app.label, icon = Icons.Rounded.Warning, accent = accent) {
+    SectionCard(
+        title = app.label,
+        icon = Icons.Rounded.Warning,
+        accent = accent,
+        titleContent = { AppAssessmentTitle(app.label, app.assessments) },
+    ) {
         Text(app.packageName, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
         Text(
             stringResource(priority), color = accent, style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Text(stringResource(reason), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp))
+        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (reason in app.reasons) {
+                val text = when (reason) {
+                    AppReviewReason.SENSITIVE_ACTIVITY -> R.string.review_activity_reason
+                    AppReviewReason.HIDDEN_WITH_ACCESS -> R.string.app_review_hidden_access
+                    AppReviewReason.INSTALL_OR_IMPERSONATION_WITH_ACCESS -> R.string.app_review_install_access
+                    AppReviewReason.COMBINED_APP_CONTROL -> R.string.app_review_combined_control
+                    AppReviewReason.SEVERAL_FINDINGS -> R.string.app_review_several
+                }
+                Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         for (finding in app.findings) {
             HorizontalDivider()
             Surface(
@@ -124,8 +164,60 @@ private fun AppReviewCard(app: AppReview, onOpenCheck: (String) -> Unit, onOpenA
                 }
             }
         }
-        TextButton(onClick = { onOpenAppInfo(app.packageName) }, modifier = Modifier.align(Alignment.End)) {
-            Text(stringResource(R.string.schedule_app_info))
+        HorizontalDivider()
+        AppTrustActions(app.packageName, trusted, !scanning, onTrust, onOpenAppInfo)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AppAssessmentFilters(selected: AppAssessment?, onSelect: (AppAssessment?) -> Unit) {
+    Column(Modifier.padding(horizontal = 4.dp)) {
+        Text(stringResource(R.string.review_filter), style = MaterialTheme.typography.labelLarge)
+        FlowRow(
+            Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(selected = selected == null, onClick = { onSelect(null) },
+                label = { Text(stringResource(R.string.review_filter_all)) })
+            for (assessment in AppAssessment.entries) {
+                FilterChip(selected = selected == assessment, onClick = { onSelect(assessment) },
+                    label = { Text(stringResource(assessment.labelResource)) })
+            }
         }
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AppAssessmentTitle(label: String, assessments: Set<AppAssessment>) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium)
+        for (assessment in AppAssessment.entries) {
+            if (assessment !in assessments) continue
+            val suspicious = assessment == AppAssessment.SUSPICIOUS
+            Surface(
+                color = if (suspicious) colors.errorContainer else colors.secondaryContainer,
+                contentColor = if (suspicious) colors.onErrorContainer else colors.onSecondaryContainer,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    stringResource(assessment.labelResource),
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+private val AppAssessment.labelResource: Int
+    get() = when (this) {
+        AppAssessment.SUSPICIOUS -> R.string.review_behavior_title
+        AppAssessment.RISKY -> R.string.review_config_title
+    }

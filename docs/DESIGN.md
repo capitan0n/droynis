@@ -23,12 +23,56 @@ and N/A both stay out of the score. Muting a check also excludes it from the sco
 keeping its result visible in reports. See the [check catalog](CHECKS.md) for individual
 checks and their failure conditions.
 
+## Apps to review
+
+Each app appears once and can carry both labels. **Risky** highlights permissions, settings and
+other findings worth reviewing. **Suspicious** highlights combinations involving concealment,
+installation, impersonation or recorded activity. Both labels prompt a review, and legitimate apps
+can qualify. The filters show all apps or only apps with the selected label.
+
+Tap **Trust app** in Apps to review, or expand **Manage app trust** under Checks → Suspicious apps.
+The category lists each eligible package once alongside its visible check IDs, even when only
+one check flags it. A single check's label reflects whether it describes access or configuration,
+or reports behavior. App labels can be identical, so verify the package name. Trust applies
+across checks that support it. You can reverse it in **Trusted apps** or from the category.
+SUSP-5004 also honors trust in the installer of a package.
+
+Trust exceptions store the package name and the current set of signing certificate SHA-256
+fingerprints. Android-verified signing history supports rotation for a single signer. Multiple
+signers require an exact set match. A legacy name-only exception, unavailable signer or mismatch
+leaves the app counted. Review the app before renewing trust from a check.
+
 ## Privacy and reports
 
 The APK has no `INTERNET` permission. Scans run on the phone. When you share a report,
 **Hide personal details** is on by default and hides values such as IP addresses, Wi-Fi
 names and trusted computers. App names, the phone model and the Android version remain
 visible so the recipient can interpret the findings.
+
+If you allow Nearby devices in Droynis's App info on Android 12 or later, NETW-3109 can read the
+current GATT peer count when the Bluetooth diagnostics omit it. Scans never prompt for this
+permission. Bluetooth accessory names and addresses are omitted from evidence and reports.
+
+Local comparison snapshots store the status, severity and keyed hashes of counted package names
+for each failed check. The HMAC key is random per installation. Neither keys nor tokens appear in
+exports. A new package in a check that already fails counts as a regression even at the same
+severity. Older snapshots still compare status and severity. Package comparison starts when both
+scans have the new data. Detailed notifications show counts and check titles without app names.
+
+New JSON reports use schema `droynis-report` version 2. Fix instructions previously stored
+as `remediation` and `remediationCommand` are available in the app and Markdown report.
+
+| Omitted field | Meaning in version 2 |
+| --- | --- |
+| Finding `muted` | `false` |
+| Finding `declaredSeverity` | Same as `severity` |
+| Finding `evidence` | Empty list |
+| Evidence `grant`, `note`, `trust` | `null` |
+| Evidence `personal` | `false` |
+
+An unreadable evidence value is written as `"value": null`. Manual reviews use `UNKNOWN`
+for status and verdict and set `manualReview` to `true`. Saved reports export in their
+original format.
 
 ## Code layout
 

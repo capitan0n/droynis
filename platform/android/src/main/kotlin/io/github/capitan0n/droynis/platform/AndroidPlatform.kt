@@ -81,13 +81,16 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val build: BuildInfo = AndroidBuildInfo
     private val androidPackages = AndroidPackages(app, signersOf = StoreKeys.PACKAGES)
     override val packages: PackageInventory = androidPackages
+    override fun hasBroadAppQuery(packageName: String) = app.packageManager.broadAppQuery(packageName)
     private val devicePolicy = AndroidDevicePolicy(app, packages::label)
     override val policy: DevicePolicy = devicePolicy
     override fun familyLinkProfileOwner(): Reading<Boolean> = devicePolicy.familyLinkProfileOwner()
     override val accessibility: AccessibilityProbe = AndroidAccessibility(app, packages::label)
     override val network: NetworkProbe = AndroidNetwork(app)
     override val certificates: CertificateStore = AndroidCertificates
-    override val radios: RadioProbe = AndroidRadios(app)
+    private val androidRadios = AndroidRadios(app)
+    override val radios: RadioProbe = androidRadios
+    override fun connectedGattPeers(): Reading<Int> = androidRadios.connectedGattPeers()
     override val inputMethods: InputMethodProbe = AndroidInputMethods(app, packages::label)
     override val autofill: AutofillProbe = AndroidAutofill(app)
     override val properties: SystemProperties = AndroidSystemProperties

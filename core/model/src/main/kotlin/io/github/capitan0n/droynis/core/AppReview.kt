@@ -1,11 +1,15 @@
 package io.github.capitan0n.droynis.core
 
+/** Review labels. An app can qualify for both. */
+enum class AppAssessment { SUSPICIOUS, RISKY }
+
 /** A reason to look at the app sooner. This is separate from check severity. */
-enum class AppReviewReason {
-    HIDDEN_WITH_ACCESS,
-    INSTALL_OR_IMPERSONATION_WITH_ACCESS,
-    COMBINED_APP_CONTROL,
-    SEVERAL_FINDINGS,
+enum class AppReviewReason(val assessment: AppAssessment) {
+    HIDDEN_WITH_ACCESS(AppAssessment.SUSPICIOUS),
+    SENSITIVE_ACTIVITY(AppAssessment.SUSPICIOUS),
+    INSTALL_OR_IMPERSONATION_WITH_ACCESS(AppAssessment.SUSPICIOUS),
+    COMBINED_APP_CONTROL(AppAssessment.RISKY),
+    SEVERAL_FINDINGS(AppAssessment.RISKY),
 }
 
 data class AppReviewFinding(val spec: CheckSpec, val evidence: List<Evidence>)
@@ -13,16 +17,21 @@ data class AppReviewFinding(val spec: CheckSpec, val evidence: List<Evidence>)
 data class AppReview(
     val packageName: String,
     val label: String,
-    val reason: AppReviewReason,
+    val reasons: List<AppReviewReason>,
     val findings: List<AppReviewFinding>,
 ) {
-    val reviewFirst: Boolean get() = reason != AppReviewReason.SEVERAL_FINDINGS
+    val assessments: Set<AppAssessment> = reasons.mapTo(linkedSetOf()) { it.assessment }
+    val reviewFirst: Boolean get() = reasons.any { it != AppReviewReason.SEVERAL_FINDINGS }
 }
 
 data class AppReviews(val apps: List<AppReview>, val unattributedFindings: Boolean)
 
 /** Correlates positive, app-specific evidence from one completed scan. No score or probe changes. */
-fun appsToReview(findings: List<Finding>, muted: Set<String>, trusted: Set<String>): AppReviews {
+fun appsToReview(
+    findings: List<Finding>,
+    muted: Set<String>,
+    trusted: Set<String>,
+): AppReviews {
     val singleUser = findings.any { finding ->
         finding.spec.id == "APPS-4017" && finding.status == Status.PASS &&
             finding.evidence.any { it.label == "Users and profiles of the phone" && it.value == "1" }
@@ -51,14 +60,24 @@ fun appsToReview(findings: List<Finding>, muted: Set<String>, trusted: Set<Strin
     val apps = byPackage.mapNotNull { (pkg, evidence) ->
         val ids = evidence.mapTo(mutableSetOf()) { it.spec.id }
         val signals = ids.mapNotNullTo(mutableSetOf()) { signalsByCheck[it] }
-        val reason = reviewReason(ids, signals) ?: return@mapNotNull null
+        val suspicious = suspiciousReason(ids, signals)
+        // A suspicious combination gets a second label when its permissions and settings
+        // qualify on their own. Keep the existing review threshold for other apps.
+        val riskSignals = if (suspicious == null) signals else ids.asSequence()
+            .filter { it != "SUSP-5105" }
+            .mapNotNull { signalsByCheck[it] }
+            .filter { it in configurationSignals }
+            .toSet()
+        val reasons = listOfNotNull(suspicious, riskyReason(riskSignals))
+        if (reasons.isEmpty()) return@mapNotNull null
         val label = evidence.asSequence().flatMap { it.evidence.asSequence() }.mapNotNull { row ->
             // Most rows use "Label (package)"; accessibility uses "Label (package/Service)".
             row.value?.substringBeforeLast(" ($pkg")?.takeIf { it.isNotBlank() && it != row.value }
         }.firstOrNull() ?: pkg
-        AppReview(pkg, label, reason, evidence) to (signals - Signal.CONTEXT).size
+        AppReview(pkg, label, reasons, evidence) to (signals - Signal.CONTEXT).size
     }.sortedWith(
-        compareByDescending<Pair<AppReview, Int>> { it.first.reviewFirst }
+        compareByDescending<Pair<AppReview, Int>> { AppAssessment.SUSPICIOUS in it.first.assessments }
+            .thenByDescending { it.first.reviewFirst }
             .thenByDescending { it.second }
             .thenBy { it.first.label.lowercase() }
             .thenBy { it.first.packageName },
@@ -66,21 +85,35 @@ fun appsToReview(findings: List<Finding>, muted: Set<String>, trusted: Set<Strin
     return AppReviews(apps, unattributedFindings)
 }
 
-private fun reviewReason(ids: Set<String>, signals: Set<Signal>): AppReviewReason? {
+private fun suspiciousReason(ids: Set<String>, signals: Set<Signal>): AppReviewReason? {
     val accessibility = Signal.ACCESSIBILITY in signals
     val admin = Signal.ADMIN in signals
     val screen = Signal.SCREEN in signals
     val observed = Signal.BACKGROUND_ACCESS in signals || "SUSP-5105" in ids
     val powerfulAccess = accessibility || admin || screen || Signal.SHELL in signals
     return when {
-        "SUSP-5001" in ids && (powerfulAccess || observed) -> AppReviewReason.HIDDEN_WITH_ACCESS
+        "SUSP-5001" in ids && (powerfulAccess || observed || Signal.NOTIFICATIONS in signals) ->
+            AppReviewReason.HIDDEN_WITH_ACCESS
         (Signal.INSTALLER in signals || Signal.IMPERSONATION in signals) && (powerfulAccess || observed) ->
             AppReviewReason.INSTALL_OR_IMPERSONATION_WITH_ACCESS
+        observed && (accessibility || admin || Signal.CONCEALMENT in signals || Signal.SHELL in signals ||
+            Signal.OVERLAY in signals || Signal.NOTIFICATIONS in signals) -> AppReviewReason.SENSITIVE_ACTIVITY
+        else -> null
+    }
+}
+
+private fun riskyReason(signals: Set<Signal>): AppReviewReason? {
+    val accessibility = Signal.ACCESSIBILITY in signals
+    val admin = Signal.ADMIN in signals
+    val screen = Signal.SCREEN in signals
+    val powerfulAccess = accessibility || admin || screen || Signal.SHELL in signals
+    val independentSignals = (signals - Signal.CONTEXT).size
+    return when {
         accessibility && (admin || screen ||
             (Signal.OVERLAY in signals && (Signal.NOTIFICATIONS in signals || Signal.MESSAGES in signals))) ->
             AppReviewReason.COMBINED_APP_CONTROL
-        (signals - Signal.CONTEXT).size >= 3 ||
-            ((signals - Signal.CONTEXT).size >= 2 && (powerfulAccess || observed)) -> AppReviewReason.SEVERAL_FINDINGS
+        independentSignals >= 3 ||
+            (independentSignals >= 2 && (powerfulAccess || Signal.BACKGROUND_ACCESS in signals)) -> AppReviewReason.SEVERAL_FINDINGS
         else -> null
     }
 }
@@ -105,6 +138,11 @@ private enum class Signal(vararg val checks: String) {
 }
 
 private val signalsByCheck = Signal.entries.flatMap { signal -> signal.checks.map { it to signal } }.toMap()
+
+private val configurationSignals = setOf(
+    Signal.ACCESSIBILITY, Signal.ADMIN, Signal.NOTIFICATIONS, Signal.MESSAGES, Signal.LOCATION,
+    Signal.SHELL, Signal.OVERLAY, Signal.ALL_FILES, Signal.INSTALL_PERMISSION, Signal.SCREEN,
+)
 
 private val deviceWideChecks = setOf(
     "APPS-4102", "APPS-4103", "APPS-4104", "APPS-4105", "APPS-4109", "APPS-4301",

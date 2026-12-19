@@ -187,12 +187,15 @@
     <string name="detail_untrust_app_for">Stop trusting %1$s</string>
     <string name="detail_trust_hint">Trust an app you know needs this kind of access, such as a watch app that reads your notifications and SMS. It stays listed, but no longer counts against this check or any other. Apps marked Not counted, such as ones that came with the phone, never change this result, so there is nothing to trust.</string>
     <string name="detail_not_counted">Not counted</string>
+    <string name="trust_unavailable">Could not verify the installed signing certificate. Trust was not saved.</string>
+    <string name="trust_inactive">Inactive · counts in checks</string>
+    <string name="trust_inactive_hint">An old trust entry has no saved certificate, the signer changed, or the app is unavailable. Check the app before tapping Trust again in a finding.</string>
     <string name="app_trusted">App trusted: it no longer counts in any check. Checking again…</string>
     <string name="app_untrusted">The app counts again. Checking again…</string>
     <string name="all_untrusted">No app is trusted any more. Checking again…</string>
     <string name="trusted_title">Trusted apps</string>
-    <string name="trusted_intro">Every check still lists these apps, but none counts them against the result. Tap the cross to stop trusting one.</string>
-    <string name="trusted_empty">No apps are trusted. To trust one, open a check that lists it, such as Notification access, and tap Trust under the app.</string>
+    <string name="trusted_intro">Active exceptions apply to the package and its verified signing identity. Tap the cross to remove an exception.</string>
+    <string name="trusted_empty">No apps are trusted. Tap Trust app in Apps to review or under Suspicious apps in Checks.</string>
     <string name="trusted_listed_in">Listed but not counted in</string>
     <string name="trusted_not_listed">No check lists it in the last scan.</string>
     <string name="untrust_all">Stop trusting all</string>
@@ -318,7 +321,7 @@
     <string name="schedule_run_failed">The scheduled scan failed</string>
     <string name="schedule_notifications_denied">Notifications not allowed. Try the switch again, or allow them in Android\'s settings.</string>
     <string name="channel_worse">Security got worse</string>
-    <string name="channel_worse_desc">A scheduled scan found a check that passed before and fails now.</string>
+    <string name="channel_worse_desc">A scheduled scan found a new failure, a higher severity or a newly flagged app.</string>
     <string name="channel_results">Scan results</string>
     <string name="channel_results_desc">The score after every scheduled scan.</string>
     <string name="notify_title">Security score %1$d/100</string>
@@ -329,6 +332,10 @@
     <string name="notify_short_previous">Previous scan: %1$d/100</string>
     <string name="notify_short_no_previous">No earlier score to compare with.</string>
     <string name="notify_and_more">%1$s and %2$d more</string>
+    <plurals name="newly_flagged_apps">
+        <item quantity="one">%d newly flagged app</item>
+        <item quantity="other">%d newly flagged apps</item>
+    </plurals>
     <plurals name="notify_new_issues">
         <item quantity="one">%1$d new problem: %2$s</item>
         <item quantity="other">%1$d new problems: %2$s</item>
@@ -459,8 +466,11 @@
     <!-- Accessibility -->
     <string name="cd_expand">Expand</string>
     <string name="cd_collapse">Collapse</string>
+    <string name="review_trust_app">Trust app</string>
+    <string name="manage_app_trust">Manage app trust (%1$d)</string>
+    <string name="app_trust_scope">Trust applies across supported checks. Trusting an installer can also affect apps it installed.</string>
     <string name="app_review_title">Apps to review</string>
-    <string name="app_review_intro">Findings for the same app are shown together. Review priority reflects the combination of findings.</string>
+    <string name="app_review_intro">Each app appears once and can have both labels. You can undo trust in Trusted apps.</string>
     <string name="app_review_run_scan">Run a scan to review apps</string>
     <string name="app_review_scanning">Waiting for the scan to finish</string>
     <string name="app_review_empty">No apps flagged at this scan level</string>
@@ -470,6 +480,12 @@
     </plurals>
     <string name="app_review_previous">Showing the previous scan while the new scan runs.</string>
     <string name="app_review_profile_limit">Some device-wide findings are only available in Checks because Android could not confirm which profile they came from.</string>
+    <string name="review_filter">Filter apps</string>
+    <string name="review_filter_all">All</string>
+    <string name="review_config_title">Risky</string>
+    <string name="review_behavior_title">Suspicious</string>
+    <string name="review_activity_reason">Android recorded sensitive activity alongside other findings for this app.</string>
+    <string name="review_empty_group">No apps in this category for the current scan.</string>
     <string name="app_review_first">Review first</string>
     <string name="app_review_worth">Worth reviewing</string>
     <string name="app_review_hidden_access">This app hides from the app drawer and has powerful access or recent sensitive activity.</string>

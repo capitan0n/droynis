@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import io.github.capitan0n.droynis.AppTrust
 import io.github.capitan0n.droynis.DroynisViewModel.Companion.reportFacts
 import io.github.capitan0n.droynis.R
 import io.github.capitan0n.droynis.ScanResult
@@ -99,7 +100,8 @@ object ScheduledScans {
             awaitShizuku(platform)
             val checks = allChecks(platform)
             val (scanContext, results) = SharedPlatform.scanLock.withLock {
-                val scanContext = platform.newScanContext().copy(trustedApps = settings.trusted)
+                val trusted = AppTrust.verified(app).active
+                val scanContext = platform.newScanContext().copy(trustedApps = trusted)
                 try {
                     scanContext to scanner.scan(checks, scanContext).toList()
                 } finally {
@@ -112,7 +114,8 @@ object ScheduledScans {
             val muted = settings.muted
             val index = HardeningIndex.of(findings, muted)
             val now = System.currentTimeMillis()
-            val snapshot = ScanSnapshot.of(findings, index.score, now)
+            val key = settings.snapshotKey
+            val snapshot = ScanSnapshot.of(findings, index.score, now, key)
             val previous = ScanHistory.record(app, snapshot)
             val changes = ScanChanges.between(previous, snapshot, muted)
             settings.recordRun(now, index.score, changes.newIssues.size)
@@ -136,7 +139,7 @@ object ScheduledScans {
                         ReportBaseline.capture(
                             app.getString(R.string.report_history_auto_name, date),
                             ScanResult(scanContext, findings, index),
-                            reportFacts(platform.build.device()),
+                            reportFacts(platform.build.device()), key,
                         )
                     }
                 }
