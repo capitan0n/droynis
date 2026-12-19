@@ -1,4 +1,4 @@
-Droynis runs 130+ security and privacy checks on your Android device, entirely offline. See which settings need attention, why they matter, and what you can do about them. Droynis shows the evidence behind each finding and can open the relevant Android settings. You decide what to change.
+Droynis runs 140+ security and privacy checks on your Android device, entirely offline. See which settings need attention, why they matter, and what you can do about them. Droynis shows the evidence behind each finding and can open the relevant Android settings. You decide what to change.
 
 <b>What you can check</b>
 <ul>
