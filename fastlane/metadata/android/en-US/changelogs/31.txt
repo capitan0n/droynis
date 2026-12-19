@@ -1,0 +1,1 @@
+Droynis now includes 142 checks. Review app visibility, motion sensor access, local network access, Link to Windows and paired Bluetooth wearables. Apps to review now includes Suspicious and Risky filters, with trust tied to signing identity. Scheduled scans detect newly flagged apps. Smaller JSON reports (schema v2), improved suspicious-app checks and bug fixes.
