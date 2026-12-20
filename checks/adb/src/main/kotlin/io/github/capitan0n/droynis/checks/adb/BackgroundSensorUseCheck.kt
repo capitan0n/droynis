@@ -36,10 +36,11 @@ class BackgroundSensorUseCheck(
         category = Category.SUSPICIOUS_APPS,
         title = "Background camera, microphone and location use",
         severity = Severity.NOTICE,
-        explanation = "Lists user-installed apps that used the camera, the microphone or your location " +
-            "while you were not using them, in the last ${WINDOW.inWholeDays} days. Spyware works this way; " +
-            "so do fitness, navigation and smart-home apps, so check that each one is expected. " +
-            "Android keeps this record in its app-ops service, which only the ADB or Shizuku tier can read.",
+        explanation = "Lists historical AppOps access records for user-installed apps with a camera, microphone or location " +
+            "operation recorded in a background-classified UID state within the last ${WINDOW.inWholeDays} days. " +
+            "A cached or other background-classified state does not establish that the app was secretly recording, " +
+            "that the screen was not in use, or that access is still active. Review whether the recorded activity was expected. " +
+            "Android may retain only part of this history; a clean result does not prove no access occurred.",
         remediation = Remediation(
             text = "For each app listed, open Settings › Apps › the app › Permissions. Set Location to " +
                 "\"Allow only while using the app\" or \"Don't allow\", and remove Camera and Microphone " +
@@ -50,7 +51,7 @@ class BackgroundSensorUseCheck(
         minSdk = 29,
         requires = setOf(Grant.DUMP, Grant.PACKAGE_USAGE_STATS),
         timeout = 15.seconds,
-        failsWhen = "a user app used the camera, microphone or location from the background in the last 7 days " +
+        failsWhen = "available AppOps records contain camera, microphone or location access by a user app in a background-classified UID state within the last 7 days " +
             "(warning for camera or microphone)",
     )
 
@@ -80,10 +81,11 @@ class BackgroundSensorUseCheck(
             "Records read",
             "${count(parsed.accesses.size, "access record")} from ${count(parsed.packages, "app")}",
             source,
+            note = "Historical AppOps state at attribution; not a live sensor capture test",
         )
         if (hits.isEmpty()) {
             return Outcome.pass(
-                "No app used the camera, microphone or location from the background in the last ${WINDOW.inWholeDays} days",
+                "No matching background camera, microphone or location use in available AppOps records within the last ${WINDOW.inWholeDays} days",
                 listOf(checked),
             )
         }
@@ -92,7 +94,7 @@ class BackgroundSensorUseCheck(
         val apps = when (val installed = packages.installedApps()) {
             is Reading.Value -> installed.value.associateBy { it.packageName }
             else -> return Outcome.unknown(
-                "Some apps used sensors from the background, but the app list to tell system apps apart could not be read",
+                "Background-classified AppOps sensor records found, but the app list could not be read",
                 listOf(checked, installed.toEvidence("Installed apps") { "${it.size} apps" }),
             )
         }
@@ -100,8 +102,8 @@ class BackgroundSensorUseCheck(
         val userHits = hits.filter { apps[it.packageName]?.isSystem != true }
         if (userHits.isEmpty()) {
             return Outcome.pass(
-                "Only system apps used the camera, microphone or location from the background " +
-                    "in the last ${WINDOW.inWholeDays} days",
+                "Only system apps matched background camera, microphone or location use in available AppOps records " +
+                    "within the last ${WINDOW.inWholeDays} days",
                 listOf(checked),
             )
         }
@@ -119,7 +121,7 @@ class BackgroundSensorUseCheck(
                 "${packages.label(pkg)} ($pkg)",
                 source,
                 note = withTrustNote(
-                    "last used ${describe(access.ago)}, ${STATE_NAMES[access.uidState] ?: "in app state \"${access.uidState}\""}",
+                    "recorded ${describe(access.ago)}; ${describeState(access.uidState)}",
                     isTrusted,
                 ),
                 packageName = pkg,
@@ -129,7 +131,7 @@ class BackgroundSensorUseCheck(
         if (latest.isEmpty()) {
             return Outcome.pass(
                 onlyTrusted(
-                    "used the camera, microphone or location from the background in the last ${WINDOW.inWholeDays} days",
+                    "have camera, microphone or location access records classified as background in the last ${WINDOW.inWholeDays} days",
                     trusted.map { packages.label(it.first.first) },
                 ),
                 evidence,
@@ -140,7 +142,7 @@ class BackgroundSensorUseCheck(
         val names = labels.map { (pkg, label) -> if (occurrences[label] == 1) label else "$label ($pkg)" }
         val sensors = latest.map { it.first.second }.distinct().sortedBy { it.ordinal }
         return Outcome.fail(
-            "${count(names.size, "app")} used ${sensors.joinToString(" and ") { it.noun }} from the background: " +
+            "AppOps recorded background-classified ${sensors.joinToString(" and ") { it.label.lowercase() }} access for ${count(names.size, "app")}: " +
                 names.joinNames(),
             evidence,
             escalation = Severity.WARNING.takeIf { sensors.any { it != Sensor.LOCATION } },
@@ -172,10 +174,13 @@ class BackgroundSensorUseCheck(
         val FOREGROUND = setOf("pers", "top", "fgsvcl", "fgsvc", "fg")
 
         val STATE_NAMES = mapOf(
-            "bg" to "in the background",
-            "cch" to "cached in the background",
-            "gone" to "not running",
+            "bg" to "background",
+            "cch" to "cached (background-classified)",
+            "gone" to "gone (background-classified)",
         )
+
+        fun describeState(state: String): String = "recorded UID state: " +
+            (STATE_NAMES[state] ?: "${state} (not recognized as foreground)")
 
         fun describe(ago: Duration): String = when {
             ago < 1.minutes -> "just now"

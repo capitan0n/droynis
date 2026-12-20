@@ -88,7 +88,7 @@ class BackgroundDataUseCheckTest {
     fun `the SMS app reading the call log still counts`() = runTest {
         val outcome = check(access("com.google.android.apps.messaging", "READ_CALL_LOG", "bg", "-5m0s0ms")).run(context)
         assertEquals(Status.FAIL, outcome.status)
-        assertEquals("1 app used the call log from the background: Messages", outcome.summary)
+        assertEquals("AppOps recorded background-classified Call log access for 1 app: Messages", outcome.summary)
     }
 
     @Test
@@ -96,7 +96,7 @@ class BackgroundDataUseCheckTest {
         val outcome = check(access("com.sms.stealer", "RECEIVE_SMS", "bg", "-1h0m0s0ms"), sms = "com.sms.stealer").run(context)
         assertEquals(Status.FAIL, outcome.status)
         assertEquals(Severity.WARNING, outcome.escalation)
-        assertEquals("received an SMS 1 h ago, in the background", outcome.evidence.last().note)
+        assertEquals("received an SMS recorded 1 h ago; recorded UID state: background", outcome.evidence.last().note)
     }
 
     @Test
@@ -107,9 +107,9 @@ class BackgroundDataUseCheckTest {
         ).run(context)
         assertEquals(Status.FAIL, outcome.status)
         assertNull(outcome.escalation)
-        assertEquals("1 app used SMS and contacts from the background: KDE Connect", outcome.summary)
+        assertEquals("AppOps recorded background-classified SMS and Contacts access for 1 app: KDE Connect", outcome.summary)
         assertEquals(listOf("SMS", "Contacts"), outcome.evidence.drop(1).map { it.label })
-        assertEquals("read contacts 1 h ago, cached in the background", outcome.evidence.last().note)
+        assertEquals("read contacts recorded 1 h ago; recorded UID state: cached (background-classified)", outcome.evidence.last().note)
     }
 
     @Test
@@ -117,7 +117,7 @@ class BackgroundDataUseCheckTest {
         val outcome = check(access("org.kde.kdeconnect_tp", "READ_SMS", "bg", "-3h0m0s0ms"))
             .run(context.copy(trustedApps = setOf("org.kde.kdeconnect_tp")))
         assertEquals(Status.PASS, outcome.status)
-        assertEquals("Only apps you trust used SMS, the call log or contacts from the background: KDE Connect", outcome.summary)
+        assertEquals("Only apps you trust have SMS, call log or contacts access records classified as background: KDE Connect", outcome.summary)
         assertEquals(Trust.TRUSTED, outcome.evidence.last().trust)
     }
 

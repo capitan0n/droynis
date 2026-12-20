@@ -44,7 +44,7 @@ class HiddenWifiCheck(private val dumpsys: Dumpsys) : Check {
         failsWhen = "a saved Wi-Fi network is hidden, so the phone calls out its name when it looks for Wi-Fi",
     )
 
-    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt) { saved, source ->
+    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt, WifiConcern.HIDDEN) { saved, source ->
         val hidden = saved.filter { it.hidden == true }
         val unread = saved.count { it.hidden == null }
 

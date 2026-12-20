@@ -76,6 +76,18 @@ class ParentalSupervisionCheckTest {
         }
     }
 
+    @Test
+    fun `prerequisites do not claim a grant was used and real reads retain actual source`() = runTest {
+        val legacy = run(sdk = 33, grants = setOf(Grant.SHIZUKU))
+        assertEquals(null, legacy.evidence.single { it.label == "Android supervision" }.source.grant)
+        val noGrant = run(grants = emptySet())
+        assertEquals(null, noGrant.evidence.single { it.label == "Android supervision" }.source.grant)
+        val source = Source("dumpsys supervision", Grant.SHIZUKU)
+        val actual = run(Reading.Value("SupervisionService state:\n User 0:\n  supervisionEnabled: false", source),
+            grants = setOf(Grant.SHIZUKU))
+        assertEquals(source, actual.evidence.single { it.label == "Android supervision" }.source)
+    }
+
     private suspend fun run(
         dump: Reading<String>? = null,
         uid: Int? = 10_001,

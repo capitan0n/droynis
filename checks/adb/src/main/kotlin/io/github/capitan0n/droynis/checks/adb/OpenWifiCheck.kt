@@ -250,19 +250,24 @@ object SavedNetworksDump {
 
 internal fun Dumpsys.checkSavedNetworks(
     sdkInt: Int,
+    concern: WifiConcern,
     check: (List<SavedNetworksDump.SavedNetwork>, Source) -> Outcome,
 ): Outcome {
     val dump = dump(WifiMacCheck.SERVICE)
     if (dump !is Reading.Value) {
-        return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
+        return verifyWifiInventory(null, Outcome.unknown("The Wi-Fi service could not be read",
+            listOf(dump.toEvidence("Wi-Fi service"))), concern)
     }
     return when (val result = SavedNetworksDump.parse(dump.value, sdkInt)) {
-        is SavedNetworksDump.Result.Failed -> Outcome.unknown(
-            "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
-            listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
-        )
+        is SavedNetworksDump.Result.Failed -> verifyWifiInventory(null, Outcome.unknown(
+            "The Wi-Fi service's output is in a format Droynis doesn't recognize",
+            listOf(Evidence("Wi-Fi service", null, dump.source, note = "unrecognized configuration format")),
+        ), concern)
         // Ephemeral networks were added by apps temporarily.
-        is SavedNetworksDump.Result.Parsed -> check(result.networks.filterNot { it.ephemeral }, dump.source)
+        is SavedNetworksDump.Result.Parsed -> {
+            val saved = result.networks.filterNot { it.ephemeral }
+            verifyWifiInventory(saved.map { it.networkId }.toSet(), check(saved, dump.source), concern)
+        }
     }
 }
 
@@ -293,7 +298,7 @@ class OpenWifiCheck(
         failsWhen = "a saved open, Enhanced Open or WEP network joins automatically",
     )
 
-    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt) { saved, source ->
+    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt, WifiConcern.OPEN_AUTOJOIN) { saved, source ->
         val autojoining = saved.filter { it.insecure && it.autojoin == true }
         val unread = saved.count { it.autojoin != false && (!it.securityKnown || it.insecure && it.autojoin == null) }
         // Android 17 skips these while Advanced Protection is on; only a positive reading counts.

@@ -100,6 +100,22 @@ class StoreKeysTest {
     }
 
     @Test
+    fun `directly installed verified store does not count as a dropper payload`() = runTest {
+        val browser = app("com.brave.browser", installer = "com.android.vending")
+        val verified = app("org.fdroid.fdroid", installer = browser.packageName, signers = setOf(fdroidKey))
+        val clean = InstalledByAppCheck(FakePackages(value(listOf(browser, verified)))).outcome()
+        assertEquals(Status.PASS, clean.status)
+        assertEquals(Trust.NOT_COUNTED, clean.evidence.single { it.packageName == verified.packageName }.trust)
+        val source = UnknownSourceAppsCheck(FakePackages(value(listOf(browser, verified)))).outcome()
+        assertEquals(Status.FAIL, source.status)
+        assertTrue(source.evidence.single { it.packageName == verified.packageName }.note!!.contains("recognized app store signing certificate"))
+        for (keys in listOf(setOf(otherKey), null)) {
+            val unverified = verified.copy(signerSha256 = keys)
+            assertEquals(Status.FAIL, InstalledByAppCheck(FakePackages(value(listOf(browser, unverified)))).status())
+        }
+    }
+
+    @Test
     fun `SUSP-5009 store impostors`() = runTest {
         assertEquals(Status.PASS, StoreImpostorCheck(FakePackages()).status())
         assertEquals(Status.UNKNOWN, StoreImpostorCheck(FakePackages(unavailable())).status())

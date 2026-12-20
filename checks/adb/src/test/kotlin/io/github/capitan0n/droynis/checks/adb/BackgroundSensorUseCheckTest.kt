@@ -69,10 +69,10 @@ class BackgroundSensorUseCheckTest {
 
         assertEquals(Status.FAIL, outcome.status)
         assertNull(outcome.escalation)
-        assertEquals("1 app used location from the background: Maps", outcome.summary)
+        assertEquals("AppOps recorded background-classified location access for 1 app: Maps", outcome.summary)
         val line = outcome.evidence.single { it.label == "Location" }
         assertEquals("Maps (org.example.maps)", line.value)
-        assertEquals("last used 3 h ago, in the background", line.note)
+        assertEquals("recorded 3 h ago; recorded UID state: background", line.note)
     }
 
     @Test
@@ -86,7 +86,7 @@ class BackgroundSensorUseCheckTest {
 
         assertEquals(Status.FAIL, outcome.status)
         assertEquals(Severity.WARNING, outcome.escalation)
-        assertEquals("2 apps used the microphone and location from the background: Recorder and Maps", outcome.summary)
+        assertEquals("AppOps recorded background-classified microphone and location access for 2 apps: Recorder and Maps", outcome.summary)
     }
 
     @Test
@@ -144,7 +144,7 @@ class BackgroundSensorUseCheckTest {
             *app("org.example.other", "RECORD_AUDIO", "bg", "-2h0m0s0ms"),
             *app("org.example.recorder", "RECORD_AUDIO", "bg", "-1h0m0s0ms"),
         )).run(context)
-        assertTrue(outcome.summary.startsWith("2 apps used"))
+        assertTrue(outcome.summary.startsWith("AppOps recorded background-classified camera and microphone access for 2 apps:"))
         assertTrue("Recorder (org.example.recorder)" in outcome.summary)
         assertTrue("Recorder (org.example.other)" in outcome.summary)
     }

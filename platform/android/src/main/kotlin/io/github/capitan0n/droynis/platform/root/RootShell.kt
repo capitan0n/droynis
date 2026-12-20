@@ -436,6 +436,11 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
     }
 
+    override fun wifiList(): Reading<String> =
+        read("cmd wifi list-networks", "cmd wifi list-networks", 5_000L) { exit, output, source ->
+            if (exit == 0) Reading.Value(output, source) else Reading.Unavailable("Wi-Fi list unavailable", source)
+        }
+
     override fun oemUnlockSwitch(): Reading<String?> =
         read("getprop sys.oem_unlock_allowed", "getprop sys.oem_unlock_allowed") { exit, output, source ->
             if (exit == 0) Reading.Value(output.trim().takeIf(String::isNotBlank), source) else failed(exit, output, source)

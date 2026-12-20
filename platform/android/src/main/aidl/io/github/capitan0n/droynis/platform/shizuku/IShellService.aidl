@@ -42,4 +42,7 @@ interface IShellService {
 
     /** Reads the fixed sys.oem_unlock_allowed property. */
     String oemUnlockSwitch() = 9;
+
+    /** Read-only saved Wi-Fi network table; no arguments or configuration changes. */
+    String wifiList() = 10;
 }

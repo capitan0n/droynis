@@ -63,11 +63,11 @@ class WifiMacCheckTest {
     }
 
     @Test
-    fun `the phone's own MAC with no network asking for it hints at missing support`() = runTest {
+    fun `the phone's own MAC is still a finding when saved settings do not explain it`() = runTest {
         val outcome = outcome(dump(info(mac = FACTORY), network(0, "Home", 3)))
 
         assertEquals(Status.FAIL, outcome.status)
-        assertTrue(outcome.summary.endsWith("the phone may not support MAC randomization"), outcome.summary)
+        assertEquals("The current Wi-Fi connection uses the phone's own MAC address", outcome.summary)
     }
 
     @Test

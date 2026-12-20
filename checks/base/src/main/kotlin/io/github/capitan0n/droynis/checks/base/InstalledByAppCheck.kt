@@ -29,7 +29,7 @@ class InstalledByAppCheck(private val packages: PackageInventory) : Check {
             "real payload itself, so no app store reviews it. Android records which app installed each app. " +
             "Droynis lists apps installed by another app you installed, rather than by an app store or Android's " +
             "own package installer. Installer tools such as SAI and App Manager, and apps that update themselves, " +
-            "are left out.",
+            "are left out. A directly installed app store with a recognized signing certificate is listed without counting.",
         remediation = Remediation(
             text = "For each app listed, check that you asked the installing app to install it. If you didn't, " +
                 "uninstall both. If you use an app store Droynis doesn't know, trust it: the apps it installed then " +
@@ -37,7 +37,7 @@ class InstalledByAppCheck(private val packages: PackageInventory) : Check {
             settingsActions = listOf(SettingsActions.APPS),
         ),
         timeout = 15.seconds,
-        failsWhen = "an app was installed by another app you installed that isn't an app store or an installer tool",
+        failsWhen = "an app was installed by another app you installed that isn't an app store or an installer tool (directly installed stores with a recognized signing certificate are listed but not counted)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -54,9 +54,19 @@ class InstalledByAppCheck(private val packages: PackageInventory) : Check {
         val found = user.mapNotNull { app ->
             val installer = app.installer ?: return@mapNotNull null
             if (!isOtherApp(app.packageName, installer, inventory)) return@mapNotNull null
+            if (StoreKeys.isVerifiedStoreBootstrap(app, inventory)) {
+                evidence += Evidence("Verified app store installed directly", "${packages.label(app.packageName)} (${app.packageName})",
+                    apps.source, note = "recognized signing certificate; installed by ${packages.label(installer)} ($installer)",
+                    packageName = app.packageName, trust = Trust.NOT_COUNTED)
+                return@mapNotNull null
+            }
             Found(app.packageName, installer, installerGone = installer !in inventory)
         }
-        if (found.isEmpty()) return Outcome.pass(NONE, evidence)
+        if (found.isEmpty()) return Outcome.pass(
+            if (evidence.any { it.label == "Verified app store installed directly" })
+                "No unexplained app installs; signature-verified app stores listed separately" else NONE,
+            evidence,
+        )
 
         // The user can trust the installed app, or the installer (an app store Droynis doesn't know).
         val trusted = found.filter { context.trusts(it.packageName) || context.trusts(it.installer) }

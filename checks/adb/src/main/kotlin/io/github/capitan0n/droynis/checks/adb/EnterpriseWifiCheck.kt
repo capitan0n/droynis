@@ -40,12 +40,14 @@ class EnterpriseWifiCheck(private val dumpsys: Dumpsys) : Check {
     override suspend fun run(context: ScanContext): Outcome {
         val dump = dumpsys.dump(WifiMacCheck.SERVICE)
         if (dump !is Reading.Value) {
-            return Outcome.unknown("Could not read the Wi-Fi service", listOf(Evidence("Wi-Fi service", null, dump.source)))
+            return dumpsys.verifyWifiInventory(null, Outcome.unknown("Could not read the Wi-Fi service",
+                listOf(Evidence("Wi-Fi service", null, dump.source))), WifiConcern.ENTERPRISE)
         }
         val parsed = SavedNetworksDump.parse(dump.value, context.sdkInt)
         if (parsed !is SavedNetworksDump.Result.Parsed) {
             // Parser diagnostics may contain fragments of the dump, including enterprise identities.
-            return Outcome.unknown("Could not read the saved Wi-Fi networks", listOf(Evidence("Wi-Fi service", null, dump.source)))
+            return dumpsys.verifyWifiInventory(null, Outcome.unknown("Could not read the saved Wi-Fi networks",
+                listOf(Evidence("Wi-Fi service", null, dump.source))), WifiConcern.ENTERPRISE)
         }
 
         val saved = parsed.networks.filterNot { it.ephemeral }
@@ -74,7 +76,7 @@ class EnterpriseWifiCheck(private val dumpsys: Dumpsys) : Check {
                 add(Evidence("Why validation could not be verified", reason, dump.source))
             }
         }
-        return when {
+        val result = when {
             bypassed.isNotEmpty() -> Outcome.fail(
                 "${count(bypassed.size, "saved enterprise Wi-Fi network skips", "saved enterprise Wi-Fi networks skip")} " +
                     "server certificate validation",
@@ -88,6 +90,7 @@ class EnterpriseWifiCheck(private val dumpsys: Dumpsys) : Check {
             configured.isNotEmpty() -> Outcome.pass("Saved enterprise Wi-Fi networks have server validation configured", evidence)
             else -> Outcome.unsupported("No saved enterprise Wi-Fi networks use certificate-based server verification", evidence)
         }
+        return dumpsys.verifyWifiInventory(saved.map { it.networkId }.toSet(), result, WifiConcern.ENTERPRISE)
     }
 }
 

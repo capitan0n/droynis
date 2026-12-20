@@ -176,7 +176,8 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
             // QUERY_ALL_PACKAGES lets this see print plugins across the scanned profile.
             val services = app.packageManager.queryIntentServices(
                 Intent(PrintService.SERVICE_INTERFACE),
-                PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE,
+                PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE or
+                    PackageManager.MATCH_DISABLED_COMPONENTS,
             )
             Reading.Value(services.any { it.serviceInfo?.permission == Manifest.permission.BIND_PRINT_SERVICE }, source)
         }

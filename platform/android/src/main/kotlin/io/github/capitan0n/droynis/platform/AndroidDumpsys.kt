@@ -71,6 +71,19 @@ internal class RoutedDumpsys(
         }
     }
 
+    override fun wifiList(): Reading<String>? {
+        // This command has no --user argument; do not compare another profile's inventory.
+        if (Process.myUid() / 100_000 != 0) return null
+        val shell = shells.active() ?: return null
+        val key = "cmd wifi list-networks"
+        return synchronized(locks.computeIfAbsent(key) { Any() }) {
+            val now = System.nanoTime()
+            cached[key]?.let { (at, reading) -> if (now - at < CACHE_NANOS) return reading }
+            // Cache failures too: one attempt per scan, not one timeout per Wi-Fi check.
+            shell.wifiList().also { cached[key] = now to it }
+        }
+    }
+
     /** Drops the outputs kept for one scan, so they don't stay in memory between scans. */
     fun clear() = cached.clear()
 

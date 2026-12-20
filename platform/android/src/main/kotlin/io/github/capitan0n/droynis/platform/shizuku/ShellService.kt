@@ -45,6 +45,9 @@ class ShellService : IShellService.Stub() {
         return run(listOf("/system/bin/cmd", "companiondevice", "list", userId.toString()))
     }
 
+    override fun wifiList(): String =
+        run(listOf("/system/bin/cmd", "wifi", "list-networks"))
+
     override fun oemUnlockSwitch(): String =
         run(listOf("/system/bin/getprop", "sys.oem_unlock_allowed")).trim()
 

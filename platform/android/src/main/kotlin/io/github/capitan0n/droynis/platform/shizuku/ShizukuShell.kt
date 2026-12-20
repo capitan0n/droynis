@@ -225,6 +225,11 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
             Reading.Value(shell.companionList(Process.myUid() / PER_USER_RANGE), source)
         }
 
+    override fun wifiList(): Reading<String> =
+        call(Source("cmd wifi list-networks", Grant.SHIZUKU)) { shell, source ->
+            Reading.Value(shell.wifiList(), source)
+        }
+
     override fun oemUnlockSwitch(): Reading<String?> =
         call(Source("getprop sys.oem_unlock_allowed", Grant.SHIZUKU)) { shell, source ->
             Reading.Value(shell.oemUnlockSwitch()?.takeIf(String::isNotBlank), source)
@@ -283,7 +288,7 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
         const val MANAGER_PACKAGE = "moe.shizuku.privileged.api"
 
         /** Bump when [ShellService] changes, so Shizuku replaces a shell left from an older Droynis. */
-        private const val SERVICE_VERSION = 9
+        private const val SERVICE_VERSION = 10
 
         private const val REQUEST_CODE = 0x0D50
         private const val CONNECT_TIMEOUT_MILLIS = 10_000L

@@ -50,7 +50,7 @@ class WepWifiCheck(private val dumpsys: Dumpsys) : Check {
         failsWhen = "a saved Wi-Fi network uses WEP",
     )
 
-    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt) { saved, source ->
+    override suspend fun run(context: ScanContext): Outcome = dumpsys.checkSavedNetworks(context.sdkInt, WifiConcern.WEP) { saved, source ->
         val wep = saved.filter { it.usesWep == true }
         val unread = saved.count { it.usesWep == null }
 
