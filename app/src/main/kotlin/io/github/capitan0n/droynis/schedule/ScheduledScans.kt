@@ -100,8 +100,8 @@ object ScheduledScans {
             awaitShizuku(platform)
             val checks = allChecks(platform)
             val (scanContext, results) = SharedPlatform.scanLock.withLock {
-                val trusted = AppTrust.verified(app).active
-                val scanContext = platform.newScanContext().copy(trustedApps = trusted)
+                val trusted = AppTrust.verified(app)
+                val scanContext = platform.newScanContext().copy(trustedApps = trusted.active, approvedTrust = trusted.approvals)
                 try {
                     scanContext to scanner.scan(checks, scanContext).toList()
                 } finally {

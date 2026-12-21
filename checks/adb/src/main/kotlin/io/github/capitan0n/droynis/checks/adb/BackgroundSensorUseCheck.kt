@@ -76,35 +76,49 @@ class BackgroundSensorUseCheck(
             is AppOpsDump.Result.Parsed -> result
         }
 
-        val hits = parsed.accesses.filter { it.op in SENSORS && it.uidState !in FOREGROUND && it.ago <= WINDOW }
+        val relevant = parsed.accesses.filter { it.op in SENSORS && it.ago <= WINDOW }
+        val hits = relevant.filter { it.uidState in BACKGROUND }
+        val unclassified = relevant.filter { it.uidState !in FOREGROUND && it.uidState !in BACKGROUND }
         val checked = Evidence(
             "Records read",
             "${count(parsed.accesses.size, "access record")} from ${count(parsed.packages, "app")}",
             source,
             note = "Historical AppOps state at attribution; not a live sensor capture test",
         )
-        if (hits.isEmpty()) {
-            return Outcome.pass(
-                "No matching background camera, microphone or location use in available AppOps records within the last ${WINDOW.inWholeDays} days",
-                listOf(checked),
-            )
-        }
+        // A state that this Android version or OEM emits but we cannot classify is not proof
+        // of background access. A confirmed match may still fail; otherwise keep the uncertainty.
+        if (hits.isEmpty() && unclassified.isEmpty()) return Outcome.pass(
+            "No matching background camera, microphone or location use in available AppOps records within the last ${WINDOW.inWholeDays} days",
+            listOf(checked),
+        )
 
-        // Only now are system apps worth telling apart; without the app list that is impossible.
         val apps = when (val installed = packages.installedApps()) {
             is Reading.Value -> installed.value.associateBy { it.packageName }
             else -> return Outcome.unknown(
-                "Background-classified AppOps sensor records found, but the app list could not be read",
+                "Relevant AppOps sensor records found, but the app list could not be read",
                 listOf(checked, installed.toEvidence("Installed apps") { "${it.size} apps" }),
             )
         }
+        val uncertainRecords = unclassified.filter { apps[it.packageName]?.isSystem != true }
+        val uncertain = uncertainRecords.isNotEmpty()
+        val uncertainEvidence = uncertainRecords.map { access ->
+            Evidence("Unclassified UID state", access.packageName, source,
+                note = "${access.op}; " + describeState(access.uidState) + "; recorded " + describe(access.ago),
+                packageName = access.packageName)
+        }.distinct()
+        val observed = listOf(checked) + uncertainEvidence
+        fun noConfirmedAccess(summary: String, evidence: List<Evidence> = observed): Outcome =
+            if (uncertain) Outcome.unknown("Some relevant AppOps records have an unclassified UID state", evidence)
+            else Outcome.pass(summary, evidence)
+
         // Unknown packages (another user's apps, for example) count as user-installed: never hide them.
         val userHits = hits.filter { apps[it.packageName]?.isSystem != true }
         if (userHits.isEmpty()) {
-            return Outcome.pass(
-                "Only system apps matched background camera, microphone or location use in available AppOps records " +
+            return noConfirmedAccess(
+                if (hits.isEmpty()) "No matching background camera, microphone or location use in available AppOps records within the last ${WINDOW.inWholeDays} days"
+                else "Only system apps matched background camera, microphone or location use in available AppOps records " +
                     "within the last ${WINDOW.inWholeDays} days",
-                listOf(checked),
+                observed,
             )
         }
 
@@ -113,7 +127,7 @@ class BackgroundSensorUseCheck(
             .map { (key, accesses) -> key to accesses.minBy { it.ago } }
             .sortedWith(compareBy({ it.first.second.ordinal }, { it.second.ago }))
         val (trusted, latest) = context.splitTrusted(all) { it.first.first }
-        val evidence = listOf(checked) + all.map { (key, access) ->
+        val evidence = observed + all.map { (key, access) ->
             val (pkg, sensor) = key
             val isTrusted = trusted.any { it.first == key }
             Evidence(
@@ -129,7 +143,7 @@ class BackgroundSensorUseCheck(
             )
         }
         if (latest.isEmpty()) {
-            return Outcome.pass(
+            return noConfirmedAccess(
                 onlyTrusted(
                     "have camera, microphone or location access records classified as background in the last ${WINDOW.inWholeDays} days",
                     trusted.map { packages.label(it.first.first) },
@@ -168,19 +182,19 @@ class BackgroundSensorUseCheck(
 
         /**
          * Uid states in which the user sees the app: on screen, or running a foreground service with
-         * its notification (and, from Android 12, the camera or microphone indicator). Anything
-         * else, including states added later, counts as background.
+         * its notification (and, from Android 12, the camera or microphone indicator). Other states need an explicit classification.
          */
         val FOREGROUND = setOf("pers", "top", "fgsvcl", "fgsvc", "fg")
+        val BACKGROUND = setOf("bg", "cch")
 
         val STATE_NAMES = mapOf(
             "bg" to "background",
             "cch" to "cached (background-classified)",
-            "gone" to "gone (background-classified)",
+            "gone" to "nonexistent (unclassified)",
         )
 
         fun describeState(state: String): String = "recorded UID state: " +
-            (STATE_NAMES[state] ?: "${state} (not recognized as foreground)")
+            (STATE_NAMES[state] ?: "${state} (unclassified)")
 
         fun describe(ago: Duration): String = when {
             ago < 1.minutes -> "just now"

@@ -110,10 +110,11 @@ class BackgroundSensorUseCheckTest {
     }
 
     @Test
-    fun `an unknown app state counts as background`() = runTest {
+    fun `an unknown app state is unclassified`() = runTest {
         val outcome = check(dump(*app("org.example.maps", "FINE_LOCATION", "idle", "-1h0m0s0ms"))).run(context)
 
-        assertEquals(Status.FAIL, outcome.status)
+        assertEquals(Status.UNKNOWN, outcome.status)
+        assertTrue(outcome.evidence.any { it.label == "Unclassified UID state" })
     }
 
     @Test

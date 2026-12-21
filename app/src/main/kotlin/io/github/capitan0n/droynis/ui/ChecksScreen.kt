@@ -223,7 +223,9 @@ fun ChecksScreen(
                         }
                     }
                     items(filteredApps, key = { "trust-${it.pkg}" }, contentType = { "app-trust-row" }) { app ->
-                        SuspiciousAppTrustRow(app, app.pkg in trusted, onTrust, onOpenAppInfo)
+                        SuspiciousAppTrustRow(app, app.pkg in trusted && app.checkIds.none { id ->
+                            findings[id]?.evidence.orEmpty().any { it.packageName == app.pkg && it.trust == io.github.capitan0n.droynis.core.Trust.COUNTED }
+                        }, onTrust, onOpenAppInfo)
                     }
                 }
             }
@@ -407,6 +409,7 @@ private fun FilterChips(
                 CheckFilter.ISSUES -> R.string.filter_issues
                 CheckFilter.PASSED -> R.string.verdict_passed
                 CheckFilter.ATTENTION -> R.string.verdict_short_attention
+                CheckFilter.INFORMATIONAL -> R.string.verdict_information
                 CheckFilter.CRITICAL -> R.string.verdict_critical
                 CheckFilter.UNVERIFIED -> R.string.stat_unverified
                 CheckFilter.MUTED -> R.string.muted
@@ -415,6 +418,7 @@ private fun FilterChips(
                 CheckFilter.ALL, CheckFilter.ISSUES, CheckFilter.MUTED -> null
                 CheckFilter.PASSED -> Verdict.PASSED
                 CheckFilter.ATTENTION -> Verdict.ATTENTION
+                CheckFilter.INFORMATIONAL -> Verdict.INFORMATIONAL
                 CheckFilter.CRITICAL -> Verdict.CRITICAL
                 CheckFilter.UNVERIFIED -> Verdict.UNKNOWN
             }

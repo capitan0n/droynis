@@ -1,6 +1,7 @@
 package io.github.capitan0n.droynis.checks.adb
 
 import io.github.capitan0n.droynis.checks.adb.BackgroundSensorUseCheck.Companion.FOREGROUND
+import io.github.capitan0n.droynis.checks.adb.BackgroundSensorUseCheck.Companion.BACKGROUND
 import io.github.capitan0n.droynis.checks.adb.BackgroundSensorUseCheck.Companion.describeState
 import io.github.capitan0n.droynis.checks.adb.BackgroundSensorUseCheck.Companion.describe
 import io.github.capitan0n.droynis.checks.base.AppOrigin
@@ -82,19 +83,23 @@ class BackgroundDataUseCheck(
             is AppOpsDump.Result.Parsed -> result
         }
 
-        val hits = parsed.accesses.filter { it.op in OPS && it.uidState !in FOREGROUND && it.ago <= WINDOW }
+        val relevant = parsed.accesses.filter { it.op in OPS && it.ago <= WINDOW }
+        val hits = relevant.filter { it.uidState in BACKGROUND }
+        val unclassified = relevant.filter { it.uidState !in FOREGROUND && it.uidState !in BACKGROUND }
         val checked = Evidence(
             "Records read",
             "${count(parsed.accesses.size, "access record")} from ${count(parsed.packages, "app")}",
             source,
             note = "Historical AppOps state at attribution; not a live access test",
         )
-        if (hits.isEmpty()) return Outcome.pass(NONE, listOf(checked))
+        // A state that this Android version or OEM emits but we cannot classify is not proof
+        // of background access. A confirmed match may still fail; otherwise keep the uncertainty.
+        if (hits.isEmpty() && unclassified.isEmpty()) return Outcome.pass(NONE, listOf(checked))
 
         val apps = when (val installed = packages.installedApps()) {
             is Reading.Value -> installed.value.associateBy { it.packageName }
             else -> return Outcome.unknown(
-                "Background-classified AppOps personal-data records found, but the app list could not be read",
+                "Relevant AppOps personal-data records found, but the app list could not be read",
                 listOf(checked, installed.toEvidence("Installed apps") { "${it.size} apps" }),
             )
         }
@@ -106,11 +111,24 @@ class BackgroundDataUseCheck(
             ((pkg == smsApp && data in SMS_ROLE) || (pkg == phoneApp && data in PHONE_ROLE)) &&
                 originOf(pkg, apps) in setOf(AppOrigin.STORE, AppOrigin.PREINSTALLED)
 
+        val uncertainRecords = unclassified.filter { apps[it.packageName]?.isSystem != true }
+            .filterNot { explained(it.packageName, OPS.getValue(it.op)) }
+        val uncertain = uncertainRecords.isNotEmpty()
+        val uncertainEvidence = uncertainRecords.map { access ->
+            Evidence("Unclassified UID state", access.packageName, source,
+                note = "${access.op}; " + describeState(access.uidState) + "; recorded " + describe(access.ago),
+                packageName = access.packageName)
+        }.distinct()
+        val observed = listOf(checked) + uncertainEvidence
+        fun noConfirmedAccess(summary: String, evidence: List<Evidence> = observed): Outcome =
+            if (uncertain) Outcome.unknown("Some relevant AppOps records have an unclassified UID state", evidence)
+            else Outcome.pass(summary, evidence)
+
         // Unknown packages (another user's apps, for example) count as user-installed: never hide them.
         val userHits = hits.filter { apps[it.packageName]?.isSystem != true }
             .filterNot { explained(it.packageName, OPS.getValue(it.op)) }
         if (userHits.isEmpty()) {
-            return Outcome.pass("Available AppOps records matched only system apps and expected SMS and phone app activity", listOf(checked))
+            return noConfirmedAccess(if (hits.isEmpty()) NONE else "Available AppOps records matched only system apps and expected SMS and phone app activity", observed)
         }
 
         val all = userHits
@@ -118,7 +136,7 @@ class BackgroundDataUseCheck(
             .map { (key, accesses) -> key to accesses.minBy { it.ago } }
             .sortedWith(compareBy({ it.first.second.ordinal }, { it.second.ago }))
         val (trusted, latest) = context.splitTrusted(all) { it.first.first }
-        val evidence = listOf(checked) + all.map { (key, access) ->
+        val evidence = observed + all.map { (key, access) ->
             val (pkg, data) = key
             val isTrusted = trusted.any { it.first == key }
             val state = describeState(access.uidState)
@@ -132,7 +150,7 @@ class BackgroundDataUseCheck(
             )
         }
         if (latest.isEmpty()) {
-            return Outcome.pass(
+            return noConfirmedAccess(
                 onlyTrusted("have SMS, call log or contacts access records classified as background", trusted.map { packages.label(it.first.first) }),
                 evidence,
             )

@@ -27,6 +27,7 @@ data class AppReview(
 data class AppReviews(val apps: List<AppReview>, val unattributedFindings: Boolean)
 
 /** Correlates positive, app-specific evidence from one completed scan. No score or probe changes. */
+@Suppress("UNUSED_PARAMETER")
 fun appsToReview(
     findings: List<Finding>,
     muted: Set<String>,
@@ -42,7 +43,7 @@ fun appsToReview(
         val id = finding.spec.id
         if (id !in signalsByCheck || id in muted || finding.status != Status.FAIL) continue
         val rows = finding.evidence.filter { row ->
-            row.packageName != null && row.packageName !in trusted && row.value != null && !row.personal &&
+            row.packageName != null && row.value != null && !row.personal &&
                 (row.trust == Trust.COUNTED || (id == "SUSP-5105" && row.trust == null))
         }
         if (rows.isEmpty()) continue

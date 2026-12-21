@@ -210,7 +210,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
         return ScanContext(
             startedAt = ZonedDateTime.now(),
             sdkInt = Build.VERSION.SDK_INT,
-            capabilities = Capabilities(detectGrants()),
+            capabilities = Capabilities(detectGrants().let { if (root.isReady) it else it - Grant.ROOT }),
             appPackage = app.packageName,
             appUid = Process.myUid(),
         )

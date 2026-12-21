@@ -80,20 +80,24 @@ class ShellService : IShellService.Stub() {
         val arguments = service?.let { DUMPSYS_COMMANDS[it] } ?: throw IllegalArgumentException("dumpsys service not allowed")
         val process = start(listOf(DUMPSYS) + arguments, DUMPSYS_TIMEOUT_SECONDS)
         val (read, write) = try {
-            ParcelFileDescriptor.createPipe()
+            ParcelFileDescriptor.createReliablePipe()
         } catch (e: IOException) {
             process.destroy()
             throw IllegalStateException("could not create a pipe: ${e.message}")
         }
         thread(name = "droynis-dumpsys", isDaemon = true) {
+            val out = ParcelFileDescriptor.AutoCloseOutputStream(write)
             try {
-                ParcelFileDescriptor.AutoCloseOutputStream(write).use { out ->
-                    process.inputStream.use { it.copyTo(out) }
-                }
-            } catch (e: IOException) {
-                // The app stopped reading early, for example at its size limit.
+                process.inputStream.use { it.copyTo(out) }
+                val exit = process.waitFor()
+                if (exit == 0) out.close()
+                else write.closeWithError("dumpsys failed (exit $exit)")
+            } catch (_: Exception) {
+                // A failed command or broken pipe must not look like a completed dump.
+                runCatching { write.closeWithError("dumpsys output interrupted") }
             } finally {
                 process.destroy()
+                runCatching { out.close() }
             }
         }
         // Returning it hands the read end to the app and closes this process's copy.

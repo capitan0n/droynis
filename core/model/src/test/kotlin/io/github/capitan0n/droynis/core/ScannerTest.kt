@@ -36,6 +36,28 @@ class ScannerTest {
     )
 
     @Test
+    fun `only previously reviewed evidence can be discounted`() = runTest {
+        val pkg = "org.example.watch"
+        val approved = Evidence("Access", "notification access", Source("fake"), packageName = pkg, trust = Trust.COUNTED)
+        val newAccess = approved.copy(value = "accessibility service")
+        var rows = listOf(approved)
+        val check = object : Check {
+            override val spec = spec("APPS-4001")
+            override suspend fun run(context: ScanContext): Outcome {
+                val trusted = context.trusts(pkg)
+                val evidence = rows.map { it.copy(trust = if (trusted) Trust.TRUSTED else Trust.COUNTED) }
+                return if (trusted) Outcome.pass("reviewed", evidence) else Outcome.fail("review needed", evidence)
+            }
+        }
+        val scoped = context.copy(trustedApps = setOf(pkg), approvedTrust = mapOf(pkg to setOf(trustFingerprint(check.spec.id, approved))))
+        assertEquals(Status.PASS, scanner().scan(listOf(check), scoped).toList().single().status)
+        rows = listOf(approved, newAccess)
+        val finding = scanner().scan(listOf(check), scoped).toList().single()
+        assertEquals(Status.FAIL, finding.status)
+        assertTrue(finding.evidence.all { it.trust == Trust.COUNTED })
+    }
+
+    @Test
     fun `passes the outcome through with the spec severity`() = runTest {
         val check = FakeCheck(spec(severity = Severity.WARNING)) {
             Outcome.fail("broken", listOf(Evidence("key", "1", Source("fake"))))

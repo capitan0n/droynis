@@ -9,6 +9,7 @@ import io.github.capitan0n.droynis.core.Source
 import java.io.Reader
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** Fixed read-only dumps with short service-side deadlines, shared by every privilege route. */
 internal val SHORT_DUMPSYS_COMMANDS = mapOf(
@@ -30,11 +31,17 @@ internal object AndroidDumpsys : Dumpsys {
         return probe(source) {
             val arguments = SHORT_DUMPSYS_COMMANDS[service]?.takeIf { args.isEmpty() } ?: (listOf(service) + args)
             val process = ProcessBuilder(listOf(DUMPSYS) + arguments).redirectErrorStream(true).start()
+            thread(name = "droynis-dumpsys-timeout", isDaemon = true) {
+                try {
+                    if (!process.waitFor(25, TimeUnit.SECONDS)) process.destroyForcibly()
+                } catch (_: InterruptedException) { process.destroyForcibly() }
+            }
             try {
                 process.outputStream.close()
                 val result = process.inputStream.bufferedReader().use { readDumpsys(it, source) }
-                process.waitFor(5, TimeUnit.SECONDS)
-                result
+                if (!process.waitFor(5, TimeUnit.SECONDS)) Reading.Unavailable("dumpsys did not finish", source)
+                else if (process.exitValue() != 0 && result !is Reading.Unsupported) Reading.Unavailable("dumpsys failed (exit ${process.exitValue()})", source)
+                else result
             } finally {
                 process.destroy()
             }
@@ -54,8 +61,11 @@ internal class RoutedDumpsys(
     // Most ADB-tier checks read `dumpsys appops` in the same scan: one read serves them all, so
     // they judge the same snapshot and the phone prints a few MB once instead of once per check.
     // One lock per command, so `dumpsys trust` never waits for a slow `dumpsys appops`.
-    private val locks = ConcurrentHashMap<String, Any>()
-    private val cached = ConcurrentHashMap<String, Pair<Long, Reading<String>>>()
+    private class Generation {
+        val locks = ConcurrentHashMap<String, Any>()
+        val cached = ConcurrentHashMap<String, Pair<Long, Reading<String>>>()
+    }
+    @Volatile private var generation = Generation()
 
     override fun dump(service: String, vararg args: String): Reading<String> {
         val key = (listOf(service) + args).joinToString(" ")
@@ -64,10 +74,11 @@ internal class RoutedDumpsys(
             "notification --zen", "usb", "supervision", "activity permissions",
             "sensorservice", "bluetooth_manager" -> return read(service, *args)
         }
-        return synchronized(locks.computeIfAbsent(key) { Any() }) {
+        val current = generation
+        return synchronized(current.locks.computeIfAbsent(key) { Any() }) {
             val now = System.nanoTime()
-            cached[key]?.let { (at, reading) -> if (now - at < CACHE_NANOS) return reading }
-            read(service, *args).also { if (it is Reading.Value) cached[key] = now to it }
+            current.cached[key]?.let { (at, reading) -> if (now - at < CACHE_NANOS) return reading }
+            read(service, *args).also { current.cached[key] = System.nanoTime() to it }
         }
     }
 
@@ -76,16 +87,17 @@ internal class RoutedDumpsys(
         if (Process.myUid() / 100_000 != 0) return null
         val shell = shells.active() ?: return null
         val key = "cmd wifi list-networks"
-        return synchronized(locks.computeIfAbsent(key) { Any() }) {
+        val current = generation
+        return synchronized(current.locks.computeIfAbsent(key) { Any() }) {
             val now = System.nanoTime()
-            cached[key]?.let { (at, reading) -> if (now - at < CACHE_NANOS) return reading }
+            current.cached[key]?.let { (at, reading) -> if (now - at < CACHE_NANOS) return reading }
             // Cache failures too: one attempt per scan, not one timeout per Wi-Fi check.
-            shell.wifiList().also { cached[key] = now to it }
+            shell.wifiList().also { current.cached[key] = System.nanoTime() to it }
         }
     }
 
     /** Drops the outputs kept for one scan, so they don't stay in memory between scans. */
-    fun clear() = cached.clear()
+    fun clear() { generation = Generation() }
 
     private fun read(service: String, vararg args: String): Reading<String> {
         val ownGrants = grants.detect().containsAll(setOf(Grant.DUMP, Grant.PACKAGE_USAGE_STATS))
@@ -120,6 +132,8 @@ internal fun readDumpsys(reader: Reader, source: Source): Reading<String> {
         firstLine.isEmpty() -> Reading.Unavailable("dumpsys printed nothing", source)
         firstLine.startsWith("Permission Denial") -> Reading.Unavailable(firstLine, source)
         firstLine.startsWith("Can't find service") -> Reading.Unsupported(firstLine, source)
+        text.lineSequence().any { it.trimStart().startsWith("*** SERVICE ") && "TIMEOUT" in it } ->
+            Reading.Unavailable("dumpsys service timed out", source)
         else -> Reading.Value(text.toString(), source)
     }
 }

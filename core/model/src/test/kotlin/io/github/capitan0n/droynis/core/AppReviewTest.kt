@@ -34,13 +34,19 @@ class AppReviewTest {
     @Test
     fun `filters muted trusted unknown and not counted evidence`() {
         val results = listOf(
-            finding("SUSP-5001", row(), row("org.example.trusted"), row("org.example.default")),
-            finding("APPS-4001", row(), row("org.example.trusted"), row("org.example.default", Trust.NOT_COUNTED)),
+            finding("SUSP-5001", row(), row("org.example.trusted", Trust.TRUSTED), row("org.example.default")),
+            finding("APPS-4001", row(), row("org.example.trusted", Trust.TRUSTED), row("org.example.default", Trust.NOT_COUNTED)),
             finding("APPS-4002", row(), status = Status.UNKNOWN),
             finding("APPS-4005", row(trust = Trust.TRUSTED)),
         )
         assertTrue(appsToReview(results, muted = setOf("APPS-4001"), trusted = setOf("org.example.trusted")).apps.isEmpty())
         assertEquals(listOf(PACKAGE), appsToReview(results, emptySet(), setOf("org.example.trusted")).apps.map { it.packageName })
+    }
+
+    @Test
+    fun `a trusted package with newly counted evidence is still reviewable`() {
+        val results = listOf(finding("APPS-4001", row()), finding("APPS-4002", row()))
+        assertEquals(listOf(PACKAGE), appsToReview(results, emptySet(), setOf(PACKAGE)).apps.map { it.packageName })
     }
 
     @Test

@@ -11,6 +11,7 @@ import io.github.capitan0n.droynis.core.Status
 enum class Verdict(val symbol: String, val label: String) {
     PASSED("✓", "Passed"),
     ATTENTION("–", "Needs attention"),
+    INFORMATIONAL("ℹ", "Informational"),
     CRITICAL("✗", "Critical"),
     UNKNOWN("?", "Unknown"),
     NOT_AVAILABLE("·", "Not available"),
@@ -20,7 +21,11 @@ enum class Verdict(val symbol: String, val label: String) {
 val Finding.verdict: Verdict
     get() = when (status) {
         Status.PASS -> Verdict.PASSED
-        Status.FAIL -> if (severity == Severity.CRITICAL) Verdict.CRITICAL else Verdict.ATTENTION
+        Status.FAIL -> when (severity) {
+            Severity.CRITICAL -> Verdict.CRITICAL
+            Severity.INFO -> Verdict.INFORMATIONAL
+            else -> Verdict.ATTENTION
+        }
         Status.UNKNOWN -> Verdict.UNKNOWN
         Status.UNSUPPORTED -> Verdict.NOT_AVAILABLE
         Status.MANUAL_REVIEW -> Verdict.MANUAL_REVIEW

@@ -15,6 +15,7 @@ import io.github.capitan0n.droynis.core.Trust
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -110,6 +111,13 @@ class BackgroundDataUseCheckTest {
         assertEquals("AppOps recorded background-classified SMS and Contacts access for 1 app: KDE Connect", outcome.summary)
         assertEquals(listOf("SMS", "Contacts"), outcome.evidence.drop(1).map { it.label })
         assertEquals("read contacts recorded 1 h ago; recorded UID state: cached (background-classified)", outcome.evidence.last().note)
+    }
+
+    @Test
+    fun `unclassified UID state alone cannot establish background access`() = runTest {
+        val outcome = check(access("org.kde.kdeconnect_tp", "READ_SMS", "idle", "-1h0m0s0ms")).run(context)
+        assertEquals(Status.UNKNOWN, outcome.status)
+        assertTrue(outcome.evidence.any { it.label == "Unclassified UID state" })
     }
 
     @Test

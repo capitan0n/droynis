@@ -84,14 +84,15 @@ object AppOpsDump {
                     op = null
                 }
                 line.endsWith("):") && OP.matches(line) -> op = if (pkg == null) null else OP.find(line)!!.groupValues[1]
+                line.endsWith("):") && line.trimStart().firstOrNull()?.isUpperCase() == true -> op = null
                 "Access:" in line -> {
                     val match = ACCESS.find(line)
                     val ago = match?.let { parseDuration(it.groupValues[2]) }
-                    if (match == null || ago == null || pkg == null || op == null) {
+                    if (match == null || ago == null || ago > Duration.ZERO || pkg == null || op == null) {
                         unexpected++
                     } else {
-                        // A negative duration is in the past; a positive one means the clock moved.
-                        accesses += OpAccess(pkg, op, match.groupValues[1], (-ago).coerceAtLeast(Duration.ZERO))
+                        // Future timestamps cannot establish activity within the historical window.
+                        accesses += OpAccess(pkg, op, match.groupValues[1], -ago)
                     }
                 }
             }

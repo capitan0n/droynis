@@ -32,8 +32,7 @@ class InstalledByAppCheck(private val packages: PackageInventory) : Check {
             "are left out. A directly installed app store with a recognized signing certificate is listed without counting.",
         remediation = Remediation(
             text = "For each app listed, check that you asked the installing app to install it. If you didn't, " +
-                "uninstall both. If you use an app store Droynis doesn't know, trust it: the apps it installed then " +
-                "stop counting.",
+                "uninstall both. If you recognize the installation, trust the individually reviewed app.",
             settingsActions = listOf(SettingsActions.APPS),
         ),
         timeout = 15.seconds,
@@ -68,8 +67,8 @@ class InstalledByAppCheck(private val packages: PackageInventory) : Check {
             evidence,
         )
 
-        // The user can trust the installed app, or the installer (an app store Droynis doesn't know).
-        val trusted = found.filter { context.trusts(it.packageName) || context.trusts(it.installer) }
+        // Scoped exceptions cover the individually reviewed installation, never a future install by the same store.
+        val trusted = found.filter { context.trusts(it.packageName) || (context.approvedTrust == null && context.trusts(it.installer)) }
         val counted = found - trusted.toSet()
         evidence += found.map { item ->
             val isTrusted = item in trusted

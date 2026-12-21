@@ -6,6 +6,7 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.QuestionMark
 import androidx.compose.material.icons.rounded.Remove
@@ -36,6 +37,7 @@ val Verdict.style: VerdictStyle
     @Composable get() = when (this) {
         Verdict.PASSED -> VerdictStyle(StatusColors.Good, StatusColors.OnGood, Icons.Rounded.Check)
         Verdict.ATTENTION -> VerdictStyle(StatusColors.Warning, StatusColors.OnWarning, Icons.Rounded.Remove)
+        Verdict.INFORMATIONAL -> VerdictStyle(Color(0xFF1769AA), Color.White, Icons.Rounded.Info)
         Verdict.CRITICAL -> VerdictStyle(StatusColors.Critical, StatusColors.OnCritical, Icons.Rounded.Close)
         Verdict.UNKNOWN -> VerdictStyle(
             MaterialTheme.colorScheme.outline,
@@ -58,6 +60,7 @@ val Verdict.labelRes: Int
     get() = when (this) {
         Verdict.PASSED -> R.string.verdict_passed
         Verdict.ATTENTION -> R.string.verdict_attention
+        Verdict.INFORMATIONAL -> R.string.verdict_information
         Verdict.CRITICAL -> R.string.verdict_critical
         Verdict.UNKNOWN -> R.string.verdict_unknown
         Verdict.MANUAL_REVIEW -> R.string.verdict_manual_review
@@ -76,6 +79,7 @@ val Verdict.descriptionRes: Int
     get() = when (this) {
         Verdict.PASSED -> R.string.verdict_desc_passed
         Verdict.ATTENTION -> R.string.verdict_desc_attention
+        Verdict.INFORMATIONAL -> R.string.verdict_desc_information
         Verdict.CRITICAL -> R.string.verdict_desc_critical
         Verdict.UNKNOWN -> R.string.verdict_desc_unknown
         Verdict.MANUAL_REVIEW -> R.string.verdict_desc_manual_review
@@ -167,4 +171,4 @@ val HardeningIndex.color: Color?
     }
 
 /** Order of verdicts in legends, filters and bars. */
-val VerdictDisplayOrder = listOf(Verdict.PASSED, Verdict.ATTENTION, Verdict.CRITICAL, Verdict.UNKNOWN, Verdict.MANUAL_REVIEW, Verdict.NOT_AVAILABLE)
+val VerdictDisplayOrder = listOf(Verdict.PASSED, Verdict.ATTENTION, Verdict.CRITICAL, Verdict.INFORMATIONAL, Verdict.UNKNOWN, Verdict.MANUAL_REVIEW, Verdict.NOT_AVAILABLE)

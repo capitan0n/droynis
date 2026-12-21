@@ -62,6 +62,20 @@ class PersonalDetailsTest {
     }
 
     @Test
+    fun `known personal values are masked in repeated evidence labels and sources`() {
+        val secret = "private-network"
+        val findings = listOf(
+            finding("Saved network", Evidence("SSID", secret, source, personal = true)),
+            finding("Connection to $secret", Evidence("Network $secret", secret, Source("read $secret"))),
+        )
+        val hidden = PersonalDetails.hide(findings).last()
+        assertFalse(secret in hidden.summary)
+        assertFalse(secret in hidden.evidence.single().label)
+        assertFalse(secret in hidden.evidence.single().source.method)
+        assertEquals(PersonalDetails.HIDDEN, hidden.evidence.single().value)
+    }
+
+    @Test
     fun `every IP and MAC address is masked, but not times, versions or the any address`() {
         assertEquals("[hidden], [hidden]", PersonalDetails.mask("192.168.1.1, 9.9.9.9"))
         assertEquals("TCP 5555 on [hidden], UDP 53 on 0.0.0.0", PersonalDetails.mask("TCP 5555 on 192.168.1.42, UDP 53 on 0.0.0.0"))

@@ -73,10 +73,10 @@ Tap Scan again, then turn USB debugging off. The grants survive reboots; `pm rev
   critical failure caps it at 40. Unknown, N/A and muted checks don't count.
 - **Mute** a check you can't fix, such as a patch only the maker can ship.
 - **Trust** an app that needs a lot of access on purpose, such as a watch app: it stays listed but
-  stops counting in checks that support trust. Tap **Trust app** on an **Apps to review** card or
+  stops counting for the access you reviewed in checks that support trust. Tap **Trust app** on an **Apps to review** card or
   open **Checks → Suspicious apps → Manage app trust**. You can also stop trusting an app there.
-  Trust requires a matching signing identity. Older exceptions
-  saved by package name alone show as inactive under **⋮ › Trusted apps** until you trust them again.
+  Trust requires a matching signing identity, app revision and granted permissions. Older exceptions
+  without reviewed evidence show as inactive under **⋮ › Trusted apps** until you trust them again.
 - **Apps to review** groups findings by app. The **Suspicious** and **Risky** labels can appear
   together. Filter the list by either label in **Apps to review** or **Manage app trust**.
   See [scope and limits](docs/DESIGN.md#apps-to-review).

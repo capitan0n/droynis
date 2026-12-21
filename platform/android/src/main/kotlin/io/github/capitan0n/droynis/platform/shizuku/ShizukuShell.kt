@@ -256,7 +256,11 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
     override fun dumpsys(service: String): Reading<String> =
         call(Source("dumpsys $service", Grant.SHIZUKU)) { shell, source ->
             val pipe = shell.dumpsys(service) ?: return@call Reading.Unavailable("the shell returned no output", source)
-            ParcelFileDescriptor.AutoCloseInputStream(pipe).bufferedReader().use { readDumpsys(it, source) }
+            ParcelFileDescriptor.AutoCloseInputStream(pipe).bufferedReader().use {
+                val result = readDumpsys(it, source)
+                if (result is Reading.Value) pipe.checkError()
+                result
+            }
         }
 
     private inline fun <T> call(source: Source, block: (IShellService, Source) -> Reading<T>): Reading<T> {

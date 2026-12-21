@@ -33,13 +33,12 @@ can qualify. The filters show all apps or only apps with the selected label.
 Tap **Trust app** in Apps to review, or expand **Manage app trust** under Checks → Suspicious apps.
 The category lists each eligible package once alongside its visible check IDs, even when only
 one check flags it. A single check's label reflects whether it describes access or configuration,
-or reports behavior. App labels can be identical, so verify the package name. Trust applies
-across checks that support it. You can reverse it in **Trusted apps** or from the category.
-SUSP-5004 also honors trust in the installer of a package.
+or reports behavior. App labels can be identical, so verify the package name. Trust applies only to previously reviewed evidence across checks that support it. You can reverse it in **Trusted apps** or from the category.
+SUSP-5004 does not discount new packages merely because their installer was trusted.
 
-Trust exceptions store the package name and the current set of signing certificate SHA-256
-fingerprints. Android-verified signing history supports rotation for a single signer. Multiple
-signers require an exact set match. A legacy name-only exception, unavailable signer or mismatch
+Trust exceptions store the package name, the current set of signing certificate SHA-256
+fingerprints, a hashed app revision and granted permission set, and hashed reviewed evidence. Android-verified signing history supports rotation for a single signer. Multiple
+signers require an exact set match. A legacy unscoped exception, changed app or permission set, unavailable signer or mismatch
 leaves the app counted. Review the app before renewing trust from a check.
 
 ## Privacy and reports
@@ -59,7 +58,7 @@ exports. A new package in a check that already fails counts as a regression even
 severity. Older snapshots still compare status and severity. Package comparison starts when both
 scans have the new data. Detailed notifications show counts and check titles without app names.
 
-New JSON reports use schema `droynis-report` version 2. Fix instructions previously stored
+New JSON reports use schema `droynis-report` version 2. Informational findings have their own UI and Markdown verdict; JSON version 2 continues to encode them as ATTENTION with severity INFO for compatibility. Fix instructions previously stored
 as `remediation` and `remediationCommand` are available in the app and Markdown report.
 
 | Omitted field | Meaning in version 2 |

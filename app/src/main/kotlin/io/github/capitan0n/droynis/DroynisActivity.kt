@@ -342,7 +342,7 @@ class DroynisActivity : ComponentActivity(), AppActions {
         copyText(getString(R.string.report_subject), report, R.string.report_copied, sensitive = true)
     }
 
-    override fun copy(label: String, text: String) = copyText(label, text, R.string.copied)
+    override fun copy(label: String, text: String) = copyText(label, text, R.string.copied, sensitive = true)
 
     /** Opens a web page in the user's browser; Droynis itself never goes online. */
     override fun openLink(url: String) {

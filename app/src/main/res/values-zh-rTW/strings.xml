@@ -62,6 +62,8 @@
     <string name="no_email_app">找不到電子郵件應用程式，已將電子郵件地址複製到剪貼簿。</string>
 
     <!-- Verdicts -->
+    <string name="verdict_information">資訊</string>
+    <string name="verdict_desc_information">僅供參考的觀察結果，不會降低評分。</string>
     <string name="verdict_passed">已通過</string>
     <string name="verdict_attention">待改善</string>
     <string name="verdict_critical">嚴重問題</string>
@@ -73,10 +75,10 @@
     <string name="verdict_short_attention">待改善</string>
     <string name="verdict_short_not_available">不適用</string>
     <string name="verdict_desc_passed">已成功讀取設定，且狀態良好。</string>
-    <string name="verdict_desc_attention">有待改善的項目，這會降低安全性評分。</string>
+    <string name="verdict_desc_attention">值得檢視的發現。評分依據其指定的嚴重程度。</string>
     <string name="verdict_desc_critical">嚴重的安全問題，將使評分上限壓制在 40 分。</string>
     <string name="verdict_desc_unknown">Android 系統未提供此資訊，Droynis 不作無端揣測，因此不計入評分。</string>
-    <string name="verdict_desc_not_available">不適用於此手機型號或 Android 版本。</string>
+    <string name="verdict_desc_not_available">不適用，或目前的存取層級無法取得。</string>
 
     <!-- Severities -->
     <string name="severity_critical">嚴重</string>
@@ -112,6 +114,7 @@
     <string name="headline_issues">有 %1$d 個項目需要您的關注</string>
     <string name="headline_all_good">狀態良好</string>
     <string name="headline_no_score">檢查結果不足以計算評分</string>
+    <string name="scan_coverage">已評估 %1$d · 未知 %2$d · 手動檢視 %3$d · 無法取得 %4$d</string>
     <string name="scanned_at">掃描時間：%1$s · 共 %2$d 項檢查 · %3$s 階層</string>
     <string name="scan_progress">已檢查 %1$d / %2$d 項</string>
     <string name="capped_note">因存在嚴重問題，評分上限壓制在 40 分</string>
@@ -125,7 +128,7 @@
     <string name="see_all">查看全部</string>
     <string name="category_progress">%1$d / %2$d 項通過</string>
     <string name="all_clear_title">未發現任何問題</string>
-    <string name="all_clear_body">所有可讀取的檢查項目皆已通過。在變更設定或安裝新應用程式後，歡迎再次掃描。</string>
+    <string name="all_clear_body">已評估的檢查未發現警示、注意或重大缺失。請一併檢視資訊及未驗證的結果。</string>
     <string name="device_android">Android %1$s (API %2$d)</string>
     <string name="device_patch">安全性更新日期：%1$s</string>
     <string name="privacy_footer">所有資料均保留於本機。Droynis 未要求網路權限，且絕不會變更您的設定。</string>
@@ -182,19 +185,19 @@
 
     <!-- Trusted apps -->
     <string name="detail_trust_app">信任</string>
-    <string name="detail_trust_app_for">在所有檢查項目中信任 %1$s</string>
+    <string name="detail_trust_app_for">信任 %1$s 目前列出的存取權</string>
     <string name="detail_untrust_app">取消信任</string>
     <string name="detail_untrust_app_for">取消對 %1$s 的信任</string>
-    <string name="detail_trust_hint">若您確認某些應用程式確實需要此類存取權（例如需要讀取通知與簡訊的手錶隨行應用程式），可將其標記為信任。該應用程式仍會列於佐證清單中，但不再計入此項或任何其他檢查之缺失。標記為「不計入」的項目（例如手機隨附的原廠系統應用程式）原本就不影響此結果，因此無須設定信任。</string>
+    <string name="detail_trust_hint">若您確認應用程式確實需要此類存取權，可將其標記為信任。已檢視的存取權仍會列出但不計入缺失。新增存取權、應用程式更新或已授予的權限變更時需要重新檢視。標記為「不計入」的項目無須設定信任。</string>
     <string name="detail_not_counted">不計入</string>
-    <string name="app_trusted">已信任此應用程式：在所有檢查項目中均不再計入缺失。正在重新檢查…</string>
+    <string name="app_trusted">已信任應用程式目前檢視的存取權。正在重新檢查…</string>
     <string name="app_untrusted">已取消信任：該應用程式將重新計入檢查。正在重新檢查…</string>
     <string name="all_untrusted">已取消所有受信任應用程式。正在重新檢查…</string>
     <string name="trusted_title">信任的應用程式</string>
-    <string name="trusted_intro">信任僅適用於套件名稱與已驗證的簽署身分均相符的應用程式。輕觸叉號即可移除信任設定。</string>
+    <string name="trusted_intro">信任僅適用於已檢視的存取權、應用程式版本、權限及已驗證的簽署身分。輕觸叉號即可移除信任設定。</string>
     <string name="trusted_empty">目前尚未將任何應用程式設為信任。請在「待檢視的應用程式」或「檢查」中的「可疑應用程式」輕觸「信任應用程式」。</string>
     <string name="trusted_listed_in">已列出但未計入缺失的項目：</string>
-    <string name="trusted_not_listed">在最近一次掃描中，未見於任何檢查項目。</string>
+    <string name="trusted_not_listed">最近一次掃描中沒有已檢視的存取權被排除計算。</string>
     <string name="untrust_all">全部取消信任</string>
     <string name="untrust_all_title">確定要取消所有信任的應用程式？</string>
     <string name="untrust_all_body">所有受信任的應用程式都將重新計入檢查項目的缺失評估。</string>
@@ -456,15 +459,15 @@
     <string name="cd_expand">展開</string>
     <string name="cd_collapse">收合</string>
 
-    <string name="trust_unavailable">無法驗證已安裝應用程式的簽署憑證，未儲存信任設定。</string>
+    <string name="trust_unavailable">無法驗證已安裝的應用程式或已檢視的佐證，未儲存信任設定。</string>
     <string name="trust_inactive">信任未生效 · 仍計入檢查結果</string>
-    <string name="trust_inactive_hint">舊版的信任記錄缺少憑證、簽署者已變更，或應用程式無法使用。請先確認應用程式，再於檢查結果中重新輕觸「信任」。</string>
+    <string name="trust_inactive_hint">舊版信任記錄不完整、應用程式或權限已變更，或應用程式無法使用。請檢視後重新設定信任。</string>
     <plurals name="newly_flagged_apps">
         <item quantity="other">新增 %d 個待檢視的應用程式</item>
     </plurals>
     <string name="review_trust_app">信任應用程式</string>
     <string name="manage_app_trust">管理應用程式信任設定（%1$d）</string>
-    <string name="app_trust_scope">信任設定適用於支援此功能的檢查。信任安裝工具也可能影響其安裝的應用程式。</string>
+    <string name="app_trust_scope">信任適用於目前列出的存取權；新增的存取權仍計入缺失。</string>
     <string name="app_review_title">待檢視的應用程式</string>
     <string name="app_review_intro">每個應用程式只會列出一次，並可同時有兩種標籤。您可在「信任的應用程式」中取消信任。</string>
     <string name="app_review_run_scan">執行掃描以檢視應用程式</string>

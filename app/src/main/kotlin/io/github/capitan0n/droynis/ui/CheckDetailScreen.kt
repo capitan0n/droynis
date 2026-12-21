@@ -63,6 +63,7 @@ import io.github.capitan0n.droynis.core.Status
 import io.github.capitan0n.droynis.core.Tier
 import io.github.capitan0n.droynis.core.Trust
 import io.github.capitan0n.droynis.report.verdict
+import io.github.capitan0n.droynis.report.PersonalDetails
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,11 +75,12 @@ fun CheckDetailScreen(
     /** Opens one app's own screen: the check's per-app actions, then App info. */
     onOpenAppSettings: (actions: List<String>, packageName: String) -> Unit,
     onCopy: (label: String, text: String) -> Unit,
+    hidePersonal: Boolean = true,
     muted: Boolean,
     onMute: (Boolean) -> Unit,
     /** Packages of the apps the user trusts. */
     trusted: Set<String> = emptySet(),
-    /** Trusts an app in every check, or stops trusting it. */
+    /** Records the currently reviewed access, or removes the trust exception. */
     onTrust: (packageName: String, trust: Boolean) -> Unit = { _, _ -> },
     /** Set when the check needs grants Droynis does not hold; opens that tier's setup. */
     onSetUpTier: (() -> Unit)? = null,
@@ -155,7 +157,10 @@ fun CheckDetailScreen(
             icon = Icons.Rounded.QueryStats,
             trailing = {
                 if (evidence.isNotEmpty()) {
-                    IconButton(onClick = { onCopy(spec.title, evidence.joinToString("\n") { it.asLine() }) }) {
+                    IconButton(onClick = {
+                        val copied = if (hidePersonal) PersonalDetails.hide(listOfNotNull(finding)).single().evidence else evidence
+                        onCopy(spec.title, copied.joinToString("\n") { it.asLine() })
+                    }) {
                         Icon(Icons.Rounded.ContentCopy, stringResource(R.string.detail_copy_evidence))
                     }
                 }
@@ -170,9 +175,9 @@ fun CheckDetailScreen(
             }
             evidence.forEachIndexed { i, item ->
                 if (i > 0) HorizontalDivider(Modifier.padding(vertical = 10.dp))
-                // Read from the saved trust, not the evidence, so the button flips at once while the check runs again.
+                // An app may have other, newly counted access even if an existing exception is active.
                 val pkg = item.packageName
-                val isTrusted = pkg != null && pkg in trusted
+                val isTrusted = pkg != null && pkg in trusted && item.trust == Trust.TRUSTED
                 EvidenceItem(
                     item,
                     onOpenApp = if (pkg != null) {

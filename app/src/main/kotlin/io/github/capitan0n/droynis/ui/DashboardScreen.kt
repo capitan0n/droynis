@@ -122,6 +122,13 @@ fun DashboardScreen(
             }
         }
 
+        item {
+            StatTile(Verdict.INFORMATIONAL, counts.getValue(Verdict.INFORMATIONAL),
+                stringResource(R.string.verdict_information), Modifier.fillMaxWidth()) {
+                onShowChecks(CheckFilter.INFORMATIONAL, null)
+            }
+        }
+
         item { AppsToReviewEntry(appReviews, state.scanning, onOpen = onShowAppsToReview) }
 
         item { SectionHeader(stringResource(R.string.section_categories)) }
@@ -248,6 +255,16 @@ private fun HeroCard(state: UiState, issueCount: Int, onScan: () -> Unit, onShow
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                if (!state.scanning && index != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        stringResource(R.string.scan_coverage, index.evaluated, index.unknown,
+                            index.manualReview, index.unsupported),
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (!firstScan && index?.cappedBy?.isNotEmpty() == true) {
                     Spacer(Modifier.height(10.dp))
                     val uncapped = index.uncappedScore

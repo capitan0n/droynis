@@ -95,9 +95,9 @@ class VendorPatchCheck(
                 evidence,
             )
             kernel == null ->
-                Outcome.pass("The vendor patch keeps up with Android's ($androidLabel); the kernel's isn't reported", evidence)
+                Outcome.unknown("The vendor patch keeps up with Android's ($androidLabel); the kernel's isn't reported", evidence)
             vendor == null ->
-                Outcome.pass("The kernel patch keeps up with Android's ($androidLabel); the vendor's isn't reported", evidence)
+                Outcome.unknown("The kernel patch keeps up with Android's ($androidLabel); the vendor's isn't reported", evidence)
             else -> Outcome.pass("The vendor and kernel patches keep up with Android's ($androidLabel)", evidence)
         }
     }
