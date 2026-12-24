@@ -5,7 +5,7 @@
 
 142 checks. Each one's full explanation and fix are in the app: tap the check.
 
-- A check passes only on a value it read. Unverified results are marked Unknown, Not available, or Manual review.
+- A check passes only on a value it read. Unverified results are marked Unknown or Not available.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
 - Higher tiers need setup ([README](../README.md#tiers)) and also run every check of the tiers before them.
 
@@ -68,7 +68,7 @@
 | ACCS-2015 | Add users from the lock screen | Base | Notice | the lock-screen switch for adding users is on and the profile can add users |
 | ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
 | ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
-| ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (manual review of Google theft protection) |
+| ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (theft protection settings cannot currently be verified) |
 | ACCS-2022 | Parental supervision | Base | Info | Android reports active supervision or the Family Link profile owner is active (information only) |
 | ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |
 | ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
@@ -127,7 +127,7 @@
 | APPS-4008 | Apps that can read your SMS or call log | Base | Notice | a user app can read SMS or the call log without a trusted default role (a warning when it came from outside an app store) |
 | APPS-4012 | Apps with location all the time (Android 10+) | Base | Notice | an app you installed may use location all the time (a warning when it came from outside an app store) |
 | APPS-4023 | Apps that request the Advertising ID | Base | Info | an app declares the Advertising ID permission (information only) |
-| APPS-4024 | Advertising ID settings | Base | Info | never (manual review of the Advertising ID in Settings) |
+| APPS-4024 | Advertising ID settings | Base | Info | never (Advertising ID state cannot currently be verified) |
 | APPS-4026 | Apps with photo library permissions | Base | Info | never (reports photo read grants and original-location permission) |
 | APPS-4027 | Apps requesting broad visibility of installed apps (Android 11+) | Base | Info | never (lists QUERY_ALL_PACKAGES and broad MAIN queries in user apps) |
 | APPS-4028 | Apps requesting high-rate motion sensor access (Android 12+) | Base | Info | never (lists requests for high sampling rates on motion and position sensors) |
@@ -147,16 +147,16 @@
 | SUSP-5001 | Apps hiding from the app drawer | Base | Warning | an installed app turned its app drawer icon off, or shows a blank name or a transparent icon (critical when it came from outside an app store, or has accessibility, device admin or notification access) |
 | SUSP-5002 | Hidden apps set up to run in the background | Base | Warning | an app that hides from the app drawer, or one without an icon from outside an app store, declares it starts at boot, runs foreground services, draws over other apps, shows full-screen pop-ups or skips battery limits (critical when it hides and came from outside an app store) |
 | SUSP-5003 | Hidden apps showing screens | Base | Warning | an app that hides from the app drawer, or one without an icon from outside an app store, brought its own screen to the front in the last 7 days (critical when it hides and came from outside an app store) |
-| SUSP-5004 | Apps installed by another app | Base | Warning | an app was installed by another app you installed that isn't an app store or an installer tool |
+| SUSP-5004 | Apps installed by another app | Base | Warning | an app was installed by another app you installed that isn't an app store or an installer tool (directly installed stores with a recognized signing certificate are listed but not counted) |
 | SUSP-5005 | Apps requesting accessibility, SMS and overlays | Base | Warning | an installed app declares an accessibility service and asks for SMS and to draw over other apps (critical when it came from outside an app store and has both enabled accessibility and an SMS grant) |
 | SUSP-5006 | Public test certificates and debug builds | Base | Notice | a user app matches a public AOSP test certificate (warning) or is debuggable and uses the standard Android Debug certificate name |
 | SUSP-5007 | Known stalkerware and monitoring apps (inactive) | Base | Info | never (inactive by design) |
 | SUSP-5008 | Apps using a built-in app's name | Base | Notice | an app from outside an app store shows the same name as an app that came with the phone (a warning when that app is a core one, such as Settings or Google Play services) |
 | SUSP-5009 | Apps posing as an app store | Base | Warning | a user app uses the package name of an app store whose signing keys Droynis knows, but none of them (critical when it has installed other apps) |
 | SUSP-5101 | Hidden apps running in the background (Android 10+) | ADB | Warning | an app that hides from the app drawer, or one without an icon from outside an app store, runs a service it started, or started a foreground service or drew over other apps in the last 7 days (critical when it hides and came from outside an app store) |
-| SUSP-5102 | Background camera, microphone and location use (Android 10+) | ADB | Notice | a user app used the camera, microphone or location from the background in the last 7 days (warning for camera or microphone) |
+| SUSP-5102 | Background camera, microphone and location use (Android 10+) | ADB | Notice | available AppOps records contain camera, microphone or location access by a user app in a background-classified UID state within the last 7 days (warning for camera or microphone) |
 | SUSP-5103 | Apps that can record the screen without asking (Android 10+) | ADB | Warning | a user app may record or cast the screen without asking |
-| SUSP-5104 | Background SMS, call log and contacts use (Android 10+) | ADB | Notice | a user app read SMS, the call log or contacts, or received SMS, from the background in the last 7 days (warning when it came from outside an app store) |
+| SUSP-5104 | Background SMS, call log and contacts use (Android 10+) | ADB | Notice | available AppOps records contain SMS, call log or contacts access or SMS receipt by a user app in a background-classified UID state within the last 7 days (warning when it came from outside an app store) |
 | SUSP-5105 | Active screen capture | ADB | Warning | Android's MediaProjection service reports an active screen capture or mirroring session |
 
 ## Network and radios

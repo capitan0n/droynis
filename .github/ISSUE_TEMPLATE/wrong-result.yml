@@ -36,4 +36,5 @@ body:
       label: Report
       description: >
         ⋮ › Save report (JSON), with "Hide personal details" on (the default). Attach the file or
-        paste the finding. It holds app names, the phone model and results; nothing else personal.
+        paste the finding. Reports can include app names, package names, device details and file names;
+        review the contents before posting publicly.

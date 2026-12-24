@@ -1,7 +1,7 @@
 package io.github.capitan0n.droynis.platform.shizuku
 
 import android.os.ParcelFileDescriptor
-import io.github.capitan0n.droynis.platform.SHORT_DUMPSYS_COMMANDS
+import io.github.capitan0n.droynis.platform.SHELL_DUMPSYS_COMMANDS
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
 import io.github.capitan0n.droynis.platform.root.RootConfigReader
@@ -45,6 +45,9 @@ class ShellService : IShellService.Stub() {
         return run(listOf("/system/bin/cmd", "companiondevice", "list", userId.toString()))
     }
 
+    override fun wifiList(): String =
+        run(listOf("/system/bin/cmd", "wifi", "list-networks"))
+
     override fun oemUnlockSwitch(): String =
         run(listOf("/system/bin/getprop", "sys.oem_unlock_allowed")).trim()
 
@@ -74,23 +77,27 @@ class ShellService : IShellService.Stub() {
     }
 
     override fun dumpsys(service: String?): ParcelFileDescriptor {
-        val arguments = service?.let { DUMPSYS_COMMANDS[it] } ?: throw IllegalArgumentException("dumpsys service not allowed")
+        val arguments = service?.let { SHELL_DUMPSYS_COMMANDS[it] } ?: throw IllegalArgumentException("dumpsys service not allowed")
         val process = start(listOf(DUMPSYS) + arguments, DUMPSYS_TIMEOUT_SECONDS)
         val (read, write) = try {
-            ParcelFileDescriptor.createPipe()
+            ParcelFileDescriptor.createReliablePipe()
         } catch (e: IOException) {
             process.destroy()
             throw IllegalStateException("could not create a pipe: ${e.message}")
         }
         thread(name = "droynis-dumpsys", isDaemon = true) {
+            val out = ParcelFileDescriptor.AutoCloseOutputStream(write)
             try {
-                ParcelFileDescriptor.AutoCloseOutputStream(write).use { out ->
-                    process.inputStream.use { it.copyTo(out) }
-                }
-            } catch (e: IOException) {
-                // The app stopped reading early, for example at its size limit.
+                process.inputStream.use { it.copyTo(out) }
+                val exit = process.waitFor()
+                if (exit == 0) out.close()
+                else write.closeWithError("dumpsys failed (exit $exit)")
+            } catch (_: Exception) {
+                // A failed command or broken pipe must not look like a completed dump.
+                runCatching { write.closeWithError("dumpsys output interrupted") }
             } finally {
                 process.destroy()
+                runCatching { out.close() }
             }
         }
         // Returning it hands the read end to the app and closes this process's copy.
@@ -161,25 +168,6 @@ class ShellService : IShellService.Stub() {
 
         /** Settings keys are lower case with digits and underscores; a few use dots or dashes. */
         val KEY = Regex("[a-z0-9_.-]{1,100}")
-
-        /** Each allowed command and the fixed arguments it runs with; nothing from the caller is passed on. */
-        val DUMPSYS_COMMANDS = mapOf(
-            "appops" to listOf("appops"),
-            "trust" to listOf("trust"),
-            "usb" to listOf("usb"),
-            "wifi" to listOf("wifi"),
-            "print" to listOf("print"),
-            "media_projection" to listOf("media_projection"),
-            "sensor_privacy" to listOf("sensor_privacy"),
-            "notification --zen" to listOf("notification", "--zen"),
-            "tethering" to listOf("tethering"),
-            "connectivity tethering" to listOf("connectivity", "tethering"),
-            "activity permissions" to listOf("activity", "permissions"),
-            "activity services" to listOf("activity", "services"),
-            "telephony.registry" to listOf("telephony.registry"),
-            "user" to listOf("user"),
-            "supervision" to listOf("supervision"),
-        ) + SHORT_DUMPSYS_COMMANDS
 
         const val COMMAND_TIMEOUT_SECONDS = 10L
         const val DUMPSYS_TIMEOUT_SECONDS = 30L

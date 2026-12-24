@@ -16,6 +16,8 @@ interface ShellAccess {
 
     fun companionList(): Reading<String>
 
+    fun wifiList(): Reading<String>
+
     fun oemUnlockSwitch(): Reading<String?>
 
     fun selinuxMode(): Reading<String>

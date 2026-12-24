@@ -62,8 +62,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Written out: the release workflow and F-Droid read both from this file.
-        versionCode = 31
-        versionName = "1.6.0"
+        versionCode = 32
+        versionName = "1.6.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // This version's changelog, which the app shows once after an update ("What's new").
         buildConfigField("String", "WHATS_NEW", javaString(changelog(versionCode ?: 0)))

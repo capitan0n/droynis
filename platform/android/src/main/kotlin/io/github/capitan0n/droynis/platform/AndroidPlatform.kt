@@ -40,7 +40,6 @@ import io.github.capitan0n.droynis.checks.base.ProfileProbe
 import io.github.capitan0n.droynis.checks.base.RadioProbe
 import io.github.capitan0n.droynis.checks.base.ShizukuServerProbe
 import io.github.capitan0n.droynis.checks.base.StorageProbe
-import io.github.capitan0n.droynis.checks.base.StoreKeys
 import io.github.capitan0n.droynis.checks.base.StrongBoxProbe
 import io.github.capitan0n.droynis.checks.base.SystemProperties
 import io.github.capitan0n.droynis.checks.base.SystemSettings
@@ -79,7 +78,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val settings: SystemSettings = ShellBackedSettings(AndroidSettings(app.contentResolver), shells)
     override val keyguard: Keyguard = AndroidKeyguard(app)
     override val build: BuildInfo = AndroidBuildInfo
-    private val androidPackages = AndroidPackages(app, signersOf = StoreKeys.PACKAGES)
+    private val androidPackages = AndroidPackages(app)
     override val packages: PackageInventory = androidPackages
     override fun hasBroadAppQuery(packageName: String) = app.packageManager.broadAppQuery(packageName)
     private val devicePolicy = AndroidDevicePolicy(app, packages::label)
@@ -167,7 +166,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
         val dumpsys = routedDumpsys.takeIf {
             shell != null || grants.detect().containsAll(setOf(Grant.DUMP, Grant.PACKAGE_USAGE_STATS))
         }
-        return notificationCodeEvidence(app.packageManager, listeners, dumpsys, companionPackages())
+        return notificationCodeEvidence(app.packageManager, listeners, dumpsys, ::companionPackages)
     }
 
     override fun hasPrintServices(): Reading<Boolean> {
@@ -176,7 +175,8 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
             // QUERY_ALL_PACKAGES lets this see print plugins across the scanned profile.
             val services = app.packageManager.queryIntentServices(
                 Intent(PrintService.SERVICE_INTERFACE),
-                PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE,
+                PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE or
+                    PackageManager.MATCH_DISABLED_COMPONENTS,
             )
             Reading.Value(services.any { it.serviceInfo?.permission == Manifest.permission.BIND_PRINT_SERVICE }, source)
         }
@@ -209,7 +209,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
         return ScanContext(
             startedAt = ZonedDateTime.now(),
             sdkInt = Build.VERSION.SDK_INT,
-            capabilities = Capabilities(detectGrants()),
+            capabilities = Capabilities(detectGrants().let { if (root.isReady) it else it - Grant.ROOT }),
             appPackage = app.packageName,
             appUid = Process.myUid(),
         )

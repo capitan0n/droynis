@@ -1,0 +1,1 @@
+Improved scan accuracy and Android OEM compatibility, including Wi-Fi, motion sensor and permission checks. Reduced privileged scan overhead and improved app responsiveness. Strengthened trusted app verification and report privacy. Simplified the dashboard, fixed false positives and improved handling of incomplete results.

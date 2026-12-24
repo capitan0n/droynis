@@ -40,9 +40,14 @@ object JsonReport {
         val startedAt = if (hidePersonal) started.withZoneSameInstant(ZoneOffset.UTC) else started
         // Muted checks are in no verdict's count, so they get their own: the counts add up to the findings.
         // Manual reviews count as UNKNOWN in JSON. The finding flag identifies a manual step.
-        val verdicts = counts.entries.filter { it.key != Verdict.MANUAL_REVIEW }
+        // INFO failures retain ATTENTION in schema 2; severity distinguishes them.
+        val verdicts = counts.entries.filter { it.key !in setOf(Verdict.MANUAL_REVIEW, Verdict.INFORMATIONAL) }
             .associateTo(linkedMapOf<String, Any?>()) { (verdict, count) ->
-                verdict.name to if (verdict == Verdict.UNKNOWN) count + index.manualReview else count
+                verdict.name to when (verdict) {
+                    Verdict.UNKNOWN -> count + index.manualReview
+                    Verdict.ATTENTION -> count + counts.getValue(Verdict.INFORMATIONAL)
+                    else -> count
+                }
             }
         verdicts[MUTED] = index.muted.size
         val root = linkedMapOf(
@@ -80,7 +85,11 @@ object JsonReport {
                     put("title", finding.spec.title)
                     put("category", finding.spec.category.name)
                     put("status", if (manualReview) Status.UNKNOWN.name else finding.status.name)
-                    put("verdict", if (manualReview) Verdict.UNKNOWN.name else finding.verdict.name)
+                    put("verdict", when {
+                        manualReview -> Verdict.UNKNOWN.name
+                        finding.verdict == Verdict.INFORMATIONAL -> Verdict.ATTENTION.name
+                        else -> finding.verdict.name
+                    })
                     put("severity", finding.severity.name)
                     if (finding.spec.severity != finding.severity) {
                         put("declaredSeverity", finding.spec.severity.name)

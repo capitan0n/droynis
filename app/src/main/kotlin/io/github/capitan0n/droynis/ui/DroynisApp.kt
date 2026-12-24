@@ -215,6 +215,7 @@ enum class CheckFilter(val verdicts: Set<Verdict>) {
     ISSUES(setOf(Verdict.ATTENTION, Verdict.CRITICAL)),
     PASSED(setOf(Verdict.PASSED)),
     ATTENTION(setOf(Verdict.ATTENTION)),
+    INFORMATIONAL(setOf(Verdict.INFORMATIONAL)),
     CRITICAL(setOf(Verdict.CRITICAL)),
     UNVERIFIED(setOf(Verdict.UNKNOWN, Verdict.MANUAL_REVIEW, Verdict.NOT_AVAILABLE)),
     MUTED(emptySet()),
@@ -301,7 +302,9 @@ fun DroynisApp(
     BackHandler(enabled = showAbout) { showAbout = false }
 
     val openSpec = catalog.firstOrNull { it.id == openCheckId }
-    val issueCount = state.result?.findings?.withoutMuted(state.muted)?.issues()?.size ?: 0
+    val issueCount = remember(state.result, state.muted) {
+        state.result?.findings?.withoutMuted(state.muted)?.issues()?.size ?: 0
+    }
     val appReviews = remember(state.result, state.muted, state.trusted) {
         state.result?.let { appsToReview(it.findings, state.muted, state.trusted) }
     }
@@ -461,6 +464,7 @@ fun DroynisApp(
                         onOpenSettings = actions::openSettings,
                         onOpenAppSettings = actions::openAppSettings,
                         onCopy = actions::copy,
+                        hidePersonal = state.hidePersonal,
                         muted = target.id in state.muted,
                         onMute = { actions.setMuted(target.id, it) },
                         trusted = state.trusted,

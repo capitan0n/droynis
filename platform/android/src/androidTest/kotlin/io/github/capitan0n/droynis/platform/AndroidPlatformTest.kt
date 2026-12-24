@@ -5,6 +5,7 @@ import android.util.Xml
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.capitan0n.droynis.checks.adb.AppOpsDump
+import io.github.capitan0n.droynis.checks.adb.Dumpsys
 import io.github.capitan0n.droynis.checks.adb.RunningService
 import io.github.capitan0n.droynis.checks.adb.ServicesDump
 import io.github.capitan0n.droynis.checks.adb.adbChecks
@@ -14,6 +15,7 @@ import io.github.capitan0n.droynis.checks.shizuku.shizukuChecks
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Scanner
+import io.github.capitan0n.droynis.core.Source
 import io.github.capitan0n.droynis.core.Status
 import kotlinx.coroutines.flow.toList
 import io.github.capitan0n.droynis.platform.root.RootState
@@ -114,6 +116,30 @@ class AndroidPlatformTest {
         } else {
             assertUnsupported(autofill)
         }
+    }
+
+    @Test
+    fun bulkInventoryLabelsMatchIndividualLookups() {
+        val pm = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
+        val apps = platform.packages.installedApps() as Reading.Value
+        for (app in apps.value) {
+            @Suppress("DEPRECATION")
+            val label = pm.getApplicationLabel(pm.getApplicationInfo(app.packageName, 0)).toString()
+            assertEquals(app.packageName, label, platform.packages.installedLabel(app.packageName))
+        }
+        val missing = "io.github.capitan0n.droynis.nonexistent"
+        assertEquals(missing, platform.packages.installedLabel(missing))
+    }
+
+    @Test
+    fun aPlatformSignedListenerNeedsNoShellEvidence() {
+        val pm = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
+        val dumpsys = object : Dumpsys {
+            override fun dump(service: String, vararg args: String): Reading<String> = error("unexpected dump")
+        }
+        val row = notificationCodeEvidence(pm, listOf("android"), dumpsys) { error("unexpected companion read") }.single()
+        assertEquals("android", row.packageName)
+        assertEquals(Source("PackageManager.checkPermission / checkSignatures"), row.source)
     }
 
     @Test

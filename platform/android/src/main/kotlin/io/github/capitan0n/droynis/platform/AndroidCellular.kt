@@ -34,31 +34,37 @@ internal class AndroidCellular(context: Context, private val shells: ShellRouter
         if (!features.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) {
             return Reading.Unsupported("no mobile network hardware", source)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !features.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)
-        ) {
-            return Reading.Unsupported("no SIM support", source)
-        }
+        // Some upgraded OEM phones omit FEATURE_TELEPHONY_SUBSCRIPTION despite having working SIMs.
+        // Probe modem/SIM state instead; the feature flag describes an API, not hardware absence.
         val telephony = app.getSystemService(TelephonyManager::class.java)
-            ?: return Reading.Unsupported("no TelephonyManager service", source)
-        return probe(source) {
+            ?: return Reading.Unavailable("no TelephonyManager service", source)
+        val publicRead = probe<List<SimCard>>(source) {
             val slots = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 telephony.activeModemCount
             } else {
                 @Suppress("DEPRECATION")
                 telephony.phoneCount
             }
-            val ready = (0 until slots).filter { telephony.getSimState(it) == TelephonyManager.SIM_STATE_READY }
+            val states = (0 until slots).associateWith { telephony.getSimState(it) }
+            val ready = readySimSlots(states)
+                ?: return@probe Reading.Unavailable("SIM slot state is incomplete or not ready", source)
             val sims = if (ready.isEmpty()) {
                 emptyList()
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ready.map { SimCard(it, subscriptionOf(it)) }
+                ready.map { slot -> SimCard(slot, try { subscriptionOf(slot) } catch (_: RuntimeException) { null }) }
             } else {
                 // Android 8 and 9 don't map slots to subscriptions for apps; the default SIMs are the ones in use.
                 defaultSubscriptions().map { SimCard(null, it) }.ifEmpty { listOf(SimCard(null, null)) }
             }
             Reading.Value(sims, source)
         }
+        if (publicRead is Reading.Value) return publicRead
+        // When an OEM denies a public getter, use the existing read-only privileged SIM inventory.
+        // No additional phone permission or identifiers are collected.
+        val privileged = privileged()
+        return if (privileged is Reading.Value && privileged.value.isNotEmpty()) {
+            Reading.Value(privileged.value.map { SimCard(it.slot, it.subId) }, privileged.source)
+        } else Reading.Unavailable("SIM inventory could not be determined", publicRead.source)
     }
 
     @TargetApi(Build.VERSION_CODES.Q)
@@ -117,4 +123,15 @@ internal class AndroidCellular(context: Context, private val shells: ShellRouter
     private companion object {
         const val CACHE_NANOS = 10_000_000_000L
     }
+}
+
+
+/** Classify a complete slot snapshot without requiring the subscription feature flag.
+ * A missing, locked or transitional slot is not evidence that the hardware/SIM is absent.
+ */
+internal fun readySimSlots(states: Map<Int, Int>): List<Int>? {
+    // Internal SIM_STATE_LOADED (10) can be returned by OEMs; the public API normally maps it to READY.
+    val readyStates = setOf(TelephonyManager.SIM_STATE_READY, 10)
+    if (states.isEmpty() || states.values.any { it != TelephonyManager.SIM_STATE_ABSENT && it !in readyStates }) return null
+    return states.filterValues { it in readyStates }.keys.sorted()
 }

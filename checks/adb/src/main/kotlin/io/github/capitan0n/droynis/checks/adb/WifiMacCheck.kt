@@ -174,13 +174,14 @@ class WifiMacCheck(private val dumpsys: Dumpsys) : Check {
     override suspend fun run(context: ScanContext): Outcome {
         val dump = dumpsys.dump(SERVICE)
         if (dump !is Reading.Value) {
-            return Outcome.unknown("The Wi-Fi service could not be read", listOf(dump.toEvidence("Wi-Fi service")))
+            return dumpsys.verifyWifiInventory(null, Outcome.unknown("The Wi-Fi service could not be read",
+                listOf(dump.toEvidence("Wi-Fi service"))), WifiConcern.MAC)
         }
         val parsed = when (val result = WifiDump.parse(dump.value)) {
-            is WifiDump.Result.Failed -> return Outcome.unknown(
-                "The Wi-Fi service's output is in a format Droynis doesn't recognize (${result.reason})",
-                listOf(Evidence("Wi-Fi service", null, dump.source, note = result.reason)),
-            )
+            is WifiDump.Result.Failed -> return dumpsys.verifyWifiInventory(null, Outcome.unknown(
+                "The Wi-Fi service's output is in a format Droynis doesn't recognize",
+                listOf(Evidence("Wi-Fi service", null, dump.source, note = "unrecognized Wi-Fi format")),
+            ), WifiConcern.MAC)
             is WifiDump.Result.Parsed -> result
         }
         val connected = parsed.connections.filter { it.connected }
@@ -194,13 +195,13 @@ class WifiMacCheck(private val dumpsys: Dumpsys) : Check {
                 current && n > 0 -> "The current Wi-Fi connection uses the phone's own MAC address, and " +
                     "${count(n, "saved network")} ${if (n == 1) "is" else "are"} set to use it"
                 // Nothing asked for it: the phone may not randomize at all.
-                current -> "The current Wi-Fi connection uses the phone's own MAC address, though no saved " +
-                    "network is set to: the phone may not support MAC randomization"
+                current -> "The current Wi-Fi connection uses the phone's own MAC address"
                 else -> "${count(n, "saved Wi-Fi network")} ${if (n == 1) "uses" else "use"} the phone's own MAC address"
             }
-            return Outcome.fail(summary, evidence)
+            return dumpsys.verifyWifiInventory(parsed.saved.map { it.networkId }.toSet(),
+                Outcome.fail(summary, evidence), WifiConcern.MAC)
         }
-        return when {
+        val result = when {
             connected.isEmpty() -> Outcome.unsupported(
                 "Not connected to Wi-Fi right now; no saved network is set to use the phone's own MAC address",
                 evidence,
@@ -209,6 +210,7 @@ class WifiMacCheck(private val dumpsys: Dumpsys) : Check {
                 Outcome.unknown("The Wi-Fi service did not show which MAC address the connection uses", evidence)
             else -> Outcome.pass("Wi-Fi uses a randomized MAC address, and no saved network uses the phone's own", evidence)
         }
+        return dumpsys.verifyWifiInventory(parsed.saved.map { it.networkId }.toSet(), result, WifiConcern.MAC)
     }
 
     private fun evidence(

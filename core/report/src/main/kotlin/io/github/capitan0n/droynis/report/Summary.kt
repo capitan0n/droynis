@@ -4,6 +4,7 @@ import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.CheckSpec
 import io.github.capitan0n.droynis.core.Finding
 import io.github.capitan0n.droynis.core.Status
+import io.github.capitan0n.droynis.core.Severity
 
 /** Tallies for one category of a scan, for dashboards. */
 data class CategorySummary(
@@ -15,11 +16,11 @@ data class CategorySummary(
     val issues: Int get() = count(Verdict.ATTENTION) + count(Verdict.CRITICAL)
 
     /** Checks that produced PASS or FAIL, the only ones that are scored. */
-    val scored: Int get() = passed + issues
+    val scored: Int get() = passed + issues + count(Verdict.INFORMATIONAL)
 
     /** The worst scored verdict, or null when nothing in the category could be scored. */
     val worst: Verdict?
-        get() = listOf(Verdict.CRITICAL, Verdict.ATTENTION, Verdict.PASSED).firstOrNull { count(it) > 0 }
+        get() = listOf(Verdict.CRITICAL, Verdict.ATTENTION, Verdict.INFORMATIONAL, Verdict.PASSED).firstOrNull { count(it) > 0 }
 
     fun count(verdict: Verdict): Int = counts[verdict] ?: 0
 }
@@ -47,4 +48,4 @@ fun List<Finding>.withoutMuted(muted: Collection<String>): List<Finding> =
 
 /** Failed checks, most severe first; equally severe ones keep their order. */
 fun List<Finding>.issues(): List<Finding> =
-    filter { it.status == Status.FAIL }.sortedByDescending { it.severity }
+    filter { it.status == Status.FAIL && it.severity != Severity.INFO }.sortedByDescending { it.severity }

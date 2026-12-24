@@ -93,15 +93,16 @@ fun ChecksScreen(
     val verdicts = remember(findings) { findings.mapValues { it.value.verdict } }
     // Tiers with at least one check; Shizuku and root chips appear once they have checks.
     val tiers = remember(catalog) { catalog.map { it.requiredTier }.distinct().sorted() }
-    // Built once per scan, so typing only compares strings.
-    val searchTexts = remember(catalog, findings) { catalog.associate { it.id to searchText(it, findings[it.id]) } }
     val words = remember(query) { searchWords(query) }
+    val searchTexts = if (words.isEmpty()) emptyMap() else remember(catalog, findings) {
+        catalog.associate { it.id to searchText(it, findings[it.id]) }
+    }
     // What the search, category and tier leave; the verdict chips count within it.
     val scope = remember(catalog, searchTexts, words, category, tier) {
         catalog.filter {
             (category == null || it.category == category) &&
                 (tier == null || it.requiredTier == tier) &&
-                matchesSearch(searchTexts.getValue(it.id), words)
+                (words.isEmpty() || matchesSearch(searchTexts.getValue(it.id), words))
         }
     }
     val counts = remember(scope, verdicts, muted) {
@@ -223,7 +224,9 @@ fun ChecksScreen(
                         }
                     }
                     items(filteredApps, key = { "trust-${it.pkg}" }, contentType = { "app-trust-row" }) { app ->
-                        SuspiciousAppTrustRow(app, app.pkg in trusted, onTrust, onOpenAppInfo)
+                        SuspiciousAppTrustRow(app, app.pkg in trusted && app.checkIds.none { id ->
+                            findings[id]?.evidence.orEmpty().any { it.packageName == app.pkg && it.trust == io.github.capitan0n.droynis.core.Trust.COUNTED }
+                        }, onTrust, onOpenAppInfo)
                     }
                 }
             }
@@ -407,6 +410,7 @@ private fun FilterChips(
                 CheckFilter.ISSUES -> R.string.filter_issues
                 CheckFilter.PASSED -> R.string.verdict_passed
                 CheckFilter.ATTENTION -> R.string.verdict_short_attention
+                CheckFilter.INFORMATIONAL -> R.string.verdict_information
                 CheckFilter.CRITICAL -> R.string.verdict_critical
                 CheckFilter.UNVERIFIED -> R.string.stat_unverified
                 CheckFilter.MUTED -> R.string.muted
@@ -415,6 +419,7 @@ private fun FilterChips(
                 CheckFilter.ALL, CheckFilter.ISSUES, CheckFilter.MUTED -> null
                 CheckFilter.PASSED -> Verdict.PASSED
                 CheckFilter.ATTENTION -> Verdict.ATTENTION
+                CheckFilter.INFORMATIONAL -> Verdict.INFORMATIONAL
                 CheckFilter.CRITICAL -> Verdict.CRITICAL
                 CheckFilter.UNVERIFIED -> Verdict.UNKNOWN
             }

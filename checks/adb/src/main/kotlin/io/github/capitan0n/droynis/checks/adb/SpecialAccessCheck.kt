@@ -292,7 +292,7 @@ class SpecialAccessCheck(
             )
         }
         val byPackage = installed.associateBy { it.packageName }
-        val byUid = installed.filter { it.uid != null }.groupBy { it.uid }
+        val byUid by lazy(LazyThreadSafetyMode.NONE) { installed.groupBy { it.uid } }
 
         // A uid-wide grant with no package in the dump still names the app through its uid.
         val holders = parsed.grants.flatMap { grant ->

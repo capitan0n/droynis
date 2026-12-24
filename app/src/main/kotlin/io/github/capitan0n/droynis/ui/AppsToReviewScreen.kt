@@ -98,7 +98,7 @@ fun AppsToReviewScreen(
             }
         }
         items(apps, key = { it.packageName }) { app ->
-            AppReviewCard(app, app.packageName in trusted, scanning, onTrust, onOpenCheck, onOpenAppInfo)
+            AppReviewCard(app, false, scanning, onTrust, onOpenCheck, onOpenAppInfo)
         }
     }
 }

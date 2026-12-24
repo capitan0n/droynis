@@ -26,7 +26,7 @@ class ReportTest {
         assertEquals(Verdict.PASSED, finding(Status.PASS, Severity.CRITICAL).verdict)
         assertEquals(Verdict.CRITICAL, finding(Status.FAIL, Severity.CRITICAL).verdict)
         assertEquals(Verdict.ATTENTION, finding(Status.FAIL, Severity.WARNING).verdict)
-        assertEquals(Verdict.ATTENTION, finding(Status.FAIL, Severity.INFO).verdict)
+        assertEquals(Verdict.INFORMATIONAL, finding(Status.FAIL, Severity.INFO).verdict)
         assertEquals(Verdict.UNKNOWN, finding(Status.UNKNOWN).verdict)
         assertEquals(Verdict.NOT_AVAILABLE, finding(Status.UNSUPPORTED).verdict)
     }
@@ -127,8 +127,8 @@ class ReportTest {
 
         val markdown = MarkdownReport.render(trusting, findings, HardeningIndex.of(findings), emptyList(), "0.16.0")
 
-        assertTrue("- Apps trusted by the user, listed but not counted: org.example.reader, org.example.watch" in markdown)
-        assertTrue("trusted by the user" !in MarkdownReport.render(context, findings, HardeningIndex.of(findings), emptyList(), "0.16.0"))
+        assertTrue("- Apps with reviewed trust exceptions: org.example.reader, org.example.watch" in markdown)
+        assertTrue("reviewed trust exceptions" !in MarkdownReport.render(context, findings, HardeningIndex.of(findings), emptyList(), "0.16.0"))
     }
 
     @Test
@@ -174,6 +174,7 @@ class ReportTest {
             finding(Status.FAIL, Severity.CRITICAL, id = "TEST-0003"),
             finding(Status.FAIL, Severity.NOTICE, id = "TEST-0004"),
             finding(Status.UNKNOWN, Severity.CRITICAL, id = "TEST-0005"),
+            finding(Status.FAIL, Severity.INFO, id = "TEST-0006"),
         )
 
         assertEquals(listOf("TEST-0003", "TEST-0001", "TEST-0004"), findings.issues().map { it.spec.id })

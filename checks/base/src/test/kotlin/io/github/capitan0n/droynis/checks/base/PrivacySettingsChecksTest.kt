@@ -30,12 +30,15 @@ class PrivacySettingsChecksTest {
     }
 
     @Test
-    fun `advertising ID settings ask for manual review without inferring ID state`() = runTest {
+    fun `advertising ID settings stay unknown without inferring ID state`() = runTest {
         val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
         val probes = FakeProbes(packages = FakePackages(value(listOf(play))))
         val check = baseChecks(probes).single { it.spec.id == "APPS-4024" }
-        assertEquals(Status.MANUAL_REVIEW, check.status())
-        assertEquals("Review the Advertising ID in Settings", check.outcome().summary)
+        val result = check.outcome()
+        assertEquals(Status.UNKNOWN, result.status)
+        assertEquals("Advertising ID state could not be verified", result.summary)
+        assertEquals("Google Play services package", result.evidence.single().label)
+        assertEquals("enabled in this profile", result.evidence.single().value)
         assertEquals(listOf(SettingsActions.PRIVACY), check.spec.remediation.settingsActions)
         assertEquals(Status.UNSUPPORTED, AdvertisingIdSettingsCheck(FakePackages(value(listOf(play.copy(isEnabled = false))))).status())
         assertEquals(Status.UNSUPPORTED, AdvertisingIdSettingsCheck(FakePackages()).status())
@@ -111,8 +114,15 @@ class PrivacySettingsChecksTest {
     @Test
     fun `Play services presence never proves that theft protection is enabled`() = runTest {
         val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
-        assertEquals(Status.MANUAL_REVIEW, TheftProtectionCheck(FakePackages(value(listOf(play)))).status())
+        val probes = FakeProbes(packages = FakePackages(value(listOf(play))))
+        val check = baseChecks(probes).single { it.spec.id == "ACCS-2021" }
+        val result = check.outcome()
+        assertEquals(Status.UNKNOWN, result.status)
+        assertEquals("Theft protection settings could not be verified", result.summary)
+        assertEquals("Google Play services", result.evidence.single().label)
+        assertEquals("enabled in this profile", result.evidence.single().value)
         assertEquals(Status.UNSUPPORTED, TheftProtectionCheck(FakePackages(value(listOf(play.copy(isEnabled = false))))).status())
         assertEquals(Status.UNSUPPORTED, TheftProtectionCheck(FakePackages()).status())
+        assertEquals(Status.UNKNOWN, TheftProtectionCheck(FakePackages(unavailable())).status())
     }
 }

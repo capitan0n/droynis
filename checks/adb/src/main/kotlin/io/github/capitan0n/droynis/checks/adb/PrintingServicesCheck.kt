@@ -40,10 +40,15 @@ class PrintingServicesCheck(
 
     override suspend fun run(context: ScanContext): Outcome {
         val user = context.appUid?.div(100_000) ?: return Outcome.unknown("Could not identify the scanned profile")
+        val candidates = hasPrintServices()
+        if (candidates is Reading.Value && !candidates.value) {
+            return Outcome.pass("No printing services installed in this profile",
+                listOf(candidates.toEvidence("Installed print plugins") { "none" }))
+        }
         val dump = dumpsys.dump("print")
         return dump.evaluate("Printing services", if (dump is Reading.Value) emptyList() else listOf(dump.toEvidence("Print manager"))) {
             val services = PrintServicesDump.parse(it, user)
-                ?: return@evaluate withoutPrintInventory(dump.source)
+                ?: return@evaluate withoutPrintInventory(dump.source, candidates)
             val evidence = services.toSortedMap().map { (component, enabled) ->
                 val pkg = component.substringBefore('/')
                 Evidence(packages.label(pkg), component, dump.source, note = if (enabled) "enabled" else "disabled",
@@ -53,10 +58,9 @@ class PrintingServicesCheck(
         }
     }
 
-    private fun withoutPrintInventory(source: Source): Outcome {
+    private fun withoutPrintInventory(source: Source, candidates: Reading<Boolean>): Outcome {
         // The print manager only dumps profiles whose state it has initialized. The package
         // manager can confirm an empty inventory, but only the print manager reports the switches.
-        val candidates = hasPrintServices()
         val evidence = listOf(
             Evidence("Print manager", null, source, note = "missing or unrecognized profile data"),
             candidates.toEvidence("Installed print plugins") { if (it) "present" else "none" },

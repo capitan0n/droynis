@@ -1,6 +1,7 @@
 package io.github.capitan0n.droynis.core
 
 import java.time.ZonedDateTime
+import java.security.MessageDigest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,10 +27,12 @@ data class ScanContext(
     /** Droynis' own uid, for lists that name apps by uid. */
     val appUid: Int? = null,
     /**
-     * Package names of apps the user trusts, such as a watch app that needs a lot of access: every
-     * check that lists apps still lists them, but doesn't count them.
+     * Package names eligible for reviewed trust exceptions. Discounting is limited to
+     * approved evidence when [approvedTrust] is supplied.
      */
     val trustedApps: Set<String> = emptySet(),
+    /** Approved evidence fingerprints, by package. Null is reserved for callers supplying test trust. */
+    val approvedTrust: Map<String, Set<String>>? = null,
 ) {
     /** Whether the user trusts [packageName]; never true for an app the check couldn't name. */
     fun trusts(packageName: String?): Boolean = packageName != null && packageName in trustedApps
@@ -97,7 +100,7 @@ class Scanner(private val workDispatcher: CoroutineDispatcher = Dispatchers.IO) 
 
     private suspend fun runIsolated(check: Check, context: ScanContext): Outcome {
         val timeout = check.spec.timeout
-        val work = isolation.async { check.run(context) }
+        val work = isolation.async { runWithScopedTrust(check, context) }
         return try {
             withTimeoutOrNull(timeout) { work.await() }
                 ?: Outcome.unknown("Timed out after $timeout").also { work.cancel() }
@@ -111,10 +114,44 @@ class Scanner(private val workDispatcher: CoroutineDispatcher = Dispatchers.IO) 
         }
     }
 
+    private suspend fun runWithScopedTrust(check: Check, context: ScanContext): Outcome {
+        val approvals = context.approvedTrust ?: return check.run(context)
+        if (context.trustedApps.isEmpty()) return check.run(context)
+        val id = check.spec.id
+        val candidates = context.trustedApps.filterTo(mutableSetOf()) { pkg ->
+            approvals[pkg].orEmpty().any { it.startsWith("$id:") }
+        }
+        var result = check.run(context.copy(trustedApps = candidates))
+        // Every discounted row must match evidence the user previously reviewed. A new sensor,
+        // service, rule or package needs review even when the signer is unchanged.
+        while (candidates.isNotEmpty()) {
+            val unexpected = result.evidence.filter { row ->
+                row.trust == Trust.TRUSTED && (row.packageName !in candidates ||
+                    trustFingerprint(id, row) !in approvals[row.packageName].orEmpty())
+            }
+            if (unexpected.isEmpty()) break
+            if (unexpected.any { it.packageName !in candidates }) candidates.clear()
+            else candidates.removeAll(unexpected.mapNotNull { it.packageName }.toSet())
+            result = check.run(context.copy(trustedApps = candidates.toSet()))
+        }
+        return result
+    }
+
     private fun Throwable.describe(): String =
         "${this::class.java.simpleName}: ${message.orEmpty()}".take(MAX_ERROR_LENGTH)
 
     private companion object {
         const val MAX_ERROR_LENGTH = 200
     }
+}
+
+/** Stable capability evidence, without timestamps that change on every scan. */
+fun trustFingerprint(checkId: String, row: Evidence): String {
+    val untrustedNote = row.note.orEmpty().replace("; trusted by you, not counted", "").replace("trusted by you, not counted", "").trim()
+    // Normalize only the changing age, not the action, service type or UID state.
+    val note = if (checkId in setOf("SUSP-5102", "SUSP-5104", "SUSP-5101")) {
+        untrustedNote.replace(Regex("\\b(?:just now|yesterday|[0-9]+ (?:min|h|days) ago)\\b"), "<age>")
+    } else untrustedNote
+    val content = listOf(row.label, row.value.orEmpty(), note).joinToString("") { "${it.length}:$it" }
+    return "$checkId:" + MessageDigest.getInstance("SHA-256").digest(content.encodeToByteArray()).toHexString()
 }

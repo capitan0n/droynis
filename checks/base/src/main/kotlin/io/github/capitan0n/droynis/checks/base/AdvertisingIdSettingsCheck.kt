@@ -20,14 +20,14 @@ class AdvertisingIdSettingsCheck(private val packages: PackageInventory) : Check
         severity = Severity.INFO,
         explanation = "Google Play services provides a resettable identifier that apps can use for advertising. " +
             "Deleting it stops apps from receiving that identifier. Resetting it gives apps a new identifier. " +
-            "Review the setting yourself in Ads settings.",
+            "Droynis cannot currently verify the Advertising ID setting.",
         remediation = Remediation(
             text = "Open Settings › Privacy › Ads or Settings › Google › All services › Ads. " +
                 "Choose \"Delete advertising ID\" to remove it. Some older versions offer " +
                 "\"Opt out of Ads Personalization\" instead.",
             settingsActions = listOf(SettingsActions.PRIVACY),
         ),
-        failsWhen = "never (manual review of the Advertising ID in Settings)",
+        failsWhen = "never (Advertising ID state cannot currently be verified)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -41,7 +41,7 @@ class AdvertisingIdSettingsCheck(private val packages: PackageInventory) : Check
             }
             val evidence = listOf(Evidence("Google Play services package", state, read.source))
             if (provider?.isEnabled == true) {
-                Outcome.manualReview("Review the Advertising ID in Settings", evidence)
+                Outcome.unknown("Advertising ID state could not be verified", evidence)
             } else {
                 Outcome.unsupported("Google Play services is unavailable in this profile", evidence)
             }

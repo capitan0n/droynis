@@ -19,6 +19,9 @@ interface Dumpsys {
      * `Unsupported` when the device has no such service.
      */
     fun dump(service: String, vararg args: String): Reading<String>
+
+    /** Independent saved-network inventory for a shell on the main profile. Null if no such route. */
+    fun wifiList(): Reading<String>? = null
 }
 
 /** Everything the ADB-tier checks read. Implemented by :platform-android. */

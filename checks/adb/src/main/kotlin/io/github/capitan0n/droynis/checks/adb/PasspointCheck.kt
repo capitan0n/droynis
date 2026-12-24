@@ -1,6 +1,7 @@
 package io.github.capitan0n.droynis.checks.adb
 
 import io.github.capitan0n.droynis.checks.base.SystemSettings
+import io.github.capitan0n.droynis.checks.base.UserDump
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.Check
 import io.github.capitan0n.droynis.core.CheckSpec
@@ -65,11 +66,22 @@ class PasspointCheck(
         val lines = (dump as? Reading.Value)?.let { dumpLines(it.value) }.orEmpty()
         val enabled = samsungEnabled ?: PasspointDump.enabled(lines)
         val switchSource = if (samsungEnabled != null) requireNotNull(samsung).source else dump.source
-        val providers = PasspointDump.providers(lines, context.appUid?.div(100_000))
+        val user = context.appUid?.div(100_000)
+        val legacySingleUser = if (user == 0 && PasspointDump.needsProfileFallback(lines)) {
+            val users = dumpsys.dump("user")
+            val text = (users as? Reading.Value)?.value
+            text != null && text.lineSequence().any { it.trim() == "Users:" } &&
+                "DUMP TIMEOUT" !in text && UserDump.parse(text)?.map { it.id } == listOf(0)
+        } else false
+        val providers = PasspointDump.providers(lines, user, legacySingleUser)
         val evidence = buildList {
             add(Evidence("Hotspot 2.0", enabled?.let { on -> if (on) "on" else "off" }, switchSource))
             add(Evidence("Saved provider profiles", providers?.size?.toString(), dump.source,
-                note = if (providers == null) "not readable for this profile" else null))
+                note = when {
+                    providers == null -> "provider inventory or profile attribution unavailable; switch assessed independently"
+                    legacySingleUser -> "profile corroborated by the single main user"
+                    else -> null
+                }))
             providers?.forEach { (domain, autoJoin) ->
                 add(Evidence("Provider", domain, dump.source, personal = true, note = when (autoJoin) {
                     true -> "auto-join allowed"
@@ -113,8 +125,14 @@ internal object PasspointDump {
         return values.distinct().singleOrNull()
     }
 
-    fun providers(lines: List<String>, user: Int?): List<Pair<String, Boolean?>>? {
-        if (user == null || lines.filter { it.startsWith("WifiStateUser ") }.singleOrNull() != "WifiStateUser $user") return null
+    fun needsProfileFallback(lines: List<String>): Boolean =
+        lines.none { it.startsWith("WifiStateUser ") } && begin in lines && end in lines
+
+    fun providers(lines: List<String>, user: Int?, legacySingleUser: Boolean = false): List<Pair<String, Boolean?>>? {
+        if (user == null) return null
+        val users = lines.filter { it.startsWith("WifiStateUser ") }
+        if (users.singleOrNull() != "WifiStateUser $user" &&
+            !(user == 0 && users.isEmpty() && legacySingleUser)) return null
         val start = lines.indices.singleOrNull { lines[it] == begin } ?: return null
         val stop = lines.indices.singleOrNull { lines[it] == end } ?: return null
         if (stop <= start) return null

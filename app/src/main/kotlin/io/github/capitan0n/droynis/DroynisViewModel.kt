@@ -14,7 +14,6 @@ import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.Scanner
-import io.github.capitan0n.droynis.core.Trust
 import io.github.capitan0n.droynis.history.ReportBaseline
 import io.github.capitan0n.droynis.history.ReportHistory
 import io.github.capitan0n.droynis.history.ReportHistoryStore
@@ -270,7 +269,7 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
             // A scheduled scan may be running on the same platform: wait for it to finish.
             val context = SharedPlatform.scanLock.withLock {
                 val trusted = verifiedTrust()
-                val scanContext = platform.newScanContext().copy(trustedApps = trusted)
+                val scanContext = platform.newScanContext().copy(trustedApps = trusted.active, approvedTrust = trusted.approvals)
                 // Read after newScanContext, which connects Shizuku and opens root, and shown in one update.
                 val shizuku = platform.shizuku.status()
                 val root = platform.root.status()
@@ -328,19 +327,21 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     fun refreshTools() {
         if (_state.value.refreshingTools) return
         _state.update { it.copy(refreshingTools = true) }
-        viewModelScope.launch {
-            val device = withContext(Dispatchers.IO) { platform.build.device() }
-            val network = withContext(Dispatchers.IO) { platform.network.activeNetwork() }
-            val permissions = withContext(Dispatchers.IO) { platform.permissionAudit.overview() }
-            val grants = withContext(Dispatchers.IO) { platform.detectGrants() }
-            refreshShizuku()
-            refreshRoot()
+        viewModelScope.launch(Dispatchers.IO) {
+            val device = platform.build.device()
+            val network = platform.network.activeNetwork()
+            val permissions = platform.permissionAudit.overview()
+            val grants = platform.detectGrants()
+            val shizuku = platform.shizuku.status()
+            val root = platform.root.status()
             refreshSchedule()
             _state.update {
                 it.copy(
                     device = device,
                     network = network,
                     permissions = permissions,
+                    shizuku = shizuku,
+                    root = root,
                     grants = grants,
                     refreshingTools = false,
                 )
@@ -426,11 +427,13 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             trustLock.withLock {
                 val app = getApplication<Application>()
+                val current = _state.value
                 val saved = withContext(Dispatchers.IO) {
                     if (pkg == null) {
                         AppTrust.clear(app)
                         true
-                    } else AppTrust.set(app, pkg, trusted)
+                    } else if (trusted && current.scanning) false
+                    else AppTrust.set(app, pkg, trusted, current.result?.findings.orEmpty())
                 }
                 if (!saved) {
                     message(R.string.trust_unavailable)
@@ -441,67 +444,17 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
                     trusted -> R.string.app_trusted
                     else -> R.string.app_untrusted
                 })
-                recheckTrust()
+                scan()
             }
         }
     }
 
-    /** Called under the shared scan lock, off the UI thread, including for partial rechecks. */
-    private fun verifiedTrust(): Set<String> {
+    /** Called under the shared scan lock, off the UI thread, at the start of a scan. */
+    private fun verifiedTrust(): VerifiedTrust {
         val verified = AppTrust.verified(getApplication())
         val labels = (verified.active + verified.inactive).associateWith { platform.packages.label(it) }
         _state.update { it.copy(trusted = verified.active, inactiveTrust = verified.inactive, trustedLabels = labels) }
-        return verified.active
-    }
-
-    /** Ids of the checks whose last result lists one of [packages] as an app it counts or trusts. */
-    private fun checksListing(packages: Set<String>): Set<String> =
-        _state.value.findings.values
-            .filter { finding -> finding.evidence.any { it.trust in TRUSTABLE && it.packageName in packages } }
-            .mapTo(HashSet()) { it.spec.id }
-
-    /** Refresh every affected check, even when only the installer was trusted. */
-    private fun recheckTrust() {
-        if (_state.value.scanning || _state.value.result == null) {
-            scan()
-            return
-        }
-        val previous = scanJob
-        scanJob = viewModelScope.launch(Dispatchers.IO) {
-            // Let an earlier recheck close its root shell first, so it can't close this one's.
-            previous?.join()
-            val fresh = HashMap<String, Finding>()
-            // Like a full scan, it waits for a scheduled scan on the same platform to finish.
-            val context = SharedPlatform.scanLock.withLock {
-                val trusted = verifiedTrust()
-                val scanContext = platform.newScanContext().copy(trustedApps = trusted)
-                try {
-                    val old = _state.value.result?.context?.trustedApps.orEmpty()
-                    val changed = (old - trusted) + (trusted - old)
-                    val affected = checksListing(changed) + "SUSP-5004"
-                    val subset = checks.filter { it.spec.id in affected }
-                    scanner.scan(subset, scanContext).collect { fresh[it.spec.id] = it }
-                } finally {
-                    withContext(NonCancellable) { platform.scanFinished() }
-                }
-                scanContext
-            }
-            _state.update { state ->
-                val findings = state.findings + fresh
-                val result = state.result?.let { last ->
-                    val ordered = catalog.mapNotNull { findings[it.id] }
-                    last.copy(
-                        // Reports list the trusted apps from the scan's context.
-                        context = last.context.copy(trustedApps = context.trustedApps),
-                        findings = ordered,
-                        index = HardeningIndex.of(ordered, state.muted),
-                    )
-                }
-                state.copy(findings = findings, result = result)
-            }
-            // Trusting an app is the user's choice, not a change for the next scheduled scan to report.
-            _state.value.result?.let { recordBaseline(it) }
-        }
+        return verified
     }
 
     /** Whether saved, shared and copied reports leave out personal details. */
@@ -796,8 +749,6 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
         private const val KEY_ACCENT = "accent"
         internal const val KEY_MUTED = "muted_checks"
 
-        /** Evidence whose result changes with trust; a NOT_COUNTED app never counts anyway. */
-        private val TRUSTABLE = setOf(Trust.COUNTED, Trust.TRUSTED)
         private const val KEY_HIDE_PERSONAL = "hide_personal"
         internal const val KEY_ROOT = "root_tier"
         private val MIN_VISIBLE_SCAN = 700.milliseconds

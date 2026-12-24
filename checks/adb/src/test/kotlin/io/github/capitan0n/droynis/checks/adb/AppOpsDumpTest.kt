@@ -64,6 +64,17 @@ class AppOpsDumpTest {
     }
 
     @Test
+    fun `future timestamps do not become recent accesses`() {
+        assertIs<AppOpsDump.Result.Failed>(AppOpsDump.parse(SAMPLE.replace("-1s2ms", "+1s2ms")))
+    }
+
+    @Test
+    fun `unrecognized operation headers never inherit the previous operation`() {
+        val changed = SAMPLE.replace("Access: [bg-s]", "UNKNOWN_OP (new mode):\n          Access: [bg-s]")
+        assertIs<AppOpsDump.Result.Failed>(AppOpsDump.parse(changed))
+    }
+
+    @Test
     fun `durations follow android TimeUtils`() {
         assertEquals(Duration.ZERO, AppOpsDump.parseDuration("0"))
         assertEquals(-(12.milliseconds), AppOpsDump.parseDuration("-12ms"))

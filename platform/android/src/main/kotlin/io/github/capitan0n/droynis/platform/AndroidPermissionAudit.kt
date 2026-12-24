@@ -56,16 +56,19 @@ class AndroidPermissionAudit(context: Context) {
     private val self = context.packageName
 
     fun overview(): Reading<PermissionOverview> = probe(INSTALLED_PERMISSIONS_SOURCE) {
-        val apps = packageManager.installedPackagesWithPermissions()
-            .filter { it.packageName != self && !it.isSystem() }
-            .map { it to it.grantedPermissions() }
-        val usage = SensitivePermission.entries.map { group ->
-            val holders = apps.filter { (_, granted) -> group.qualified.any { it in granted } }
-                .map { (app, _) -> AppRef(app.packageName, app.label()) }
-                .sortedBy { it.label.lowercase() }
-            PermissionUsage(group, holders)
+        val holders = SensitivePermission.entries.associateWith { mutableListOf<AppRef>() }
+        var inspected = 0
+        for (app in packageManager.installedPackagesWithPermissions()) {
+            if (app.packageName == self || app.isSystem()) continue
+            inspected++
+            val granted = app.grantedPermissions()
+            val groups = SensitivePermission.entries.filter { group -> group.qualified.any { it in granted } }
+            if (groups.isEmpty()) continue
+            val ref = AppRef(app.packageName, app.label())
+            for (group in groups) holders.getValue(group).add(ref)
         }
-        Reading.Value(PermissionOverview(apps.size, usage), INSTALLED_PERMISSIONS_SOURCE)
+        val usage = holders.map { (group, apps) -> PermissionUsage(group, apps.sortedBy { it.label.lowercase() }) }
+        Reading.Value(PermissionOverview(inspected, usage), INSTALLED_PERMISSIONS_SOURCE)
     }
 
     private fun PackageInfo.isSystem(): Boolean =

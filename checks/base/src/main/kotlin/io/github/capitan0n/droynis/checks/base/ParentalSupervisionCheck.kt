@@ -56,7 +56,8 @@ class ParentalSupervisionCheck(
     }
 
     private fun androidSupervision(context: ScanContext): Reading<Boolean> {
-        val source = Source("dumpsys supervision", Grant.DUMP)
+        // These early outcomes are prerequisites, not evidence that DUMP was used.
+        val source = Source("Android supervision prerequisites (service not queried)")
         if (context.sdkInt < 36) return Reading.Unsupported("requires Android 16 or later", source)
         if (!context.capabilities.has(Grant.DUMP)) {
             return Reading.Unavailable("needs ADB, Shizuku or root access", source)

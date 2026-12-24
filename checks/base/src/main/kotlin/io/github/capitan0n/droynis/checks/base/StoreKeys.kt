@@ -128,6 +128,10 @@ object StoreKeys {
         Store("com.samsung.android.app.watchmanager", "Galaxy Wearable", listOf(SAMSUNG), allKeysKnown = true, RUAM_MIJ),
     ).associateBy { it.packageName }
 
+    /** A directly installed known store with its own matching certificate (not merely an installer claim). */
+    fun isVerifiedStoreBootstrap(app: InstalledApp, inventory: Map<String, InstalledApp>): Boolean =
+        app.packageName in UnknownSourceAppsCheck.KNOWN_STORES && verify(app, inventory) == Verdict.KEY_MATCHES
+
     /** Packages whose signing keys the app list reads ([InstalledApp.signerSha256]). */
     val PACKAGES: Set<String> get() = STORES.keys
 

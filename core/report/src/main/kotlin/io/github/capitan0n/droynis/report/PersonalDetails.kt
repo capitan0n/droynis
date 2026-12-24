@@ -23,26 +23,25 @@ object PersonalDetails {
     const val KEPT =
         "Still included: the names of installed apps, file names a check found, the device model and the Android version"
 
-    fun hide(findings: List<Finding>): List<Finding> = findings.map { it.hidden() }
-
-    private fun Finding.hidden(): Finding {
-        // Longest first, so a value that contains another is replaced whole.
-        val secrets = evidence.filter { it.personal }
-            .flatMap { listOfNotNull(it.value, it.note) }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sortedByDescending { it.length }
-        fun clean(text: String) = mask(secrets.fold(text) { acc, secret -> acc.withoutSecret(secret) })
-        return copy(
-            summary = clean(summary),
-            evidence = evidence.map { item ->
-                if (item.personal) {
-                    item.copy(value = item.value?.let { HIDDEN }, note = item.note?.let { HIDDEN })
-                } else {
-                    item.copy(value = item.value?.let(::clean), note = item.note?.let(::clean))
-                }
-            },
-        )
+    fun hide(findings: List<Finding>): List<Finding> {
+        fun secrets(rows: List<Evidence>) = rows.filter { it.personal }
+            .flatMap { listOfNotNull(it.value, it.note) }.filter { it.isNotBlank() }
+        val globalSecrets = secrets(findings.flatMap { it.evidence }).filter { it.length >= MIN_SECRET }
+        return findings.map { finding ->
+            val known = (globalSecrets + secrets(finding.evidence)).distinct().sortedByDescending { it.length }
+            fun clean(text: String) = mask(known.fold(text) { acc, secret -> acc.withoutSecret(secret) })
+            finding.copy(
+                summary = clean(finding.summary),
+                evidence = finding.evidence.map { item ->
+                    item.copy(
+                        label = clean(item.label),
+                        value = item.value?.let { if (item.personal) HIDDEN else clean(it) },
+                        note = item.note?.let { if (item.personal) HIDDEN else clean(it) },
+                        source = item.source.copy(method = clean(item.source.method)),
+                    )
+                },
+            )
+        }
     }
 
     /**

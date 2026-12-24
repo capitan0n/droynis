@@ -40,7 +40,7 @@ object MarkdownReport {
             appendLine("- Muted by the user, not scored: ${titles.joinToString()}")
         }
         if (context.trustedApps.isNotEmpty()) {
-            appendLine("- Apps trusted by the user, listed but not counted: ${context.trustedApps.sorted().joinToString()}")
+            appendLine("- Apps with reviewed trust exceptions: ${context.trustedApps.sorted().joinToString()}")
         }
         val grants = context.capabilities.grants.map { it.name }.sorted()
         appendLine(

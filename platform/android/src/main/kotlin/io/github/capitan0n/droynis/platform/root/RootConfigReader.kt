@@ -14,6 +14,7 @@ import io.github.capitan0n.droynis.checks.root.LSPosedCheck
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import java.io.File
 import java.io.InputStream
+import java.util.Base64
 import org.xmlpull.v1.XmlPullParser
 import kotlin.system.exitProcess
 
@@ -35,7 +36,8 @@ object RootConfigReader {
         if (user == null || user < 0) exitProcess(1)
         try {
             when (args.firstOrNull()) {
-                "lsposed" -> readLSPosed(user)
+                "lsposed" -> print(readLSPosed(user))
+                "config-batch" -> readConfigBatch(user)
                 "usb" -> println(readUsbDefault())
                 "hotspot" -> println(readHotspotConfiguration())
                 "mms" -> {
@@ -192,25 +194,45 @@ object RootConfigReader {
         false
     }
 
-    private fun readLSPosed(user: Int) {
+    /** Fixed reads in one short-lived process on older Android versions. Each record is complete
+     * or explicitly unavailable, and a failure in one reader leaves the others usable. */
+    private fun readConfigBatch(user: Int) {
+        fun emit(key: String, read: () -> String) {
+            val value = try {
+                read().trim()
+            } catch (_: Exception) {
+                null
+            } catch (_: LinkageError) {
+                null
+            }
+            val encoded = value?.let { Base64.getEncoder().encodeToString(it.encodeToByteArray()) } ?: "-"
+            println("$key\t$encoded")
+        }
+        emit("lsposed") { readLSPosed(user) }
+        emit("usb") { if (Build.VERSION.SDK_INT >= 28) readUsbDefault() else error("unsupported") }
+        emit("hotspot") { if (Build.VERSION.SDK_INT in 30..33) readHotspotConfiguration() else error("unsupported") }
+        println("config-batch-end")
+    }
+
+    private fun readLSPosed(user: Int): String = buildString {
         val installs = listOf("$MODULES/zygisk_lsposed", "$MODULES/riru_lsposed", "$MODULES/zygisk_vector").filter(::exists)
         if (installs.isEmpty()) {
-            println(if (exists(DATABASE)) "unrecognized installation" else "absent")
-            return
+            appendLine(if (exists(DATABASE)) "unrecognized installation" else "absent")
+            return@buildString
         }
         val vectorPath = "$MODULES/zygisk_vector"
         val vector = vectorPath in installs
         val enabled = installs.filterNot { exists("$it/disable") }
         val lsposedEnabled = enabled.any { it != vectorPath }
-        println("policy=" + when {
+        appendLine("policy=" + when {
             lsposedEnabled -> policyTest()
             vectorPath in enabled -> "not-applicable"
             else -> "disabled"
         })
         if (vector && installs.size > 1) {
-            println("mixed\t$lsposedEnabled\t${vectorPath in enabled}")
+            appendLine("mixed\t$lsposedEnabled\t${vectorPath in enabled}")
         } else {
-            println("framework=" + if (vector) "Vector" else "LSPosed")
+            appendLine("framework=" + if (vector) "Vector" else "LSPosed")
         }
         val rows = try {
             // Vector's reader also accepts the older LSPosed schema versions in the shared file.
@@ -218,8 +240,8 @@ object RootConfigReader {
         } catch (_: Exception) {
             null
         }
-        if (rows == null) println("inventory=unknown") else rows.forEach(::println)
-        println("end")
+        if (rows == null) appendLine("inventory=unknown") else rows.forEach { appendLine(it) }
+        appendLine("end")
     }
 
     private fun policyTest(): String = try {

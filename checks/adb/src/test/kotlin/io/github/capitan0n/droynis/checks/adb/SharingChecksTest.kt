@@ -33,7 +33,7 @@ class SharingChecksTest {
             override fun installedApps(): Reading<List<InstalledApp>> = error("unused")
             override fun label(packageName: String) = packageName
         }
-        assertEquals(Status.UNKNOWN, PrintingServicesCheck(unavailable, packages) { error("unexpected query") }.run(context).status)
+        assertEquals(Status.UNKNOWN, PrintingServicesCheck(unavailable, packages) { Reading.Unavailable("permission denied", source) }.run(context).status)
         assertEquals(Status.UNKNOWN, PasspointCheck(unavailable) { true }.run(context).status)
         assertEquals(Status.UNSUPPORTED, PasspointCheck(unavailable) { false }.run(context).status)
         val settings = dump(Reading.Value("WifiScoringState true\nWifiPasspointState false", source))
@@ -136,6 +136,11 @@ class SharingChecksTest {
         assertNull(PasspointDump.enabled(listOf("ScanAlwaysAvailable true")))
         assertEquals(listOf("provider.example" to false), PasspointDump.providers(lines, 10))
         assertNull(PasspointDump.providers(lines, 0))
+        val legacy = lines.filterNot { it.startsWith("WifiStateUser ") }
+        assertNull(PasspointDump.providers(legacy, 0))
+        assertEquals(listOf("provider.example" to false), PasspointDump.providers(legacy, 0, legacySingleUser = true))
+        assertNull(PasspointDump.providers(legacy, 10, legacySingleUser = true))
+        assertNull(PasspointDump.providers(lines, 0, legacySingleUser = true))
         assertNull(PasspointDump.providers(lines.dropLast(1), 10))
         assertEquals(emptyList(), PasspointDump.providers(listOf("WifiStateUser 0",
             "PasspointManager - Providers Begin ---", "PasspointManager - Providers End ---"), 0))
@@ -154,6 +159,10 @@ class SharingChecksTest {
         val noPlugins = outcome(Reading.Value(false, source))
         assertEquals(Status.PASS, noPlugins.status)
         assertEquals("No printing services installed in this profile", noPlugins.summary)
+        val noDump = PrintingServicesCheck(object : Dumpsys {
+            override fun dump(service: String, vararg args: String): Reading<String> = error("no print dump needed")
+        }, packages) { Reading.Value(false, source) }
+        assertEquals(Status.PASS, noDump.run(context).status)
         assertEquals(Status.UNKNOWN, outcome(Reading.Value(true, source)).status)
         assertEquals(Status.UNKNOWN, outcome(Reading.Unavailable("permission denied", source)).status)
     }

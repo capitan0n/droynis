@@ -50,7 +50,8 @@ class UnknownSourceAppsCheck(private val packages: PackageInventory) : Check {
                     "From outside an app store",
                     "${packages.label(it.packageName)} (${it.packageName})",
                     apps.source,
-                    note = withTrustNote(installedBy(it, byPackage), isTrusted),
+                    note = withTrustNote(installedBy(it, byPackage) +
+                        if (StoreKeys.isVerifiedStoreBootstrap(it, byPackage)) "; recognized app store signing certificate" else "", isTrusted),
                     packageName = it.packageName,
                     trust = trustOf(counted = true, trusted = isTrusted),
                 )

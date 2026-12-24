@@ -69,7 +69,10 @@ class CleartextAppsCheck(
             .sortedBy { it.app.label.lowercase() }
         val (trusted, holders) = context.splitTrusted(listed) { it.app.packageName }
         val evidence = listOf(inspected) +
-            listed.map { it.evidence("Allows unencrypted connections", apps.source, trusted = it in trusted) }
+            listed.map {
+                val row = it.evidence("Allows unencrypted connections", apps.source, trusted = it in trusted)
+                row.copy(note = "${row.note}; manifest declaration only, not observed traffic")
+            }
         if (holders.isEmpty() && trusted.isNotEmpty()) {
             return Outcome.pass(onlyTrusted("allow unencrypted connections", trusted.labels()), evidence)
         }

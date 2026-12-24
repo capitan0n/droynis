@@ -63,6 +63,8 @@
 
     <!-- Verdicts -->
     <string name="verdict_passed">Passed</string>
+    <string name="verdict_information">Info</string>
+    <string name="verdict_desc_information">An observed condition for your information. It does not lower the score.</string>
     <string name="verdict_attention">Needs attention</string>
     <string name="verdict_critical">Critical</string>
     <string name="verdict_unknown">Unknown</string>
@@ -73,10 +75,10 @@
     <string name="verdict_short_attention">Attention</string>
     <string name="verdict_short_not_available">N/A</string>
     <string name="verdict_desc_passed">The setting was read and is in good shape.</string>
-    <string name="verdict_desc_attention">Something to improve. It lowers the score.</string>
+    <string name="verdict_desc_attention">A finding worth reviewing. Scoring uses the declared severity.</string>
     <string name="verdict_desc_critical">A serious problem. It caps the score at 40.</string>
     <string name="verdict_desc_unknown">Android would not tell, so Droynis does not guess. It does not count.</string>
-    <string name="verdict_desc_not_available">Does not apply to this phone or Android version.</string>
+    <string name="verdict_desc_not_available">Does not apply, or is unavailable at the current access level.</string>
 
     <!-- Severities -->
     <string name="severity_critical">Critical</string>
@@ -112,6 +114,7 @@
     <string name="headline_issues">%1$d things need your attention</string>
     <string name="headline_all_good">Looking good</string>
     <string name="headline_no_score">Not enough results for a score</string>
+    <string name="scan_coverage">%1$d evaluated · %2$d unknown · %3$d unavailable</string>
     <string name="scanned_at">Scanned at %1$s · %2$d checks · %3$s tier</string>
     <string name="scan_progress">Checked %1$d of %2$d</string>
     <string name="capped_note">Capped at 40 by a critical problem</string>
@@ -125,7 +128,7 @@
     <string name="see_all">See all</string>
     <string name="category_progress">%1$d of %2$d passed</string>
     <string name="all_clear_title">No issues found</string>
-    <string name="all_clear_body">Every check that could be read passed. Scan again after you change settings or install apps.</string>
+    <string name="all_clear_body">No warning, notice or critical failure was found in the evaluated checks. Review informational and unverified results too.</string>
     <string name="device_android">Android %1$s (API %2$d)</string>
     <string name="device_patch">Security patch %1$s</string>
     <string name="privacy_footer">Everything stays on this phone. Droynis has no internet permission and never changes your settings.</string>
@@ -182,22 +185,22 @@
 
     <!-- Trusted apps -->
     <string name="detail_trust_app">Trust</string>
-    <string name="detail_trust_app_for">Trust %1$s in every check</string>
+    <string name="detail_trust_app_for">Trust the currently listed access for %1$s</string>
     <string name="detail_untrust_app">Stop trusting</string>
     <string name="detail_untrust_app_for">Stop trusting %1$s</string>
-    <string name="detail_trust_hint">Trust an app you know needs this kind of access, such as a watch app that reads your notifications and SMS. It stays listed, but no longer counts against this check or any other. Apps marked Not counted, such as ones that came with the phone, never change this result, so there is nothing to trust.</string>
+    <string name="detail_trust_hint">Trust an app you know needs this kind of access, such as a watch app that reads your notifications and SMS. Reviewed access stays listed without counting. Newly observed access, app updates or changed granted permissions need review. Apps marked Not counted, such as ones that came with the phone, never change this result, so there is nothing to trust.</string>
     <string name="detail_not_counted">Not counted</string>
-    <string name="trust_unavailable">Could not verify the installed signing certificate. Trust was not saved.</string>
+    <string name="trust_unavailable">Could not verify the installed app or its reviewed evidence. Trust was not saved.</string>
     <string name="trust_inactive">Inactive · counts in checks</string>
-    <string name="trust_inactive_hint">An old trust entry has no saved certificate, the signer changed, or the app is unavailable. Check the app before tapping Trust again in a finding.</string>
-    <string name="app_trusted">App trusted: it no longer counts in any check. Checking again…</string>
+    <string name="trust_inactive_hint">An old trust entry is incomplete, the app or its permissions changed, or the app is unavailable. Check the app before tapping Trust again in a finding.</string>
+    <string name="app_trusted">Reviewed app access trusted. Checking again…</string>
     <string name="app_untrusted">The app counts again. Checking again…</string>
     <string name="all_untrusted">No app is trusted any more. Checking again…</string>
     <string name="trusted_title">Trusted apps</string>
-    <string name="trusted_intro">Active exceptions apply to the package and its verified signing identity. Tap the cross to remove an exception.</string>
+    <string name="trusted_intro">Active exceptions apply to the reviewed access, app build, permissions and verified signing identity. Tap the cross to remove an exception.</string>
     <string name="trusted_empty">No apps are trusted. Tap Trust app in Apps to review or under Suspicious apps in Checks.</string>
     <string name="trusted_listed_in">Listed but not counted in</string>
-    <string name="trusted_not_listed">No check lists it in the last scan.</string>
+    <string name="trusted_not_listed">No reviewed access was discounted in the last scan.</string>
     <string name="untrust_all">Stop trusting all</string>
     <string name="untrust_all_title">Stop trusting all apps?</string>
     <string name="untrust_all_body">Every trusted app will count in the checks again.</string>
@@ -468,7 +471,7 @@
     <string name="cd_collapse">Collapse</string>
     <string name="review_trust_app">Trust app</string>
     <string name="manage_app_trust">Manage app trust (%1$d)</string>
-    <string name="app_trust_scope">Trust applies across supported checks. Trusting an installer can also affect apps it installed.</string>
+    <string name="app_trust_scope">Trust covers currently listed access across supported checks. New access still counts.</string>
     <string name="app_review_title">Apps to review</string>
     <string name="app_review_intro">Each app appears once and can have both labels. You can undo trust in Trusted apps.</string>
     <string name="app_review_run_scan">Run a scan to review apps</string>

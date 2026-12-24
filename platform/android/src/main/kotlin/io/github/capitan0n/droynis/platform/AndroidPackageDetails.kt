@@ -1,11 +1,8 @@
 package io.github.capitan0n.droynis.platform
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.content.pm.Signature
-import android.os.Build
 import io.github.capitan0n.droynis.checks.base.PackageDetails
 import io.github.capitan0n.droynis.checks.base.PackageDetailsProbe
 import io.github.capitan0n.droynis.core.Reading
@@ -21,7 +18,7 @@ internal class AndroidPackageDetails(context: Context) : PackageDetailsProbe {
         val source = Source("PackageManager.getPackageInfo(\"$packageName\")")
         return probe(source) {
             val info = try {
-                packageInfo(packageName, SIGNERS)
+                packageInfo(packageName, SIGNING_FLAGS)
             } catch (e: PackageManager.NameNotFoundException) {
                 return@probe Reading.Value(null, source)
             }
@@ -29,7 +26,7 @@ internal class AndroidPackageDetails(context: Context) : PackageDetailsProbe {
             val details = PackageDetails(
                 isEnabled = app.enabled,
                 inSystemImage = inSystemImage(packageName),
-                signerSha1 = signers(info).mapTo(sortedSetOf()) { sha1(it.toByteArray()) },
+                signerSha1 = info.signersWithHistory().mapTo(sortedSetOf()) { sha1(it.toByteArray()) },
                 activities = activities(packageName),
             )
             Reading.Value(details, source)
@@ -50,17 +47,6 @@ internal class AndroidPackageDetails(context: Context) : PackageDetailsProbe {
             false
         }
 
-    /** Every signer, past keys included where the package rotated its key (API 28+). */
-    @Suppress("DEPRECATION") // PackageInfo.signatures is all Android 8 has
-    private fun signers(info: PackageInfo): List<Signature> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signing = info.signingInfo ?: return emptyList()
-            val signers = if (signing.hasMultipleSigners()) signing.apkContentsSigners else signing.signingCertificateHistory
-            signers.orEmpty().toList()
-        } else {
-            info.signatures.orEmpty().toList()
-        }
-
     /** Its activities' class names, or null when they can't be read: a large app can exceed the binder limit. */
     private fun activities(packageName: String): List<String>? =
         try {
@@ -73,13 +59,5 @@ internal class AndroidPackageDetails(context: Context) : PackageDetailsProbe {
     private fun packageInfo(packageName: String, flags: Int): PackageInfo = packageManager.getPackageInfo(packageName, flags)
 
     private fun sha1(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
-
-    private companion object {
-        // GET_SIGNATURES is what Android 8 has. Droynis only names the key, it doesn't trust it.
-        @Suppress("DEPRECATION")
-        @SuppressLint("PackageManagerGetSignatures")
-        val SIGNERS =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-    }
+        MessageDigest.getInstance("SHA-1").digest(bytes).toHexString()
 }

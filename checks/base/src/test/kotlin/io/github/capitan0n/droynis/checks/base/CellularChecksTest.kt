@@ -216,7 +216,7 @@ class CellularChecksTest {
         assertEquals(VendorPatchCheck.VENDOR_PATCH, fallback.evidence.single { it.label == "Vendor patch level" }.note)
 
         val passPropOnly = check(unsupported("no attestation"), VendorPatchCheck.VENDOR_PATCH to "2026-09-01")
-        assertEquals(Status.PASS, passPropOnly.status)
+        assertEquals(Status.UNKNOWN, passPropOnly.status)
         assertTrue("the kernel's isn't reported" in passPropOnly.summary)
 
         assertEquals(Status.UNKNOWN, check(unavailable("keystore error")).status)

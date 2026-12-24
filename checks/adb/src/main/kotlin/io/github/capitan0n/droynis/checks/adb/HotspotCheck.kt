@@ -48,7 +48,7 @@ object HotspotDump {
         val hasPassword: Boolean,
         /** "Turn off hotspot automatically". */
         val autoShutdown: Boolean,
-        /** How long it waits with no device connected; [DEFAULT_TIMEOUT] or 0 is Android's default. */
+        /** How long it waits with no device connected; -1 or 0 is Android's default. */
         val shutdownTimeoutMillis: Long,
         /** Samsung carrier default in minutes, read separately from the framework configuration. */
         val samsungDefaultMinutes: Int? = null,
@@ -70,9 +70,6 @@ object HotspotDump {
 
     /** Anyone in range can join: no password, encrypted (Enhanced Open) or not. */
     val NO_PASSWORD = setOf(OPEN, OWE_TRANSITION, OWE)
-
-    /** `SoftApConfiguration.DEFAULT_TIMEOUT`: Android's own delay; legacy callers see it as 0. */
-    const val DEFAULT_TIMEOUT = -1L
 
     internal const val PREFIX = "WifiApConfigStore config: "
     private const val PASSWORD = "Passphrase"

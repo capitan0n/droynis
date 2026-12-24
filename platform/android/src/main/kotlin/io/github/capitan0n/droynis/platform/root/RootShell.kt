@@ -2,6 +2,7 @@ package io.github.capitan0n.droynis.platform.root
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Process
 import android.os.UserManager
 import android.provider.Telephony
@@ -21,7 +22,7 @@ import io.github.capitan0n.droynis.checks.root.WirelessDebuggingNetworksCheck
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
-import io.github.capitan0n.droynis.platform.SHORT_DUMPSYS_COMMANDS
+import io.github.capitan0n.droynis.platform.SHELL_DUMPSYS_COMMANDS
 import io.github.capitan0n.droynis.platform.ShellAccess
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
@@ -29,9 +30,9 @@ import io.github.capitan0n.droynis.platform.probe
 import io.github.capitan0n.droynis.platform.readDumpsys
 import java.io.File
 import java.io.IOException
-import java.io.StringReader
 import java.io.Writer
 import java.util.UUID
+import java.util.Base64
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -83,6 +84,9 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
 
     @Volatile
     private var session: Session? = null
+
+    // Cleared with the root session, never reused across scans. Guarded by lock.
+    private var configBatch: Map<String, String?>? = null
 
     @Volatile
     private var lastResult: RootState? = null
@@ -140,10 +144,11 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
                 }
             }
             session = started
+            configBatch = null
             lastResult = RootState.GRANTED
             lastError = null
             detected = (started.run(MANAGER, COMMAND_TIMEOUT_MILLIS) as? Session.Result.Done)?.let { managerOf(it.output) }
-            return true
+            return started.alive
         }
     }
 
@@ -152,6 +157,7 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         synchronized(lock) {
             session?.close()
             session = null
+            configBatch = null
         }
     }
 
@@ -193,10 +199,14 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
     }
 
-    override fun magiskVersion(): Reading<Int> = read("magisk -V", "magisk -V") { exit, output, source ->
-        val version = output.trim().toIntOrNull()
-        if (exit == 0 && version != null && version > 0) Reading.Value(version, source)
-        else Reading.Unavailable("could not identify the Magisk daemon version", source)
+    override fun magiskVersion(): Reading<Int> = synchronized(lock) {
+        val shell = session?.takeIf { it.alive }
+        shell?.magiskVersion ?: read("magisk -V", "magisk -V") { exit, output, source ->
+            val version = output.trim().toIntOrNull()
+            if (exit == 0 && version != null && version > 0) {
+                Reading.Value(version, source).also { shell?.magiskVersion = it }
+            } else Reading.Unavailable("could not identify the Magisk daemon version", source)
+        }
     }
 
     override fun magiskPolicies(): Reading<String> =
@@ -266,14 +276,14 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
     }
 
     override fun lsposed(): Reading<String> {
-        val result = configReader("Hooking framework configuration and scopes", "lsposed ${Process.myUid() / PER_USER_RANGE}")
+        val result = batchedConfig("Hooking framework configuration and scopes", "lsposed")
         return if (result is Reading.Value && result.value.trim() == "absent") {
             Reading.Unsupported("no supported LSPosed or Vector installation found", result.source)
         } else result
     }
 
     fun usbDefault(): Reading<String> =
-        configReader("UsbManager.getScreenUnlockedFunctions()", "usb ${Process.myUid() / PER_USER_RANGE}")
+        batchedConfig("UsbManager.getScreenUnlockedFunctions()", "usb")
 
     override fun mmsAutoDownload(): Reading<List<MmsAutoDownloadSetting>> {
         val label = "AOSP Messaging MMS preferences"
@@ -335,7 +345,7 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
     }
 
     fun hotspotConfiguration(): Reading<HotspotDump.Hotspot> {
-        return when (val read = configReader("WifiManager.getSoftApConfiguration()", "hotspot ${Process.myUid() / PER_USER_RANGE}")) {
+        return when (val read = batchedConfig("WifiManager.getSoftApConfiguration()", "hotspot")) {
             is Reading.Unavailable -> read
             is Reading.Unsupported -> read
             is Reading.Value -> {
@@ -352,6 +362,27 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
                 }
             }
         }
+    }
+
+    private fun batchedConfig(label: String, key: String): Reading<String> = synchronized(lock) {
+        val user = Process.myUid() / PER_USER_RANGE
+        val source = Source("su: $label", Grant.ROOT)
+        // Android 11–13 need the root hotspot fallback and commonly need the USB fallback.
+        // On newer devices the Wi-Fi dump already supplies the hotspot configuration.
+        if (Build.VERSION.SDK_INT !in 30..33 || key !in CONFIG_BATCH_KEYS ||
+            session?.alive != true) return@synchronized configReader(label, "$key $user")
+        if (configBatch == null && key == "lsposed") {
+            val batch = configReader("saved configuration batch", "config-batch $user")
+            if (batch is Reading.Value) configBatch = parseRootConfigBatch(batch.value)
+            if (configBatch == null) {
+                // Incomplete or incompatible batch: never accept a partial result as a read.
+                // The original command remains available if the root session is still alive.
+                return@synchronized configReader(label, "$key $user")
+            }
+        }
+        val cached = configBatch ?: return@synchronized configReader(label, "$key $user")
+        cached[key]?.let { Reading.Value(it, source) }
+            ?: Reading.Unavailable("root configuration reader could not read $key", source)
     }
 
     private fun configReader(label: String, arguments: String): Reading<String> {
@@ -436,6 +467,11 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
     }
 
+    override fun wifiList(): Reading<String> =
+        read("cmd wifi list-networks", "cmd wifi list-networks", 5_000L) { exit, output, source ->
+            if (exit == 0) Reading.Value(output, source) else Reading.Unavailable("Wi-Fi list unavailable", source)
+        }
+
     override fun oemUnlockSwitch(): Reading<String?> =
         read("getprop sys.oem_unlock_allowed", "getprop sys.oem_unlock_allowed") { exit, output, source ->
             if (exit == 0) Reading.Value(output.trim().takeIf(String::isNotBlank), source) else failed(exit, output, source)
@@ -452,11 +488,12 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
 
     override fun dumpsys(service: String): Reading<String> {
-        val arguments = SHORT_DUMPSYS_COMMANDS[service]?.joinToString(" ")
-            ?: service.takeIf { it in DUMPSYS_SERVICES }
+        val arguments = SHELL_DUMPSYS_COMMANDS[service]?.joinToString(" ")
             ?: return Reading.Unavailable("not an allowed dumpsys service", Source("su: dumpsys", Grant.ROOT))
-        return read("dumpsys $service", "dumpsys $arguments", DUMPSYS_TIMEOUT_MILLIS) { _, output, source ->
-            readDumpsys(StringReader(output), source)
+        return read("dumpsys $service", "dumpsys $arguments", DUMPSYS_TIMEOUT_MILLIS) { exit, output, source ->
+            val result = readDumpsys(output, source)
+            if (exit != 0 && result !is Reading.Unsupported) Reading.Unavailable("dumpsys failed (exit $exit)", source)
+            else result
         }
     }
 
@@ -524,6 +561,8 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
 
             data class Failed(val reason: String) : Result
         }
+
+        var magiskVersion: Reading.Value<Int>? = null
 
         private val marker = "@@droynis-${UUID.randomUUID()}"
         private val lines = LinkedBlockingQueue<Any>()
@@ -697,11 +736,6 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
 
         val TABLES = setOf("global", "secure", "system")
         val KEY = Regex("[a-z0-9_.-]{1,100}")
-        /** Run as `dumpsys <command>`: fixed strings only, never text from elsewhere. */
-        val DUMPSYS_SERVICES = setOf("appops", "trust", "usb", "wifi", "print", "notification --zen",
-            "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services", "activity permissions",
-            "telephony.registry", "user", "supervision")
-
         /** Manager apps by package; a hidden (renamed) Magisk app is not among them. */
         val MANAGER_APPS = linkedMapOf(
             "com.topjohnwu.magisk" to "Magisk",
@@ -730,4 +764,27 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         const val MAX_ERROR = 200
         const val PER_USER_RANGE = 100_000
     }
+}
+
+private val CONFIG_BATCH_KEYS = setOf("lsposed", "usb", "hotspot")
+
+/** Strict framing prevents a truncated or noisy response from becoming a passing value. */
+internal fun parseRootConfigBatch(output: String): Map<String, String?>? {
+    val lines = output.trimEnd().lines()
+    if (lines.lastOrNull() != "config-batch-end" || lines.size != CONFIG_BATCH_KEYS.size + 1) return null
+    val values = mutableMapOf<String, String?>()
+    for (line in lines.dropLast(1)) {
+        val fields = line.split('\t')
+        if (fields.size != 2 || fields[0] !in CONFIG_BATCH_KEYS || fields[0] in values) return null
+        val decoded = if (fields[1] == "-") null else try {
+            Base64.getDecoder().decode(fields[1]).decodeToString(throwOnInvalidSequence = true).takeIf { it.isNotBlank() }
+                ?: return null
+        } catch (_: IllegalArgumentException) {
+            return null
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            return null
+        }
+        values[fields[0]] = decoded
+    }
+    return values.takeIf { it.keys == CONFIG_BATCH_KEYS }
 }
