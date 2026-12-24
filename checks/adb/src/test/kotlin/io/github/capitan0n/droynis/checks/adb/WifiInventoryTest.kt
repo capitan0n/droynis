@@ -43,15 +43,15 @@ class WifiInventoryTest {
     }
 
     @Test fun `transition rows count once and malformed lists are not empty inventories`() {
-        val networks = WifiListDump.parse(list)!!.networks
+        val networks = WifiListDump.parse(list)!!
         assertEquals(setOf(0, 1, 2), networks.keys)
         assertTrue(networks.values.all { it.securityKnown })
         assertEquals(setOf(WifiListMode.PERSONAL), networks.getValue(0).modes)
         assertEquals(setOf(WifiListMode.OPEN, WifiListMode.OWE), networks.getValue(1).modes)
         assertEquals(setOf(WifiListMode.ENTERPRISE), networks.getValue(2).modes)
-        assertEquals(emptySet(), WifiListDump.ids(header))
-        assertNull(WifiListDump.ids(list + "\nPermission denial"))
-        assertNull(WifiListDump.ids("Permission denied"))
+        assertEquals(emptySet(), WifiListDump.parse(header)?.keys)
+        assertNull(WifiListDump.parse(list + "\nPermission denial"))
+        assertNull(WifiListDump.parse("Permission denied"))
         assertFalse(networks.toString().contains("private-test"))
     }
 
@@ -61,7 +61,7 @@ class WifiInventoryTest {
             "%-12d %-32s %s".format(4, "x".repeat(32), "open/owe^"),
             "%-12d %-32s %s".format(6, "private enterprise", "passpoint r1/r2/wpa3 enterprise^"),
         ).joinToString("\n")
-        val networks = WifiListDump.parse(aosp)!!.networks
+        val networks = WifiListDump.parse(aosp)!!
         assertTrue(networks.values.all { it.securityKnown })
         assertEquals(setOf(WifiListMode.PERSONAL), networks.getValue(2).modes)
         assertEquals(setOf(WifiListMode.OPEN, WifiListMode.OWE), networks.getValue(4).modes)
@@ -78,7 +78,7 @@ class WifiInventoryTest {
             "%-12d %-32s %s".format(4, "private-example enhanced", "owe"),
             "%-12d %-32s %s".format(5, "private-example unknown", "null"),
         ).joinToString("\n")
-        val networks = WifiListDump.parse(legacy)!!.networks
+        val networks = WifiListDump.parse(legacy)!!
         assertEquals((0..5).toSet(), networks.keys)
         assertEquals(setOf(WifiListMode.PERSONAL), networks.getValue(0).modes)
         assertEquals(setOf(WifiListMode.PERSONAL), networks.getValue(1).modes)
@@ -133,10 +133,10 @@ class WifiInventoryTest {
 
     @Test fun `unrecognized type or inconsistent duplicate cannot prove absence and a WEP candidate is explicit`() = runTest {
         val unknown = list + "\n3            open is a network name          future-mode"
-        assertFalse(WifiListDump.parse(unknown)!!.networks.getValue(3).securityKnown)
+        assertFalse(WifiListDump.parse(unknown)!!.getValue(3).securityKnown)
         assertEquals(Status.UNKNOWN, WepWifiCheck(dumpsys(unknown)).run(context).status)
         val conflicting = list + "\n0            different-name                  wpa2-psk"
-        assertFalse(WifiListDump.parse(conflicting)!!.networks.getValue(0).securityKnown)
+        assertFalse(WifiListDump.parse(conflicting)!!.getValue(0).securityKnown)
         assertEquals(Status.UNKNOWN, WepWifiCheck(dumpsys(conflicting)).run(context).status)
         val candidate = WepWifiCheck(dumpsys(list + "\n3            test-wep                        wep")).run(context)
         assertEquals(Status.UNKNOWN, candidate.status) // list does not show whether WEP mode is enabled

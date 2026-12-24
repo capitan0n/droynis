@@ -22,7 +22,7 @@ import io.github.capitan0n.droynis.checks.root.WirelessDebuggingNetworksCheck
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
-import io.github.capitan0n.droynis.platform.SHORT_DUMPSYS_COMMANDS
+import io.github.capitan0n.droynis.platform.SHELL_DUMPSYS_COMMANDS
 import io.github.capitan0n.droynis.platform.ShellAccess
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
@@ -30,7 +30,6 @@ import io.github.capitan0n.droynis.platform.probe
 import io.github.capitan0n.droynis.platform.readDumpsys
 import java.io.File
 import java.io.IOException
-import java.io.StringReader
 import java.io.Writer
 import java.util.UUID
 import java.util.Base64
@@ -200,10 +199,14 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
     }
 
-    override fun magiskVersion(): Reading<Int> = read("magisk -V", "magisk -V") { exit, output, source ->
-        val version = output.trim().toIntOrNull()
-        if (exit == 0 && version != null && version > 0) Reading.Value(version, source)
-        else Reading.Unavailable("could not identify the Magisk daemon version", source)
+    override fun magiskVersion(): Reading<Int> = synchronized(lock) {
+        val shell = session?.takeIf { it.alive }
+        shell?.magiskVersion ?: read("magisk -V", "magisk -V") { exit, output, source ->
+            val version = output.trim().toIntOrNull()
+            if (exit == 0 && version != null && version > 0) {
+                Reading.Value(version, source).also { shell?.magiskVersion = it }
+            } else Reading.Unavailable("could not identify the Magisk daemon version", source)
+        }
     }
 
     override fun magiskPolicies(): Reading<String> =
@@ -485,11 +488,10 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
         }
 
     override fun dumpsys(service: String): Reading<String> {
-        val arguments = SHORT_DUMPSYS_COMMANDS[service]?.joinToString(" ")
-            ?: service.takeIf { it in DUMPSYS_SERVICES }
+        val arguments = SHELL_DUMPSYS_COMMANDS[service]?.joinToString(" ")
             ?: return Reading.Unavailable("not an allowed dumpsys service", Source("su: dumpsys", Grant.ROOT))
         return read("dumpsys $service", "dumpsys $arguments", DUMPSYS_TIMEOUT_MILLIS) { exit, output, source ->
-            val result = readDumpsys(StringReader(output), source)
+            val result = readDumpsys(output, source)
             if (exit != 0 && result !is Reading.Unsupported) Reading.Unavailable("dumpsys failed (exit $exit)", source)
             else result
         }
@@ -559,6 +561,8 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
 
             data class Failed(val reason: String) : Result
         }
+
+        var magiskVersion: Reading.Value<Int>? = null
 
         private val marker = "@@droynis-${UUID.randomUUID()}"
         private val lines = LinkedBlockingQueue<Any>()
@@ -732,11 +736,6 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
 
         val TABLES = setOf("global", "secure", "system")
         val KEY = Regex("[a-z0-9_.-]{1,100}")
-        /** Run as `dumpsys <command>`: fixed strings only, never text from elsewhere. */
-        val DUMPSYS_SERVICES = setOf("appops", "trust", "usb", "wifi", "print", "notification --zen",
-            "media_projection", "sensor_privacy", "tethering", "connectivity tethering", "activity services", "activity permissions",
-            "telephony.registry", "user", "supervision")
-
         /** Manager apps by package; a hidden (renamed) Magisk app is not among them. */
         val MANAGER_APPS = linkedMapOf(
             "com.topjohnwu.magisk" to "Magisk",

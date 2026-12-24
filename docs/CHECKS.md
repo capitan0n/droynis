@@ -5,7 +5,7 @@
 
 142 checks. Each one's full explanation and fix are in the app: tap the check.
 
-- A check passes only on a value it read. Unverified results are marked Unknown, Not available, or Manual review.
+- A check passes only on a value it read. Unverified results are marked Unknown or Not available.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
 - Higher tiers need setup ([README](../README.md#tiers)) and also run every check of the tiers before them.
 
@@ -68,7 +68,7 @@
 | ACCS-2015 | Add users from the lock screen | Base | Notice | the lock-screen switch for adding users is on and the profile can add users |
 | ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
 | ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
-| ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (manual review of Google theft protection) |
+| ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (theft protection settings cannot currently be verified) |
 | ACCS-2022 | Parental supervision | Base | Info | Android reports active supervision or the Family Link profile owner is active (information only) |
 | ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |
 | ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
@@ -127,7 +127,7 @@
 | APPS-4008 | Apps that can read your SMS or call log | Base | Notice | a user app can read SMS or the call log without a trusted default role (a warning when it came from outside an app store) |
 | APPS-4012 | Apps with location all the time (Android 10+) | Base | Notice | an app you installed may use location all the time (a warning when it came from outside an app store) |
 | APPS-4023 | Apps that request the Advertising ID | Base | Info | an app declares the Advertising ID permission (information only) |
-| APPS-4024 | Advertising ID settings | Base | Info | never (manual review of the Advertising ID in Settings) |
+| APPS-4024 | Advertising ID settings | Base | Info | never (Advertising ID state cannot currently be verified) |
 | APPS-4026 | Apps with photo library permissions | Base | Info | never (reports photo read grants and original-location permission) |
 | APPS-4027 | Apps requesting broad visibility of installed apps (Android 11+) | Base | Info | never (lists QUERY_ALL_PACKAGES and broad MAIN queries in user apps) |
 | APPS-4028 | Apps requesting high-rate motion sensor access (Android 12+) | Base | Info | never (lists requests for high sampling rates on motion and position sensors) |

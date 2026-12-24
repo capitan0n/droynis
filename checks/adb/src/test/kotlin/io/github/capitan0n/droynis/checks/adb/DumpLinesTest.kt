@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -30,10 +31,10 @@ class DumpLinesTest {
     @Test
     fun `a dump is parsed once while it is the same string`() {
         var parses = 0
-        val last = LastParse { text: String -> parses++; text.length }
+        val last = LastParse { _: String -> parses++; null }
         val dump = "a".repeat(10)
 
-        repeat(3) { assertEquals(10, last.of(dump)) }
+        repeat(3) { assertNull(last.of(dump)) }
         assertEquals(1, parses)
 
         // Equal text from another read is another dump.

@@ -7,6 +7,20 @@ import android.content.pm.Signature
 import android.os.Build
 import java.security.MessageDigest
 
+@Suppress("DEPRECATION")
+@SuppressLint("PackageManagerGetSignatures")
+internal val SIGNING_FLAGS =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+
+/** App identification includes verified rotation history, unlike current-build fingerprints. */
+internal fun PackageInfo.signersWithHistory(): List<Signature> {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val signing = signingInfo ?: return emptyList()
+        if (!signing.hasMultipleSigners()) return signing.signingCertificateHistory.orEmpty().toList()
+    }
+    return currentSigners()
+}
+
 /** Only Android's current signers. A retired test key must not implicate the installed build. */
 @Suppress("DEPRECATION")
 internal fun PackageInfo.currentSigners(): List<Signature> =
@@ -31,8 +45,7 @@ data class PackageSigning(val current: Set<String>, val history: Set<String> = e
 @Suppress("DEPRECATION")
 fun PackageManager.packageSigning(packageName: String): PackageSigning? {
     return try {
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-        val info = getPackageInfo(packageName, flags)
+        val info = getPackageInfo(packageName, SIGNING_FLAGS)
         val current = info.currentSigners().mapTo(sortedSetOf()) { it.certificateSha256() }
         if (current.isEmpty()) return null
         val history = if (Build.VERSION.SDK_INT >= 28 && current.size == 1) {

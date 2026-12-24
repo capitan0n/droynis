@@ -17,6 +17,13 @@ internal val SHORT_DUMPSYS_COMMANDS = mapOf(
     "bluetooth_manager" to listOf("-t", "2", "bluetooth_manager"),
 )
 
+/** Fixed argument vectors accepted by both privileged shells. */
+internal val SHELL_DUMPSYS_COMMANDS = listOf(
+    "appops", "trust", "usb", "wifi", "print", "media_projection", "sensor_privacy",
+    "notification --zen", "tethering", "connectivity tethering", "activity permissions",
+    "activity services", "telephony.registry", "user", "supervision",
+).associateWith { it.split(' ') } + SHORT_DUMPSYS_COMMANDS
+
 /**
  * Runs `/system/bin/dumpsys` as Droynis itself. The service checks our permissions (DUMP, and for
  * some services PACKAGE_USAGE_STATS) and answers "Permission Denial" without them. No hidden API
@@ -61,11 +68,7 @@ internal class RoutedDumpsys(
     // Most ADB-tier checks read `dumpsys appops` in the same scan: one read serves them all, so
     // they judge the same snapshot and the phone prints a few MB once instead of once per check.
     // One lock per command, so `dumpsys trust` never waits for a slow `dumpsys appops`.
-    private class Generation {
-        val locks = ConcurrentHashMap<String, Any>()
-        val cached = ConcurrentHashMap<String, Pair<Long, Reading<String>>>()
-    }
-    @Volatile private var generation = Generation()
+    @Volatile private var commands = ConcurrentHashMap<String, ScanCache<String>>()
 
     override fun dump(service: String, vararg args: String): Reading<String> {
         val key = (listOf(service) + args).joinToString(" ")
@@ -74,30 +77,18 @@ internal class RoutedDumpsys(
             "notification --zen", "usb", "supervision", "activity permissions",
             "sensorservice", "bluetooth_manager" -> return read(service, *args)
         }
-        val current = generation
-        return synchronized(current.locks.computeIfAbsent(key) { Any() }) {
-            val now = System.nanoTime()
-            current.cached[key]?.let { (at, reading) -> if (now - at < CACHE_NANOS) return reading }
-            read(service, *args).also { current.cached[key] = System.nanoTime() to it }
-        }
+        return commands.computeIfAbsent(key) { ScanCache() }.get { read(service, *args) }
     }
 
     override fun wifiList(): Reading<String>? {
         // This command has no --user argument; do not compare another profile's inventory.
         if (Process.myUid() / 100_000 != 0) return null
         val shell = shells.active() ?: return null
-        val key = "cmd wifi list-networks"
-        val current = generation
-        return synchronized(current.locks.computeIfAbsent(key) { Any() }) {
-            val now = System.nanoTime()
-            current.cached[key]?.let { (at, reading) -> if (now - at < CACHE_NANOS) return reading }
-            // Cache failures too: one attempt per scan, not one timeout per Wi-Fi check.
-            shell.wifiList().also { current.cached[key] = System.nanoTime() to it }
-        }
+        return commands.computeIfAbsent("cmd wifi list-networks") { ScanCache() }.get(shell::wifiList)
     }
 
     /** Drops the outputs kept for one scan, so they don't stay in memory between scans. */
-    fun clear() { generation = Generation() }
+    fun clear() { commands = ConcurrentHashMap() }
 
     private fun read(service: String, vararg args: String): Reading<String> {
         val ownGrants = grants.detect().containsAll(setOf(Grant.DUMP, Grant.PACKAGE_USAGE_STATS))
@@ -106,11 +97,6 @@ internal class RoutedDumpsys(
         val dump = shell?.dumpsys((listOf(service) + args).joinToString(" ")) ?: AndroidDumpsys.dump(service, *args)
         // Filter once, on the app side of the shell boundary, before caching the shared snapshot.
         return if (service == "appops" && dump is Reading.Value) appOpsForProfile(dump, Process.myUid()) else dump
-    }
-
-    private companion object {
-        /** Long enough for one scan; a new scan reads again. */
-        const val CACHE_NANOS = 30_000_000_000L
     }
 }
 
@@ -127,13 +113,18 @@ internal fun readDumpsys(reader: Reader, source: Source): Reading<String> {
         text.appendRange(buffer, 0, n)
         if (text.length > MAX_CHARS) return Reading.Unavailable("output longer than $MAX_CHARS characters", source)
     }
+    return readDumpsys(text.toString(), source)
+}
+
+internal fun readDumpsys(text: String, source: Source): Reading<String> {
+    if (text.length > MAX_CHARS) return Reading.Unavailable("output longer than $MAX_CHARS characters", source)
     val firstLine = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
     return when {
         firstLine.isEmpty() -> Reading.Unavailable("dumpsys printed nothing", source)
         firstLine.startsWith("Permission Denial") -> Reading.Unavailable(firstLine, source)
         firstLine.startsWith("Can't find service") -> Reading.Unsupported(firstLine, source)
-        text.lineSequence().any { it.trimStart().startsWith("*** SERVICE ") && "TIMEOUT" in it } ->
+        "TIMEOUT" in text && text.lineSequence().any { it.trimStart().startsWith("*** SERVICE ") && "TIMEOUT" in it } ->
             Reading.Unavailable("dumpsys service timed out", source)
-        else -> Reading.Value(text.toString(), source)
+        else -> Reading.Value(text, source)
     }
 }

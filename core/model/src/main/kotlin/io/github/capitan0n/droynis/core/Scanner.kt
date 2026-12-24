@@ -116,6 +116,7 @@ class Scanner(private val workDispatcher: CoroutineDispatcher = Dispatchers.IO) 
 
     private suspend fun runWithScopedTrust(check: Check, context: ScanContext): Outcome {
         val approvals = context.approvedTrust ?: return check.run(context)
+        if (context.trustedApps.isEmpty()) return check.run(context)
         val id = check.spec.id
         val candidates = context.trustedApps.filterTo(mutableSetOf()) { pkg ->
             approvals[pkg].orEmpty().any { it.startsWith("$id:") }

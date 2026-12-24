@@ -40,7 +40,6 @@ import io.github.capitan0n.droynis.checks.base.ProfileProbe
 import io.github.capitan0n.droynis.checks.base.RadioProbe
 import io.github.capitan0n.droynis.checks.base.ShizukuServerProbe
 import io.github.capitan0n.droynis.checks.base.StorageProbe
-import io.github.capitan0n.droynis.checks.base.StoreKeys
 import io.github.capitan0n.droynis.checks.base.StrongBoxProbe
 import io.github.capitan0n.droynis.checks.base.SystemProperties
 import io.github.capitan0n.droynis.checks.base.SystemSettings
@@ -79,7 +78,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val settings: SystemSettings = ShellBackedSettings(AndroidSettings(app.contentResolver), shells)
     override val keyguard: Keyguard = AndroidKeyguard(app)
     override val build: BuildInfo = AndroidBuildInfo
-    private val androidPackages = AndroidPackages(app, signersOf = StoreKeys.PACKAGES)
+    private val androidPackages = AndroidPackages(app)
     override val packages: PackageInventory = androidPackages
     override fun hasBroadAppQuery(packageName: String) = app.packageManager.broadAppQuery(packageName)
     private val devicePolicy = AndroidDevicePolicy(app, packages::label)
@@ -167,7 +166,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
         val dumpsys = routedDumpsys.takeIf {
             shell != null || grants.detect().containsAll(setOf(Grant.DUMP, Grant.PACKAGE_USAGE_STATS))
         }
-        return notificationCodeEvidence(app.packageManager, listeners, dumpsys, companionPackages())
+        return notificationCodeEvidence(app.packageManager, listeners, dumpsys, ::companionPackages)
     }
 
     override fun hasPrintServices(): Reading<Boolean> {

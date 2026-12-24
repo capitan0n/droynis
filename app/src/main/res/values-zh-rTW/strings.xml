@@ -114,7 +114,7 @@
     <string name="headline_issues">有 %1$d 個項目需要您的關注</string>
     <string name="headline_all_good">狀態良好</string>
     <string name="headline_no_score">檢查結果不足以計算評分</string>
-    <string name="scan_coverage">已評估 %1$d · 未知 %2$d · 手動檢視 %3$d · 無法取得 %4$d</string>
+    <string name="scan_coverage">已評估 %1$d · 未知 %2$d · 無法取得 %3$d</string>
     <string name="scanned_at">掃描時間：%1$s · 共 %2$d 項檢查 · %3$s 階層</string>
     <string name="scan_progress">已檢查 %1$d / %2$d 項</string>
     <string name="capped_note">因存在嚴重問題，評分上限壓制在 40 分</string>

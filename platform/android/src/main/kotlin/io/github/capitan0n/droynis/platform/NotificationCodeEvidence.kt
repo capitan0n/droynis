@@ -16,11 +16,14 @@ internal fun notificationCodeEvidence(
     pm: PackageManager,
     listeners: List<String>,
     dumpsys: Dumpsys?,
-    associations: Reading<Set<String>>,
+    readAssociations: () -> Reading<Set<String>>,
 ): List<Evidence> {
-    val companionApps = (associations as? Reading.Value)?.value
-    val ops = dumpsys?.dump("appops") as? Reading.Value
-    val allowed = ops?.let { AppOpModes.inModes(it.value, setOf(OP), setOf("allow")) as? AppOpModes.Result.Parsed }
+    val associations by lazy(LazyThreadSafetyMode.NONE, readAssociations)
+    val allowed by lazy(LazyThreadSafetyMode.NONE) {
+        val ops = dumpsys?.dump("appops") as? Reading.Value ?: return@lazy null
+        val parsed = AppOpModes.inModes(ops.value, setOf(OP), setOf("allow")) as? AppOpModes.Result.Parsed
+        parsed?.let { Reading.Value(it.grants, ops.source) }
+    }
     return listeners.map { pkg ->
         fun row(reason: String, source: Source) =
             Evidence("Login-code notification access", reason, source, packageName = pkg, note = pkg)
@@ -37,11 +40,15 @@ internal fun notificationCodeEvidence(
         } catch (_: SecurityException) {
             return@map row("Unknown: access to package details denied", packageSource)
         }
+        val modes = allowed
+        if (modes != null && modes.value.any { it.allowsSensitiveNotifications(uid, pkg) }) {
+            return@map row("Eligible through an explicit sensitive-notifications app-op", modes.source)
+        }
+        val companionApps = (associations as? Reading.Value)?.value
         when {
-            allowed?.grants?.any { it.allowsSensitiveNotifications(uid, pkg) } == true -> row("Eligible through an explicit sensitive-notifications app-op", ops.source)
             companionApps != null && pkg in companionApps ->
                 row("Companion association for this listener: Android may deliver detected login codes", associations.source)
-            companionApps == null || allowed == null -> row("Could not verify every exception for this listener", packageSource)
+            companionApps == null || modes == null -> row("Could not verify every exception for this listener", packageSource)
             else -> row("No checked exception found for this listener", Source("PackageManager, companion associations and app-ops"))
         }
     }

@@ -14,7 +14,6 @@ internal enum class WifiListMode { OPEN, WEP, OWE, PERSONAL, ENTERPRISE, OTHER }
  */
 internal object WifiListDump {
     data class Network(val modes: Set<WifiListMode>, val securityKnown: Boolean)
-    data class Inventory(val networks: Map<Int, Network>)
 
     private val header = Regex("""Network[ \t]+Id[ \t]+SSID[ \t]+Security type""", RegexOption.IGNORE_CASE)
     private val row = Regex("""([0-9]+)[ \t]+(.+)""")
@@ -33,28 +32,23 @@ internal object WifiListDump {
         // Treat certificate-based WAPI conservatively when assessing enterprise validation.
         "wapi-cert" to WifiListMode.ENTERPRISE, "dpp" to WifiListMode.OTHER,
     )
-    private sealed interface Parse {
-        data class Parsed(val inventory: Inventory) : Parse
-        data object Failed : Parse
-    }
     private val lastParse = LastParse(::read)
 
-    fun parse(text: String): Inventory? = (lastParse.of(text) as? Parse.Parsed)?.inventory
-    fun ids(text: String): Set<Int>? = parse(text)?.networks?.keys
+    fun parse(text: String): Map<Int, Network>? = lastParse.of(text)
 
-    private fun read(text: String): Parse {
+    private fun read(text: String): Map<Int, Network>? {
         val lines = dumpLines(text).map(String::trim).filter(String::isNotEmpty)
         // AOSP also prints this when getConfiguredNetworks returns null. It corroborates an
         // independently read empty inventory, but alone must not establish there are no networks.
-        if (lines == listOf("No networks")) return Parse.Parsed(Inventory(emptyMap()))
-        if (lines.isEmpty() || !header.matches(lines.first())) return Parse.Failed
+        if (lines == listOf("No networks")) return emptyMap()
+        if (lines.isEmpty() || !header.matches(lines.first())) return null
         val byId = mutableMapOf<Int, Network>()
         // Used only locally to detect inconsistent duplicate rows; never returned or cached.
         val ssids = mutableMapOf<Int, String>()
         for (line in lines.drop(1)) {
-            val match = row.matchEntire(line) ?: return Parse.Failed
+            val match = row.matchEntire(line) ?: return null
             val idText = match.groupValues[1]
-            val id = idText.toIntOrNull() ?: return Parse.Failed
+            val id = idText.toIntOrNull() ?: return null
             val rest = match.groupValues[2]
             val split = gap.findAll(rest).lastOrNull()
             var ssid = split?.let { rest.substring(0, it.range.first) }
@@ -73,7 +67,7 @@ internal object WifiListDump {
             byId[id] = Network(previous?.modes.orEmpty() + modes.orEmpty(),
                 (previous?.securityKnown != false) && modes != null && consistent)
         }
-        return Parse.Parsed(Inventory(byId))
+        return byId
     }
 
     private fun parseModes(field: String): Set<WifiListMode>? {
@@ -98,8 +92,7 @@ internal enum class WifiConcern(val relevant: Set<WifiListMode> = emptySet()) {
  */
 internal fun Dumpsys.verifyWifiInventory(parsedIds: Set<Int>?, result: Outcome, concern: WifiConcern = WifiConcern.GENERAL): Outcome {
     val read = wifiList() ?: return result
-    val inventory = (read as? Reading.Value)?.value?.let(WifiListDump::parse)
-    val networks = inventory?.networks
+    val networks = (read as? Reading.Value)?.value?.let(WifiListDump::parse)
     val missing = networks?.filterKeys { it !in parsedIds.orEmpty() }.orEmpty()
     val mismatch = missing.isNotEmpty()
     val note = when {

@@ -1,11 +1,9 @@
 package io.github.capitan0n.droynis.platform
 
-import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.content.pm.Signature
@@ -56,7 +54,7 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
                 .filter { it.serviceInfo?.permission == BIND_ACCESSIBILITY_SERVICE }
                 .mapTo(HashSet()) { it.serviceInfo.packageName }
 
-            val footprints = installedPackages().mapNotNull { info ->
+            val footprints = packageManager.installedPackagesWithPermissions(SIGNING_FLAGS).mapNotNull { info ->
                 val app = info.applicationInfo ?: return@mapNotNull null
                 if (!isUserApp(app) || info.packageName == context.packageName) return@mapNotNull null
                 val requested = info.requestedPermissions.orEmpty().toSet()
@@ -152,13 +150,6 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
         }
     }
 
-    private fun installedPackages(): List<PackageInfo> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(PACKAGE_FLAGS.toLong()))
-        } else {
-            legacyInstalledPackages()
-        }
-
     /** The certificate's subject in RFC 2253 form; null when it isn't an X.509 certificate. */
     private fun subject(signature: Signature): String? =
         try {
@@ -178,21 +169,12 @@ internal class AndroidAppFootprint(private val context: Context) : AppFootprintP
     @Suppress("DEPRECATION") // the ResolveInfoFlags overload needs API 33
     private fun legacyServices(intent: Intent): List<ResolveInfo> = packageManager.queryIntentServices(intent, 0)
 
-    @Suppress("DEPRECATION") // the PackageInfoFlags overload needs API 33
-    private fun legacyInstalledPackages(): List<PackageInfo> = packageManager.getInstalledPackages(PACKAGE_FLAGS)
-
     private companion object {
         const val RECEIVE_BOOT_COMPLETED = "android.permission.RECEIVE_BOOT_COMPLETED"
 
         /** `AccessibilityService.SERVICE_INTERFACE`, the action every accessibility service declares. */
         const val ACCESSIBILITY_SERVICE = "android.accessibilityservice.AccessibilityService"
         const val BIND_ACCESSIBILITY_SERVICE = "android.permission.BIND_ACCESSIBILITY_SERVICE"
-
-        /** Requested permissions and signers in one bulk read. GET_SIGNATURES is all Android 8 has. */
-        @Suppress("DEPRECATION")
-        @SuppressLint("PackageManagerGetSignatures")
-        val PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
 
         /** Set with `setComponentEnabledSetting`: by the app itself, or by a tool with its rights. */
         val TURNED_OFF = setOf(

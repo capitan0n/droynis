@@ -302,7 +302,9 @@ fun DroynisApp(
     BackHandler(enabled = showAbout) { showAbout = false }
 
     val openSpec = catalog.firstOrNull { it.id == openCheckId }
-    val issueCount = state.result?.findings?.withoutMuted(state.muted)?.issues()?.size ?: 0
+    val issueCount = remember(state.result, state.muted) {
+        state.result?.findings?.withoutMuted(state.muted)?.issues()?.size ?: 0
+    }
     val appReviews = remember(state.result, state.muted, state.trusted) {
         state.result?.let { appsToReview(it.findings, state.muted, state.trusted) }
     }

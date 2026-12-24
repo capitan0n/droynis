@@ -93,15 +93,16 @@ fun ChecksScreen(
     val verdicts = remember(findings) { findings.mapValues { it.value.verdict } }
     // Tiers with at least one check; Shizuku and root chips appear once they have checks.
     val tiers = remember(catalog) { catalog.map { it.requiredTier }.distinct().sorted() }
-    // Built once per scan, so typing only compares strings.
-    val searchTexts = remember(catalog, findings) { catalog.associate { it.id to searchText(it, findings[it.id]) } }
     val words = remember(query) { searchWords(query) }
+    val searchTexts = if (words.isEmpty()) emptyMap() else remember(catalog, findings) {
+        catalog.associate { it.id to searchText(it, findings[it.id]) }
+    }
     // What the search, category and tier leave; the verdict chips count within it.
     val scope = remember(catalog, searchTexts, words, category, tier) {
         catalog.filter {
             (category == null || it.category == category) &&
                 (tier == null || it.requiredTier == tier) &&
-                matchesSearch(searchTexts.getValue(it.id), words)
+                (words.isEmpty() || matchesSearch(searchTexts.getValue(it.id), words))
         }
     }
     val counts = remember(scope, verdicts, muted) {

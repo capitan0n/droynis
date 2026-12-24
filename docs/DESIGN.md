@@ -20,8 +20,9 @@ read the USB debugging setting as off even when it is on. That reading alone can
 
 **N/A** means the check didn’t apply or couldn’t run at the available access level. Unknown
 and N/A both stay out of the score. Muting a check also excludes it from the score, while
-keeping its result visible in reports. See the [check catalog](CHECKS.md) for individual
-checks and their failure conditions.
+keeping its result visible in reports. The Google theft protection and Advertising ID settings
+checks remain Unknown when Google Play services is enabled until their actual settings can be
+read reliably. See the [check catalog](CHECKS.md) for individual checks and their failure conditions.
 
 ## Apps to review
 
@@ -69,9 +70,9 @@ as `remediation` and `remediationCommand` are available in the app and Markdown 
 | Evidence `grant`, `note`, `trust` | `null` |
 | Evidence `personal` | `false` |
 
-An unreadable evidence value is written as `"value": null`. Manual reviews use `UNKNOWN`
-for status and verdict and set `manualReview` to `true`. Saved reports export in their
-original format.
+An unreadable evidence value is written as `"value": null`. Legacy manual reviews use `UNKNOWN`
+for status and verdict and set `manualReview` to `true`. New scans no longer produce manual
+review findings. Saved reports export in their original format.
 
 ## Code layout
 

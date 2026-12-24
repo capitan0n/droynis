@@ -19,12 +19,12 @@ class TheftProtectionCheck(private val packages: PackageInventory) : Check {
         severity = Severity.INFO,
         explanation = "On supported devices, Theft Detection Lock can lock the screen when it detects a snatch. " +
             "Offline Device Lock can lock an unlocked phone after it loses connectivity. Google Play services " +
-            "manages these switches, so review them in Settings.",
+            "manages these switches, which Droynis cannot currently verify.",
         remediation = Remediation(
             "Open Settings › Google › All services › Theft protection and check Theft Detection Lock and Offline Device Lock.",
         ),
         minSdk = 29,
-        failsWhen = "never (manual review of Google theft protection)",
+        failsWhen = "never (theft protection settings cannot currently be verified)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -38,7 +38,7 @@ class TheftProtectionCheck(private val packages: PackageInventory) : Check {
             }
             val evidence = listOf(Evidence("Google Play services", state, installed.source))
             if (provider?.isEnabled == true) {
-                Outcome.manualReview("Check theft protection switches in Settings", evidence)
+                Outcome.unknown("Theft protection settings could not be verified", evidence)
             } else {
                 Outcome.unsupported("Google Play services is unavailable in this profile", evidence)
             }

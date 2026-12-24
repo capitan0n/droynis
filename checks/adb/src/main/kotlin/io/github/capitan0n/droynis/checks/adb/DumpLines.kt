@@ -41,16 +41,12 @@ internal fun String.startsAfterIndent(prefix: String): Boolean {
  * one parses while the others wait for its result. The dump itself is held weakly, so it can leave
  * memory after the scan.
  */
-internal class LastParse<T : Any>(private val parse: (String) -> T) {
-    private var text = WeakReference<String>(null)
-    private var result: T? = null
+internal class LastParse<T>(private val parse: (String) -> T) {
+    private var cached: Pair<WeakReference<String>, T>? = null
 
     @Synchronized
     fun of(text: String): T {
-        result?.let { if (this.text.get() === text) return it }
-        return parse(text).also {
-            this.text = WeakReference(text)
-            result = it
-        }
+        cached?.let { (key, result) -> if (key.get() === text) return result }
+        return parse(text).also { cached = WeakReference(text) to it }
     }
 }

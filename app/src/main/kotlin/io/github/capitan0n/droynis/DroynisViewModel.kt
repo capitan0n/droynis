@@ -327,19 +327,21 @@ class DroynisViewModel(application: Application) : AndroidViewModel(application)
     fun refreshTools() {
         if (_state.value.refreshingTools) return
         _state.update { it.copy(refreshingTools = true) }
-        viewModelScope.launch {
-            val device = withContext(Dispatchers.IO) { platform.build.device() }
-            val network = withContext(Dispatchers.IO) { platform.network.activeNetwork() }
-            val permissions = withContext(Dispatchers.IO) { platform.permissionAudit.overview() }
-            val grants = withContext(Dispatchers.IO) { platform.detectGrants() }
-            refreshShizuku()
-            refreshRoot()
+        viewModelScope.launch(Dispatchers.IO) {
+            val device = platform.build.device()
+            val network = platform.network.activeNetwork()
+            val permissions = platform.permissionAudit.overview()
+            val grants = platform.detectGrants()
+            val shizuku = platform.shizuku.status()
+            val root = platform.root.status()
             refreshSchedule()
             _state.update {
                 it.copy(
                     device = device,
                     network = network,
                     permissions = permissions,
+                    shizuku = shizuku,
+                    root = root,
                     grants = grants,
                     refreshingTools = false,
                 )
