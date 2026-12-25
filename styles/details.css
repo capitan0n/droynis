@@ -1,0 +1,102 @@
+/* Pocket Privacy's reading pages and check catalog. */
+.info-page { --rule:#afb5cb; --paper:#fffdf6; --muted:#424c6c }
+.info-page .wrap { width:min(1130px,calc(100% - 64px)); margin:auto }
+.info-page .section, .author-intro, .author-projects { padding-block:clamp(35px,5vw,72px) }
+.info-page .section + .section, .author-projects { border-top:1px solid var(--rule) }
+.info-page .section-surface, .author-projects { background:#f2ecff }
+.info-page .section-head { margin-bottom:25px }
+.info-page h1 { margin:8px 0 18px; font-size:clamp(42px,5.5vw,78px); line-height:1.04; letter-spacing:-.07em }
+.info-page h2 { font-size:clamp(29px,3.8vw,48px); line-height:1.1; letter-spacing:-.055em }
+.info-page h3 { font-size:22px; line-height:1.3; letter-spacing:-.035em }
+.info-page main p, .info-page li { line-height:1.65 }
+.info-page main p { max-width:76ch }
+.info-page main p + p { margin-top:12px }
+.info-page .eyebrow, .tag, .source-name, .project-stage, .check-id { font:12px/1.5 Mono,monospace }
+.info-page .eyebrow { text-transform:uppercase; letter-spacing:.075em; color:var(--blue) }
+.info-page .fine, .caption, .filter-note { font-size:14px; color:var(--muted) }
+.info-page main a:not(.button) { color:var(--blue); text-decoration:underline; text-underline-offset:3px }
+.info-page .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.info-page .button { border:1px solid var(--navy); text-decoration:none }
+.catalog-summary, .catalog-tools, .results-header, .catalog-bottom, .check-meta, .tier-buttons, .filters, .tier-filters { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.catalog-summary, .catalog-tools, .results-header, .catalog-bottom { justify-content:space-between; gap:16px }
+.catalog-summary { margin-bottom:22px }
+.catalog-total { display:flex; align-items:center; gap:9px; font-size:13px }
+.catalog-total strong { font-size:42px; letter-spacing:-.07em; line-height:1 }
+.catalog-controls, .tier-panel, .check-card, .question, .install-card, .guide-callout, .privacy-note, .verification, .faq-list details { border:1px solid var(--navy); border-radius:16px }
+.catalog-controls, .tier-panel, .privacy-note, .guide-callout, .verification { padding:clamp(18px,2.4vw,32px) }
+.catalog-controls { background:#e9e4fa }
+.catalog-tools { margin-bottom:16px }
+.search, .filter-chip, .tier-filter, .tier-buttons button, .copy-button, .close-dialog { color:var(--navy); background:var(--paper); border:1px solid #6f7898; border-radius:30px }
+.search { border-radius:9px; padding:10px 16px; width:min(100%,520px); font-size:16px }
+.reset-filters, .author-email button { border:0; background:transparent; color:var(--blue); text-decoration:underline; font-weight:700 }
+.filter-group { padding:0; border:0; margin:14px 0 0; min-width:0 }
+.filter-group legend { padding:0; font-weight:700; margin-bottom:6px }
+.filter-chip, .tier-filter, .tier-buttons button, .copy-button, .close-dialog { padding:7px 13px; font-size:14px }
+.filter-chip[aria-pressed=true], .tier-filter[aria-pressed=true], .tier-buttons [aria-selected=true] { border-color:var(--blue); color:white; background:var(--blue) }
+.filter-note { margin:8px 0 0 }
+.results-header, .catalog-bottom { margin:20px 0 }
+.catalog-results, .workflow-grid, .guide-pair, .reports-grid, .project-grid, .project-list, .install-grid, .guide-intro-grid, .score-grid, .faq-grid, .author-intro { display:grid; gap:20px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.catalog-results, .reports-grid, .project-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.check-card, .install-card { padding:23px; background:var(--paper); overflow-wrap:anywhere }
+.check-meta { gap:6px; margin-bottom:12px }
+.check-card h3 { font-size:19px }
+.check-card p, .workflow-grid p, .reports-grid p, .project-grid p { margin-top:9px }
+.check-id { margin-right:4px }
+.tier-badge, .severity-badge, .release-badge, .tag, .project-stage { display:inline-block; font-size:12px; padding:3px 8px; border-radius:16px; color:var(--navy); background:#e0e5f7 }
+.severity-badge.severity-critical { background:#ffcfcd }
+.severity-badge.severity-warning { background:#ffe3ab }
+.severity-badge.severity-notice { background:#e1dbf7 }
+.severity-badge.severity-info { background:#d7e8d5 }
+.release-badge { border:1px dashed #7b82a0; background:transparent }
+.failure-label, .severity-word { font-weight:700 }
+.guide-callout, .privacy-note { background:#d7e8d5 }
+.privacy-note,.guide-pair { margin-top:25px }
+.guide-callout p, .privacy-note p { margin-top:7px }
+.workflow-grid article, .reports-grid article, .project-grid article, .guide-pair article, .project-list article { padding:18px 0; border-top:1px solid var(--rule) }
+.project-grid a, .author-bio a { display:inline-block; margin-top:12px }
+.tier-buttons { margin-bottom:15px }
+.tier-panel { background:var(--paper) }
+.tier-panel h3 { margin:12px 0 }
+.caption { margin-top:15px }
+.score-equation { font:15px Mono,monospace; padding:15px; border-radius:10px; background:#ffecbe }
+.score-table { border-collapse:collapse; width:100% }
+.score-table caption, .score-table th, .score-table td { text-align:left; padding:7px }
+.score-table th, .score-table td { border-bottom:1px solid var(--rule) }
+.code { margin:15px 0; padding:18px; color:white; background:#142454; border-radius:12px; min-width:0 }
+.code pre { margin:0 0 10px }
+.code pre, .code code { white-space:pre-wrap; overflow-wrap:anywhere }
+.code .live-status { color:#ffde62 }
+.code .live-status:empty { display:none }
+.install-card:nth-child(1) { background:#dcf0d7 }
+.install-card:nth-child(2) { background:#ffebbd }
+.install-card:nth-child(3) { background:#e7dffa }
+.source-name { display:flex; align-items:center; gap:9px; margin-bottom:14px }
+.download-mark { width:32px; height:32px; object-fit:contain }
+.install-card p, .install-card a, .faq-grid .lead { margin:12px 0 }
+.openapk-badge img { width:120px; height:auto }
+.verification { margin-top:20px; background:var(--paper) }
+.faq-list details { background:var(--paper); margin-bottom:10px; padding:15px 18px }
+.verification summary, .faq-list summary { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-weight:700 }
+.verification summary::after, .faq-list summary::after { content:"+" }
+.verification[open] summary::after, .faq-list details[open] summary::after { content:"−" }
+.info-page details[open] summary { margin-bottom:12px }
+.author-projects h2 { margin-bottom:24px }
+.author-handle { color:var(--blue); font-family:Mono,monospace }
+.author-email button { padding:10px 0 }
+
+#show-checks[hidden], [hidden] { display:none }
+@media(max-width:820px) {
+  .catalog-results, .reports-grid, .project-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:640px) {
+  .info-page .wrap { width:calc(100% - 40px) }
+  .catalog-results, .workflow-grid, .guide-pair, .reports-grid, .project-grid, .project-list, .install-grid, .guide-intro-grid, .score-grid, .faq-grid, .author-intro { grid-template-columns:minmax(0,1fr) }
+  .catalog-summary, .catalog-tools, .results-header { align-items:flex-start }
+  .catalog-tools { flex-direction:column }
+  .gallery { grid-template-columns:1fr; justify-items:center }
+}
+
+/* Align the callout with the bottom of the introduction on wide layouts. */
+@media (min-width:641px) {
+  .guide-intro-grid .guide-callout { align-self:end }
+}

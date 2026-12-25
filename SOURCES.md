@@ -21,8 +21,8 @@ Download logo sources and credits are in `assets/brands/SOURCES.txt`.
 
 The author biography and earlier project descriptions come from [Alexandros’s profile README](https://github.com/capitan0n/capitan0n/blob/main/README.md), blob `849bbcb3799aa4120cacc847443ae762b2a05f79`.
 
-The home page links to [Andy Walker’s hands-on article in Android Authority](https://www.androidauthority.com/droynis-open-source-android-security-app-3731115/), published November 8, 2026. The article opens only when a reader follows the link.
-
-The local circular favicon frames adapt the bundled Droynis owl artwork.
+The homepage uses vector adaptations of the two owl references supplied for this design.
 
 The audiotap description is based on its [project README](https://github.com/capitan0n/audiotap/blob/main/README.md). The bundled copy of the Droynis README uses text links for downloads and omits the personal email address.
+
+The homepage screenshot gallery and privacy principles are adapted from the [published homepage](https://github.com/capitan0n/droynis/blob/08f5655da747e4a0e7e4504625885cf8e14a72bc/index.html). The Who am I? page reproduces the [author page content](https://github.com/capitan0n/droynis/blob/08f5655da747e4a0e7e4504625885cf8e14a72bc/author.html) from the same revision.

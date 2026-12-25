@@ -1,0 +1,31 @@
+.theme-switch { display:grid; place-items:center; width:38px; height:38px; padding:0; border:1px solid #fff9; border-radius:50%; font:25px/1 system-ui,sans-serif; color:white; background:transparent; cursor:pointer }
+.theme-switch:hover { background:#ffffff20 }
+.question-grid { align-items:stretch }
+.question:not([open]) { align-self:start; width:100% }
+.question[open] { min-height:var(--expanded-height,auto) }
+.screen-crop { display:block; position:relative; overflow:hidden; width:100%; aspect-ratio:604 / 1264; border-radius:8px; background:#141c20 }
+ .phone-button .screen-crop img, #screenshot-dialog .screen-crop img { display:block; width:100%; height:auto }
+#screenshot-dialog .screen-crop { width:min(80vw,calc(72vh * 604 / 1264)); margin:auto }
+[data-theme="dark"] { color-scheme:dark }
+[data-theme=dark] .pocket { --navy:#eff1ff; --cream:#121729; --blue:#adbcff; --yellow:#ffde62; --paper:#222b42; --rule:#505b79; --muted:#c0c8e0; color-scheme:dark }
+[data-theme=dark] .mast, [data-theme=dark] .pocket-hero { background:#141d39; color:#f7f5ff }
+[data-theme=dark] .button { color:#172044 }
+[data-theme=dark] .q01, [data-theme=dark] .install-card:nth-child(2), [data-theme=dark] .score-equation { background:#443720 }
+[data-theme=dark] .q02, [data-theme=dark] .guide-callout, [data-theme=dark] .privacy-note, [data-theme=dark] .install-card:nth-child(1) { background:#213b35 }
+[data-theme=dark] .q03, [data-theme=dark] .install-card:nth-child(3), [data-theme=dark] .tier-panel { background:#332e49 }
+[data-theme=dark] .question, [data-theme=dark] .home-gallery, [data-theme=dark] .footer, [data-theme=dark] .answer, [data-theme=dark] .home-principles article { border-color:#58637d }
+[data-theme=dark] .question-intro p, [data-theme=dark] .home-principles p, [data-theme=dark] .home-gallery .section-head p { color:#c0c8e0 }
+[data-theme=dark] .home-gallery, [data-theme=dark] .info-page .section-surface, [data-theme=dark] .author-projects, [data-theme=dark] .catalog-controls { background:#20263c }
+[data-theme=dark] .tier-badge, [data-theme=dark] .severity-badge, [data-theme=dark] .tag, [data-theme=dark] .project-stage { color:#18213e }
+[data-theme=dark] .filter-chip[aria-pressed=true], [data-theme=dark] .tier-filter[aria-pressed=true], [data-theme=dark] .tier-buttons [aria-selected=true] { color:#10172b }
+[data-theme=dark] .mark-github { filter:invert(1) }
+@media(max-width:400px) {
+  .mast .inner { width:calc(100% - 20px) }
+  .mast nav { gap:5px }
+  .theme-switch { width:32px; height:32px; font-size:22px }
+  .mast .nav-cta { padding:8px 10px; gap:4px }
+}
+.sticker-left .sticker-rim, .sticker-right .sticker-rim { background:radial-gradient(at 40% 24%,#33485a,#192633) }
+.sticker-left img, .sticker-right img { width:87%; height:87%; transform:none; filter:none }
+.measure-cards { position:absolute; visibility:hidden; pointer-events:none; left:0; top:0; align-items:start }
+.measure-cards .question[open] { min-height:0 }

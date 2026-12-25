@@ -1,10 +1,22 @@
 
 'use strict';
 document.documentElement.classList.add('js');
-const menu=document.querySelector('.menu-button'),nav=document.querySelector('.nav');
-menu.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));menu.textContent=open?'Close':'Menu';nav.classList.toggle('is-open',open)});
-nav.addEventListener('click',e=>{if(e.target.closest('a')){menu.setAttribute('aria-expanded','false');menu.textContent='Menu';nav.classList.remove('is-open')}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('is-open')){menu.setAttribute('aria-expanded','false');menu.textContent='Menu';nav.classList.remove('is-open');menu.focus()}});
+const menuButton = document.querySelector('.menu-toggle');
+const menuLinks = document.getElementById('primary-links');
+function toggleMenu(open) {
+  menuButton.setAttribute('aria-expanded', String(open));
+  menuLinks.classList.toggle('open', open);
+}
+menuButton.addEventListener('click', () => toggleMenu(menuButton.getAttribute('aria-expanded') === 'false'));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menuLinks.classList.contains('open')) {
+    toggleMenu(false);
+    menuButton.focus();
+  }
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('.mast nav')) toggleMenu(false);
+});
 const tabButtons=[...document.querySelectorAll('[data-tier]')];
 function selectTier(button,focus=false){tabButtons.forEach(b=>{const active=b===button;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;document.getElementById(b.getAttribute('aria-controls')).hidden=!active});if(focus)button.focus()}
 tabButtons.forEach((b,i)=>{b.addEventListener('click',()=>selectTier(b));b.addEventListener('keydown',e=>{let n=i;if(e.key==='ArrowRight')n=(i+1)%tabButtons.length;else if(e.key==='ArrowLeft')n=(i+tabButtons.length-1)%tabButtons.length;else if(e.key==='Home')n=0;else if(e.key==='End')n=tabButtons.length-1;else return;e.preventDefault();selectTier(tabButtons[n],true)})});
@@ -12,6 +24,7 @@ document.querySelectorAll('.copy-button').forEach(button=>button.addEventListene
 
 if(document.getElementById('check-search')){
   const search=document.getElementById('check-search');
+  search.value = new URLSearchParams(location.search).get('q') || '';
   const grid=document.getElementById('catalog-results');
   const count=document.getElementById('catalog-count');
   const more=document.getElementById('show-checks');
@@ -115,7 +128,49 @@ if(document.getElementById('check-search')){
   });
   markButtons();renderCatalog();
 }
-const dialog=document.getElementById('screenshot-dialog');let lastScreenshotButton=null;document.querySelectorAll('[data-screenshot]').forEach(b=>b.addEventListener('click',()=>{lastScreenshotButton=b;dialog.querySelector('img').src=b.dataset.screenshot;dialog.querySelector('img').alt=b.dataset.alt;dialog.querySelector('.dialog-title').textContent=b.dataset.title;dialog.showModal()}));dialog.querySelector('.close-dialog').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});dialog.addEventListener('close',()=>lastScreenshotButton?.focus());
+const dialog=document.getElementById('screenshot-dialog');
+if (dialog) {
+  let lastScreenshotButton=null;document.querySelectorAll('[data-screenshot]').forEach(b=>b.addEventListener('click',()=>{lastScreenshotButton=b;dialog.querySelector('img').src=b.dataset.screenshot;dialog.querySelector('img').alt=b.dataset.alt;dialog.querySelector('.dialog-title').textContent=b.dataset.title;dialog.showModal()}));dialog.querySelector('.close-dialog').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});dialog.addEventListener('close',()=>lastScreenshotButton?.focus());
+
+}
+const revealEmail = document.getElementById('reveal-email');
+if (revealEmail) {
+  revealEmail.hidden = false;
+  revealEmail.addEventListener('click', () => {
+    const address = atob(revealEmail.dataset.contact);
+    const link = document.createElement('a');
+    link.className = 'text-link';
+    link.href = 'mailto:' + address;
+    link.textContent = address;
+    revealEmail.replaceWith(link);
+    link.focus();
+  }, { once: true });
+}
+
+const questionGrid = document.querySelector('.question-grid');
+if (questionGrid) {
+  function measureExpandedCards() {
+    const cards = [...questionGrid.children];
+    const sample = questionGrid.cloneNode(true);
+    sample.classList.add('measure-cards');
+    sample.setAttribute('aria-hidden', 'true');
+    sample.inert = true;
+    sample.style.width = questionGrid.getBoundingClientRect().width + 'px';
+    for (const card of sample.children) card.open = true;
+    questionGrid.after(sample);
+    const tallest = Math.max(...[...sample.children].map(card => card.getBoundingClientRect().height));
+    sample.remove();
+    for (const card of cards) card.style.setProperty('--expanded-height', Math.ceil(tallest) + 'px');
+  }
+  let previousWidth;
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width !== previousWidth) {
+      previousWidth = entry.contentRect.width;
+      measureExpandedCards();
+    }
+  }).observe(questionGrid);
+  document.fonts.ready.then(measureExpandedCards);
+}
 
 /* Cycle the owl's rim while this page is visible. */
 (() => {
@@ -141,16 +196,3 @@ const dialog=document.getElementById('screenshot-dialog');let lastScreenshotButt
   updateCycle();
 })();
 
-const revealEmail = document.getElementById('reveal-email');
-if (revealEmail) {
-  revealEmail.hidden = false;
-  revealEmail.addEventListener('click', () => {
-    const address = atob(revealEmail.dataset.contact);
-    const link = document.createElement('a');
-    link.className = 'text-link';
-    link.href = 'mailto:' + address;
-    link.textContent = address;
-    revealEmail.replaceWith(link);
-    link.focus();
-  }, { once: true });
-}
