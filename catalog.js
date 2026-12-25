@@ -1,4 +1,4 @@
-/* Droynis v1.4.0 catalog, from docs/CHECKS.md */
+/* Droynis v1.6.1 catalog, from docs/CHECKS.md */
 window.DROYNIS_CHECKS = [
   {
     "id": "INTG-1010",
@@ -85,7 +85,7 @@ window.DROYNIS_CHECKS = [
     "title": "Root access",
     "tier": "Base",
     "severity": "Critical",
-    "failsWhen": "an su binary, a root manager (Magisk, KernelSU, APatch…) or Xposed/LSPosed is found, or Droynis itself was given a root shell",
+    "failsWhen": "an su binary is found or Droynis was given a root shell",
     "category": "Device integrity"
   },
   {
@@ -122,11 +122,12 @@ window.DROYNIS_CHECKS = [
   },
   {
     "id": "INTG-1091",
-    "title": "Unencrypted SD card or USB drive",
+    "title": "Portable storage mounted",
     "tier": "Base",
-    "severity": "Notice",
-    "failsWhen": "an SD card or USB drive is mounted as portable storage, which Android doesn't encrypt",
-    "category": "Device integrity"
+    "severity": "Info",
+    "failsWhen": "never (reports mounted portable storage and its unverified encryption state)",
+    "category": "Device integrity",
+    "statusNote": "Reports mounted portable storage and its unverified encryption state."
   },
   {
     "id": "INTG-1201",
@@ -325,8 +326,18 @@ window.DROYNIS_CHECKS = [
     "title": "Google theft protection (Android 10+)",
     "tier": "Base",
     "severity": "Info",
-    "failsWhen": "never (manual review of Google theft protection)",
-    "category": "Access control"
+    "failsWhen": "never (theft protection settings cannot currently be verified)",
+    "category": "Access control",
+    "statusNote": "Theft protection settings cannot currently be verified."
+  },
+  {
+    "id": "ACCS-2022",
+    "title": "Parental supervision",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "Android reports active supervision or the Family Link profile owner is active (information only)",
+    "category": "Access control",
+    "addedIn": "1.5.0"
   },
   {
     "id": "ACCS-2101",
@@ -526,7 +537,8 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Info",
     "failsWhen": "never (reports the enabled spell checker)",
-    "category": "App security"
+    "category": "App security",
+    "statusNote": "Reports the enabled spell checker."
   },
   {
     "id": "APPS-4022",
@@ -534,7 +546,8 @@ window.DROYNIS_CHECKS = [
     "tier": "Base",
     "severity": "Info",
     "failsWhen": "never (reports the Android backup switch)",
-    "category": "App security"
+    "category": "App security",
+    "statusNote": "Reports the Android backup switch."
   },
   {
     "id": "APPS-4025",
@@ -543,7 +556,8 @@ window.DROYNIS_CHECKS = [
     "severity": "Info",
     "failsWhen": "never (lists groups of installed apps that share a visible name)",
     "category": "App security",
-    "addedIn": "1.4.0"
+    "addedIn": "1.4.0",
+    "statusNote": "Lists groups of installed apps that share a visible name."
   },
   {
     "id": "APPS-4102",
@@ -591,7 +605,8 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Info",
     "failsWhen": "never (inventory of installed printing services and their switches)",
-    "category": "App security"
+    "category": "App security",
+    "statusNote": "Inventory of installed printing services and their switches."
   },
   {
     "id": "APPS-4111",
@@ -607,7 +622,8 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Info",
     "failsWhen": "never (reports apps with full-screen alert access)",
-    "category": "App security"
+    "category": "App security",
+    "statusNote": "Reports apps with full-screen alert access."
   },
   {
     "id": "APPS-4114",
@@ -615,7 +631,8 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Info",
     "failsWhen": "never (lists direct Do Not Disturb grants for the current profile)",
-    "category": "App security"
+    "category": "App security",
+    "statusNote": "Lists direct Do Not Disturb grants for the current profile."
   },
   {
     "id": "APPS-4201",
@@ -624,6 +641,16 @@ window.DROYNIS_CHECKS = [
     "severity": "Notice",
     "failsWhen": "a passkey or password provider from an app you installed is turned on (a warning when it came from outside an app store)",
     "category": "App security"
+  },
+  {
+    "id": "APPS-4203",
+    "title": "Apps with companion-device associations (Android 15+)",
+    "tier": "Shizuku",
+    "severity": "Info",
+    "failsWhen": "never (lists apps with companion-device associations in this profile)",
+    "category": "App security",
+    "addedIn": "1.5.0",
+    "statusNote": "Lists apps with companion-device associations in this profile."
   },
   {
     "id": "APPS-4301",
@@ -671,7 +698,7 @@ window.DROYNIS_CHECKS = [
     "title": "Notification access",
     "tier": "Base",
     "severity": "Notice",
-    "failsWhen": "an app you installed can read all notifications (a warning when it came from outside an app store)",
+    "failsWhen": "an app you installed has notification access (a warning when it came from outside an app store)",
     "category": "Privacy"
   },
   {
@@ -679,7 +706,7 @@ window.DROYNIS_CHECKS = [
     "title": "Apps that can read your SMS or call log",
     "tier": "Base",
     "severity": "Notice",
-    "failsWhen": "an app other than your SMS and phone apps, or one of those installed from outside an app store, can read SMS or the call log (a warning when it came from outside an app store)",
+    "failsWhen": "a user app can read SMS or the call log without a trusted default role (a warning when it came from outside an app store)",
     "category": "Privacy"
   },
   {
@@ -703,8 +730,59 @@ window.DROYNIS_CHECKS = [
     "title": "Advertising ID settings",
     "tier": "Base",
     "severity": "Info",
-    "failsWhen": "never (manual review of the Advertising ID in Settings)",
-    "category": "Privacy"
+    "failsWhen": "never (Advertising ID state cannot currently be verified)",
+    "category": "Privacy",
+    "statusNote": "Advertising ID state cannot currently be verified."
+  },
+  {
+    "id": "APPS-4026",
+    "title": "Apps with photo library permissions",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (reports photo read grants and original-location permission)",
+    "category": "Privacy",
+    "addedIn": "1.5.0",
+    "statusNote": "Reports photo read grants and original-location permission."
+  },
+  {
+    "id": "APPS-4027",
+    "title": "Apps requesting broad visibility of installed apps (Android 11+)",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (lists QUERY_ALL_PACKAGES and broad MAIN queries in user apps)",
+    "category": "Privacy",
+    "addedIn": "1.6.0",
+    "statusNote": "Lists QUERY_ALL_PACKAGES and broad MAIN queries in user apps."
+  },
+  {
+    "id": "APPS-4028",
+    "title": "Apps requesting high-rate motion sensor access (Android 12+)",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (lists requests for high sampling rates on motion and position sensors)",
+    "category": "Privacy",
+    "addedIn": "1.6.0",
+    "statusNote": "Lists requests for high sampling rates on motion and position sensors."
+  },
+  {
+    "id": "APPS-4029",
+    "title": "Older apps with local network access (Android 17+)",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (lists user apps targeting API 36 or lower with Internet and local network grants)",
+    "category": "Privacy",
+    "addedIn": "1.6.0",
+    "statusNote": "Lists user apps targeting API 36 or lower with Internet and local network grants."
+  },
+  {
+    "id": "APPS-4030",
+    "title": "Link to Windows app and notification access",
+    "tier": "Base",
+    "severity": "Info",
+    "failsWhen": "never (reports known Link to Windows packages and their notification access)",
+    "category": "Privacy",
+    "addedIn": "1.6.0",
+    "statusNote": "Reports known Link to Windows packages and their notification access."
   },
   {
     "id": "APPS-4103",
@@ -728,7 +806,27 @@ window.DROYNIS_CHECKS = [
     "tier": "ADB",
     "severity": "Info",
     "failsWhen": "never (reports the camera and microphone privacy switches)",
-    "category": "Privacy"
+    "category": "Privacy",
+    "statusNote": "Reports the camera and microphone privacy switches."
+  },
+  {
+    "id": "APPS-4115",
+    "title": "Apps with persistent folder access",
+    "tier": "ADB",
+    "severity": "Notice",
+    "failsWhen": "a user app has a persisted writable directory-tree grant from another provider",
+    "category": "Privacy",
+    "addedIn": "1.5.0"
+  },
+  {
+    "id": "APPS-4116",
+    "title": "Apps registered for motion sensors",
+    "tier": "ADB",
+    "severity": "Info",
+    "failsWhen": "never (lists current motion sensor registrations in this profile)",
+    "category": "Privacy",
+    "addedIn": "1.6.0",
+    "statusNote": "Lists current motion sensor registrations in this profile."
   },
   {
     "id": "APPS-4202",
@@ -767,23 +865,23 @@ window.DROYNIS_CHECKS = [
     "title": "Apps installed by another app",
     "tier": "Base",
     "severity": "Warning",
-    "failsWhen": "an app was installed by another app you installed that isn't an app store or an installer tool",
+    "failsWhen": "an app was installed by another app you installed that isn't an app store or an installer tool (directly installed stores with a recognized signing certificate are listed but not counted)",
     "category": "Suspicious apps"
   },
   {
     "id": "SUSP-5005",
-    "title": "Apps with banking-trojan permissions",
+    "title": "Apps requesting accessibility, SMS and overlays",
     "tier": "Base",
     "severity": "Warning",
-    "failsWhen": "an installed app declares an accessibility service and asks for SMS and to draw over other apps (critical when it came from outside an app store or its accessibility service is on)",
+    "failsWhen": "an installed app declares an accessibility service and asks for SMS and to draw over other apps (critical when it came from outside an app store and has both enabled accessibility and an SMS grant)",
     "category": "Suspicious apps"
   },
   {
     "id": "SUSP-5006",
-    "title": "Apps signed with a debug or test key",
+    "title": "Public test certificates and debug builds",
     "tier": "Base",
     "severity": "Notice",
-    "failsWhen": "a user app is signed with Android's debug key or a public test key (warning for a test key, or a debug key on an app that isn't debuggable)",
+    "failsWhen": "a user app matches a public AOSP test certificate (warning) or is debuggable and uses the standard Android Debug certificate name",
     "category": "Suspicious apps"
   },
   {
@@ -793,7 +891,7 @@ window.DROYNIS_CHECKS = [
     "severity": "Info",
     "failsWhen": "never (inactive by design)",
     "category": "Suspicious apps",
-    "statusNote": "Inactive by design since 1.1.0. It returns N/A and does not affect the score."
+    "statusNote": "Inactive since 1.1.0. Droynis marks this check N/A and excludes it from the score."
   },
   {
     "id": "SUSP-5008",
@@ -824,7 +922,7 @@ window.DROYNIS_CHECKS = [
     "title": "Background camera, microphone and location use (Android 10+)",
     "tier": "ADB",
     "severity": "Notice",
-    "failsWhen": "a user app used the camera, microphone or location from the background in the last 7 days (warning for camera or microphone)",
+    "failsWhen": "available AppOps records contain camera, microphone or location access by a user app in a background-classified UID state within the last 7 days (warning for camera or microphone)",
     "category": "Suspicious apps"
   },
   {
@@ -840,7 +938,7 @@ window.DROYNIS_CHECKS = [
     "title": "Background SMS, call log and contacts use (Android 10+)",
     "tier": "ADB",
     "severity": "Notice",
-    "failsWhen": "a user app read SMS, the call log or contacts, or received SMS, from the background in the last 7 days (warning when it came from outside an app store)",
+    "failsWhen": "available AppOps records contain SMS, call log or contacts access or SMS receipt by a user app in a background-classified UID state within the last 7 days (warning when it came from outside an app store)",
     "category": "Suspicious apps"
   },
   {
@@ -1021,11 +1119,21 @@ window.DROYNIS_CHECKS = [
     "addedIn": "1.4.0"
   },
   {
+    "id": "NETW-3109",
+    "title": "Paired Bluetooth wearables and LE connections",
+    "tier": "ADB",
+    "severity": "Info",
+    "failsWhen": "never (reports observed Bluetooth pairings and available GATT connections)",
+    "category": "Network and radios",
+    "addedIn": "1.6.0",
+    "statusNote": "Reports observed Bluetooth pairings and available GATT connections."
+  },
+  {
     "id": "NETW-3201",
     "title": "Always-on VPN lockdown",
     "tier": "Shizuku",
     "severity": "Notice",
-    "failsWhen": "an always-on VPN lets traffic out while it is down",
+    "failsWhen": "lockdown is off for an always-on VPN, or installed apps are exempt from lockdown",
     "category": "Network and radios"
   },
   {

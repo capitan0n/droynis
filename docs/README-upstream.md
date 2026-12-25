@@ -1,4 +1,5 @@
 # Droynis
+
 <img src="../assets/droynis-icon.svg" width="96" align="right" alt="">
 
 A read-only security and privacy audit for Android. Droynis
@@ -7,16 +8,15 @@ screen that fixes it. It never changes anything itself.
 
 [Visit the Droynis website](https://capitan0n.github.io/droynis/)
 
-- **100+ checks** in six areas: device integrity, access control, app security, privacy, suspicious
+- **140+ checks** in six areas: device integrity, access control, app security, privacy, suspicious
   apps, and network and radios. Full list: [docs/CHECKS.md](CHECKS.md).
 - **Private:** no `INTERNET` permission, no Google Play Services, no analytics. Nothing leaves the
   phone unless you share a report.
 - **Honest:** a check passes only on a value it actually read. When Android won't say, the result
   is Unknown, never Passed.
 
-> **Not an antivirus.** Droynis doesn't scan apps for malicious code or remove anything. It audits
-> how the phone is set up, and points out risky access and signs adware leaves, such as an app that
-> hides its icon.
+> **Scope.** Droynis audits device settings, app access and activity that Android exposes.
+> Its findings help you decide what to review. Droynis never removes anything.
 
 ## Install
 
@@ -69,18 +69,24 @@ Tap Scan again, then turn USB debugging off. The grants survive reboots; `pm rev
   critical failure caps it at 40. Unknown, N/A and muted checks don't count.
 - **Mute** a check you can't fix, such as a patch only the maker can ship.
 - **Trust** an app that needs a lot of access on purpose, such as a watch app: it stays listed but
-  stops counting in every check. **⋮ › Trusted apps** lists them.
+  stops counting for the access you reviewed in checks that support trust. Tap **Trust app** on an **Apps to review** card or
+  open **Checks → Suspicious apps → Manage app trust**. You can also stop trusting an app there.
+  Trust requires a matching signing identity, app revision and granted permissions. Older exceptions
+  without reviewed evidence show as inactive under **⋮ › Trusted apps** until you trust them again.
+- **Apps to review** groups findings by app. The **Suspicious** and **Risky** labels can appear
+  together. Filter the list by either label in **Apps to review** or **Manage app trust**.
+  See [scope and limits](DESIGN.md#apps-to-review).
 - **Reports:** save or share as Markdown or JSON from the ⋮ menu. **Hide personal details** (on by
   default) hides IP addresses, DNS and proxy servers, trusted computers and Wi-Fi names. JSON keeps
   a fixed order, so `diff` compares two scans.
 - **Scheduled scans** (Reports tab, off by default) run about daily or weekly and can notify you of
-  what got worse or got fixed. They add two permissions, notifications and starting after a reboot,
-  and keep only each check's last status. If Android holds scans back to save battery, the card
-  says so.
+  what got worse or got fixed, including additional apps flagged at the same severity. Comparisons
+  keep the last status, severity and private per-app tokens. If Android holds scans back to save
+  battery, the card says so.
 
 ## Build
 
-JDK 21 and the Android SDK (compileSdk 37).
+JDK 21 and Android SDK Platforms 37.0 and 37.1 (`platforms;android-37.0` and `platforms;android-37.1`).
 
 ```sh
 ./gradlew check          # unit tests, lint, and docs/CHECKS.md matching the code
@@ -106,8 +112,8 @@ variables, and builds an unsigned APK without them, as F-Droid expects.
 
 - [docs/CHECKS.md](CHECKS.md): every check and when it fails
 - [docs/DESIGN.md](DESIGN.md): how it works, and what Android allows
-- [CONTRIBUTING.md](https://github.com/capitan0n/droynis/blob/v1.4.0/CONTRIBUTING.md): report a wrong result, translate, add a check
-- [SECURITY.md](https://github.com/capitan0n/droynis/blob/v1.4.0/SECURITY.md): report a vulnerability privately
+- [CONTRIBUTING.md](https://github.com/capitan0n/droynis/blob/v1.6.1/CONTRIBUTING.md): report a wrong result, translate, add a check
+- [SECURITY.md](https://github.com/capitan0n/droynis/blob/v1.6.1/SECURITY.md): report a vulnerability privately
 - [Droynis 1.0.0 Play Protect warning and follow-up](https://github.com/capitan0n/droynis/issues/17)
 
 ## Credits and license

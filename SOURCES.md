@@ -1,21 +1,13 @@
 # Droynis website content sources
 
-General project information and screenshots come from **capitan0n/droynis**, release `v1.4.0`.
+The site follows [Droynis v1.6.1](https://github.com/capitan0n/droynis/releases/tag/v1.6.1), released December 24, 2026.
 
-- [README.md](https://github.com/capitan0n/droynis/blob/v1.4.0/README.md): purpose, read-only behavior, privacy, Android 8.0+, install sources, optional tiers, reports, scheduling, attribution and license.
-- [Release check catalog](https://github.com/capitan0n/droynis/blob/v1.4.0/docs/CHECKS.md) contains all 132 entries. The copy in `docs/CHECKS.md` points to the local tier guide. The website labels the three entries added since v1.3.0.
-- [docs/DESIGN.md](https://github.com/capitan0n/droynis/blob/v1.4.0/docs/DESIGN.md): access tiers, evidence, Unknown and N/A results, and report privacy. The bundled copy links to the tagged code.
-- [Release notes](https://github.com/capitan0n/droynis/releases/tag/v1.4.0) describe Apps to review, access status and scan history changes. The guide uses the corresponding labels from the app.
-- [art/droynis-icon.svg](https://github.com/capitan0n/droynis/blob/v1.4.0/art/droynis-icon.svg): original project icon, unchanged.
-- [Repository screenshots](https://github.com/capitan0n/droynis/tree/v1.4.0/fastlane/metadata/android/en-US/images/phoneScreenshots): original dashboard, check list and finding screenshots, unchanged. The screenshots show example device results and may predate the present catalog. Their numbers are not represented as the current catalog count or a live visitor audit.
-
-The website is a presentation of Droynis, not a browser-based audit. No device-scanning functionality is claimed. The terminal walkthrough (where present) illustrates the documented audit flow; it is not a CLI command or device scan.
-
-## Facts used
-
-The 1.4.0 catalog lists 132 entries, including one inactive check, in six categories. Assigned access tiers are Base 81, ADB 27, Shizuku 9 and Root 15.
-
-Droynis is a read-only audit, not an antivirus. It has no INTERNET permission, analytics or Google Play Services dependency. Reports can be exported as Markdown or JSON, and baselines and scheduled scans can be archived on the phone. Root remains off until enabled. Findings open Settings; the app does not change settings itself.
+- The [tagged README](https://github.com/capitan0n/droynis/blob/v1.6.1/README.md) documents Android 8.0+ support, installation, access tiers, app trust and scheduled scans.
+- The [generated catalog](https://github.com/capitan0n/droynis/blob/v1.6.1/docs/CHECKS.md) supplies the IDs, titles, tiers, severities and conditions for 142 entries across six categories. The tier totals are 87 Base, 30 ADB, 10 Shizuku and 15 Root. SUSP-5007 is included as inactive.
+- The catalog badges identify additions in [1.4.0](https://github.com/capitan0n/droynis/releases/tag/v1.4.0), [1.5.0](https://github.com/capitan0n/droynis/releases/tag/v1.5.0) and [1.6.0](https://github.com/capitan0n/droynis/releases/tag/v1.6.0). Version 1.6.1 refines checks and keeps the 1.6.0 catalog count.
+- The [design notes](https://github.com/capitan0n/droynis/blob/v1.6.1/docs/DESIGN.md) describe inconclusive readings, trust exceptions, comparison data and report redaction. The bundled documents use local links where available.
+- The [release notes](https://github.com/capitan0n/droynis/releases/tag/v1.6.1) describe improvements to Wi-Fi, motion sensor and permission checks across Android devices, reduced scan overhead, stronger app trust verification, report privacy and the simplified dashboard. The install page links to this release’s APK and checksum.
+- The three [gallery images](https://github.com/capitan0n/droynis/tree/v1.6.1/fastlane/metadata/android/en-US/images/phoneScreenshots) and the [owl icon](https://github.com/capitan0n/droynis/blob/v1.6.1/art/droynis-icon.svg) come from the release tag. The gallery shows a sample scan captured with an earlier catalog.
 
 ## Rights and credits
 

@@ -1,4 +1,10 @@
-# Droynis 1.4.0 website update
+# Droynis 1.6.1 website update
+
+- Synced all 142 catalog entries, category and tier counts, and bundled documents to the release tag.
+- Updated the guide for scoped app trust, incomplete results, scheduled comparisons and JSON v2 exports.
+- Linked the signed APK and checksum, and refreshed the gallery with the images bundled in the release.
+
+## Droynis 1.4.0 website update
 
 - Synced the catalog to 132 entries across six categories and marked the three checks added in 1.4.0.
 - Updated the guide for Apps to review, access status and scan baselines.

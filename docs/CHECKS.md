@@ -3,21 +3,21 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-132 checks. Each one's full explanation and fix are in the app: tap the check.
+142 checks. Each one's full explanation and fix are in the app: tap the check.
 
-- A check passes only on a value it read; otherwise it is Unknown or N/A, never Passed.
+- A check passes only on a value it read. Unverified results are marked Unknown or Not available.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
 - Higher tiers need setup ([README](README-upstream.md#tiers)) and also run every check of the tiers before them.
 
 | Category | Base | ADB | Shizuku | Root | All |
 |---|---|---|---|---|---|
 | [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
-| [Access control](#access-control) | 18 | 2 | 2 | 3 | 25 |
-| [App security](#app-security) | 20 | 9 | 1 | 5 | 35 |
-| [Privacy](#privacy) | 5 | 3 | 1 | – | 9 |
+| [Access control](#access-control) | 19 | 2 | 2 | 3 | 26 |
+| [App security](#app-security) | 20 | 9 | 2 | 5 | 36 |
+| [Privacy](#privacy) | 10 | 5 | 1 | – | 16 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
-| [Network and radios](#network-and-radios) | 13 | 8 | 3 | 2 | 26 |
-| **All** | 81 | 27 | 9 | 15 | 132 |
+| [Network and radios](#network-and-radios) | 13 | 9 | 3 | 2 | 27 |
+| **All** | 87 | 30 | 10 | 15 | 142 |
 
 ## Device integrity
 
@@ -33,12 +33,12 @@
 | INTG-1031 | Not managed by an organization | Base | Info | a device or profile owner manages this user, or an organization owns the phone (information only; a warning when the owner came from outside an app store) |
 | INTG-1040 | Bootloader lock | Base | Critical | the bootloader is unlocked or verified boot isn't passing (hardware key attestation, boot properties as a fallback) |
 | INTG-1041 | OEM unlocking | Base | Notice | the OEM unlocking switch is on (not applicable once the bootloader is unlocked) |
-| INTG-1050 | Root access | Base | Critical | an su binary, a root manager (Magisk, KernelSU, APatch…) or Xposed/LSPosed is found, or Droynis itself was given a root shell |
+| INTG-1050 | Root access | Base | Critical | an su binary is found or Droynis was given a root shell |
 | INTG-1060 | Android build | Base | Warning | it's a userdebug or eng build, signed with the public test keys, or ro.debuggable=1 (critical when ro.adb.secure=0 lets adb in without authorization) |
 | INTG-1070 | WebView updates | Base | Warning | WebView hasn't been updated for more than 60 days, or its Chromium version is older than that |
 | INTG-1080 | Time since restart | Base | Notice | the phone hasn't restarted for more than 7 days |
 | INTG-1090 | Storage space | Base | Notice | more than 80% of the internal storage is in use |
-| INTG-1091 | Unencrypted SD card or USB drive | Base | Notice | an SD card or USB drive is mounted as portable storage, which Android doesn't encrypt |
+| INTG-1091 | Portable storage mounted | Base | Info | never (reports mounted portable storage and its unverified encryption state) |
 | INTG-1201 | SELinux mode | Shizuku | Critical | SELinux is permissive or disabled |
 | INTG-1202 | Spoofed boot properties | Shizuku | Warning | a boot property disagrees with the kernel command line or Android Keystore |
 | INTG-1301 | Root modules | Root | Info | an enabled root module is installed (information only) |
@@ -68,7 +68,8 @@
 | ACCS-2015 | Add users from the lock screen | Base | Notice | the lock-screen switch for adding users is on and the profile can add users |
 | ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
 | ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
-| ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (manual review of Google theft protection) |
+| ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (theft protection settings cannot currently be verified) |
+| ACCS-2022 | Parental supervision | Base | Info | Android reports active supervision or the Family Link profile owner is active (information only) |
 | ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |
 | ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
 | ACCS-2201 | SIM card PIN (Android 11+) | Shizuku | Notice | a SIM in use has its PIN turned off |
@@ -111,6 +112,7 @@
 | APPS-4112 | Apps allowed to show full-screen alerts (Android 14+) | ADB | Info | never (reports apps with full-screen alert access) |
 | APPS-4114 | Do Not Disturb access (Android 10+) | ADB | Info | never (lists direct Do Not Disturb grants for the current profile) |
 | APPS-4201 | Passkey and password providers (Android 14+) | Shizuku | Notice | a passkey or password provider from an app you installed is turned on (a warning when it came from outside an app store) |
+| APPS-4203 | Apps with companion-device associations (Android 15+) | Shizuku | Info | never (lists apps with companion-device associations in this profile) |
 | APPS-4301 | Apps with root access | Root | Warning | an app other than Droynis may get root |
 | APPS-4302 | Root access over ADB | Root | Warning | Magisk allows ADB to request root, or the ADB shell has an unexpired Magisk 31.1 grant |
 | APPS-4303 | Apps allowed to text premium numbers | Root | Warning | an app's Premium SMS access is set to Always allow |
@@ -121,14 +123,21 @@
 
 | ID | Check | Tier | Severity | Fails when |
 |---|---|---|---|---|
-| APPS-4005 | Notification access | Base | Notice | an app you installed can read all notifications (a warning when it came from outside an app store) |
-| APPS-4008 | Apps that can read your SMS or call log | Base | Notice | an app other than your SMS and phone apps, or one of those installed from outside an app store, can read SMS or the call log (a warning when it came from outside an app store) |
+| APPS-4005 | Notification access | Base | Notice | an app you installed has notification access (a warning when it came from outside an app store) |
+| APPS-4008 | Apps that can read your SMS or call log | Base | Notice | a user app can read SMS or the call log without a trusted default role (a warning when it came from outside an app store) |
 | APPS-4012 | Apps with location all the time (Android 10+) | Base | Notice | an app you installed may use location all the time (a warning when it came from outside an app store) |
 | APPS-4023 | Apps that request the Advertising ID | Base | Info | an app declares the Advertising ID permission (information only) |
-| APPS-4024 | Advertising ID settings | Base | Info | never (manual review of the Advertising ID in Settings) |
+| APPS-4024 | Advertising ID settings | Base | Info | never (Advertising ID state cannot currently be verified) |
+| APPS-4026 | Apps with photo library permissions | Base | Info | never (reports photo read grants and original-location permission) |
+| APPS-4027 | Apps requesting broad visibility of installed apps (Android 11+) | Base | Info | never (lists QUERY_ALL_PACKAGES and broad MAIN queries in user apps) |
+| APPS-4028 | Apps requesting high-rate motion sensor access (Android 12+) | Base | Info | never (lists requests for high sampling rates on motion and position sensors) |
+| APPS-4029 | Older apps with local network access (Android 17+) | Base | Info | never (lists user apps targeting API 36 or lower with Internet and local network grants) |
+| APPS-4030 | Link to Windows app and notification access | Base | Info | never (reports known Link to Windows packages and their notification access) |
 | APPS-4103 | Apps with access to all files (Android 11+) | ADB | Notice | a user app has all files access |
 | APPS-4107 | Apps that can manage your media (Android 12+) | ADB | Info | a user app may change or delete media without asking (information only) |
 | APPS-4113 | Camera and microphone privacy switches (Android 12+) | ADB | Info | never (reports the camera and microphone privacy switches) |
+| APPS-4115 | Apps with persistent folder access | ADB | Notice | a user app has a persisted writable directory-tree grant from another provider |
+| APPS-4116 | Apps registered for motion sensors | ADB | Info | never (lists current motion sensor registrations in this profile) |
 | APPS-4202 | Clipboard access alerts (Android 12+) | Shizuku | Notice | "Show clipboard access" is off, so apps read the clipboard silently |
 
 ## Suspicious apps
@@ -138,16 +147,16 @@
 | SUSP-5001 | Apps hiding from the app drawer | Base | Warning | an installed app turned its app drawer icon off, or shows a blank name or a transparent icon (critical when it came from outside an app store, or has accessibility, device admin or notification access) |
 | SUSP-5002 | Hidden apps set up to run in the background | Base | Warning | an app that hides from the app drawer, or one without an icon from outside an app store, declares it starts at boot, runs foreground services, draws over other apps, shows full-screen pop-ups or skips battery limits (critical when it hides and came from outside an app store) |
 | SUSP-5003 | Hidden apps showing screens | Base | Warning | an app that hides from the app drawer, or one without an icon from outside an app store, brought its own screen to the front in the last 7 days (critical when it hides and came from outside an app store) |
-| SUSP-5004 | Apps installed by another app | Base | Warning | an app was installed by another app you installed that isn't an app store or an installer tool |
-| SUSP-5005 | Apps with banking-trojan permissions | Base | Warning | an installed app declares an accessibility service and asks for SMS and to draw over other apps (critical when it came from outside an app store or its accessibility service is on) |
-| SUSP-5006 | Apps signed with a debug or test key | Base | Notice | a user app is signed with Android's debug key or a public test key (warning for a test key, or a debug key on an app that isn't debuggable) |
+| SUSP-5004 | Apps installed by another app | Base | Warning | an app was installed by another app you installed that isn't an app store or an installer tool (directly installed stores with a recognized signing certificate are listed but not counted) |
+| SUSP-5005 | Apps requesting accessibility, SMS and overlays | Base | Warning | an installed app declares an accessibility service and asks for SMS and to draw over other apps (critical when it came from outside an app store and has both enabled accessibility and an SMS grant) |
+| SUSP-5006 | Public test certificates and debug builds | Base | Notice | a user app matches a public AOSP test certificate (warning) or is debuggable and uses the standard Android Debug certificate name |
 | SUSP-5007 | Known stalkerware and monitoring apps (inactive) | Base | Info | never (inactive by design) |
 | SUSP-5008 | Apps using a built-in app's name | Base | Notice | an app from outside an app store shows the same name as an app that came with the phone (a warning when that app is a core one, such as Settings or Google Play services) |
 | SUSP-5009 | Apps posing as an app store | Base | Warning | a user app uses the package name of an app store whose signing keys Droynis knows, but none of them (critical when it has installed other apps) |
 | SUSP-5101 | Hidden apps running in the background (Android 10+) | ADB | Warning | an app that hides from the app drawer, or one without an icon from outside an app store, runs a service it started, or started a foreground service or drew over other apps in the last 7 days (critical when it hides and came from outside an app store) |
-| SUSP-5102 | Background camera, microphone and location use (Android 10+) | ADB | Notice | a user app used the camera, microphone or location from the background in the last 7 days (warning for camera or microphone) |
+| SUSP-5102 | Background camera, microphone and location use (Android 10+) | ADB | Notice | available AppOps records contain camera, microphone or location access by a user app in a background-classified UID state within the last 7 days (warning for camera or microphone) |
 | SUSP-5103 | Apps that can record the screen without asking (Android 10+) | ADB | Warning | a user app may record or cast the screen without asking |
-| SUSP-5104 | Background SMS, call log and contacts use (Android 10+) | ADB | Notice | a user app read SMS, the call log or contacts, or received SMS, from the background in the last 7 days (warning when it came from outside an app store) |
+| SUSP-5104 | Background SMS, call log and contacts use (Android 10+) | ADB | Notice | available AppOps records contain SMS, call log or contacts access or SMS receipt by a user app in a background-classified UID state within the last 7 days (warning when it came from outside an app store) |
 | SUSP-5105 | Active screen capture | ADB | Warning | Android's MediaProjection service reports an active screen capture or mirroring session |
 
 ## Network and radios
@@ -175,7 +184,8 @@
 | NETW-3106 | Call forwarding | ADB | Warning | a SIM in use forwards all calls to another number |
 | NETW-3107 | Hotspot 2.0 (Passpoint) | ADB | Notice | Hotspot 2.0 (Passpoint) is enabled |
 | NETW-3108 | Enterprise Wi-Fi server validation (Android 11+) | ADB | Warning | a saved enterprise Wi-Fi network is configured to skip server certificate validation |
-| NETW-3201 | Always-on VPN lockdown | Shizuku | Notice | an always-on VPN lets traffic out while it is down |
+| NETW-3109 | Paired Bluetooth wearables and LE connections | ADB | Info | never (reports observed Bluetooth pairings and available GATT connections) |
+| NETW-3201 | Always-on VPN lockdown | Shizuku | Notice | lockdown is off for an always-on VPN, or installed apps are exempt from lockdown |
 | NETW-3202 | Mobile network encryption (Android 14+) | Shizuku | Notice | the phone accepts mobile connections without encryption (Require encryption is off) |
 | NETW-3203 | Mobile network security alerts (Android 15+) | Shizuku | Notice | the phone doesn't warn about signs of a fake cell tower (Network notifications are off) |
 | NETW-3301 | Apps listening on the network | Root | Notice | a user app accepts connections from the network |
