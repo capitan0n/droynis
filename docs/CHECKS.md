@@ -70,7 +70,7 @@
 | ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
 | ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (theft protection settings cannot currently be verified) |
 | ACCS-2022 | Parental supervision | Base | Info | Android reports active supervision or the Family Link profile owner is active (information only) |
-| ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |
+| ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent reports granting trust or an active unlock is running |
 | ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
 | ACCS-2201 | SIM card PIN (Android 11+) | Shizuku | Notice | a SIM in use has its PIN turned off |
 | ACCS-2202 | Device controls on the lock screen (Android 13+) | Shizuku | Notice | device controls can be used without unlocking the phone |
@@ -93,7 +93,7 @@
 | APPS-4011 | Digital assistant app | Base | Notice | the digital assistant is an app you installed (a warning when it came from outside an app store) |
 | APPS-4013 | Apps that skip battery optimization | Base | Info | an app you installed may skip battery optimization (information only) |
 | APPS-4014 | Google Play services | Base | Info | Google Play services is built into the system, with privileged access (information only) |
-| APPS-4015 | App scanning (Play Protect) | Base | Warning | the install-time app verifier, Play Protect scanning, or the separate ADB verification switch is off |
+| APPS-4015 | App scanning (Play Protect) | Base | Warning | the verifier or the ADB verification switch is off, or verification consent was declined |
 | APPS-4016 | Apps with Shizuku access | Base | Notice | an app other than Droynis may use Shizuku (a warning when it came from outside an app store, or Shizuku runs as root) |
 | APPS-4017 | Profiles this scan doesn't cover | Base | Info | another profile shares this user, Droynis doesn't run in the phone's main user, or (ADB tier and up) the phone has another user or profile (information only) |
 | APPS-4018 | Apps that allow unencrypted connections | Base | Info | an app you installed has network access and declares that it may connect without encryption (information only) |

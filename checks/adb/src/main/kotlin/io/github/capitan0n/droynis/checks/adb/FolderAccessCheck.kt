@@ -29,7 +29,9 @@ class FolderAccessCheck(private val dumpsys: Dumpsys, private val packages: Pack
         val read = dumpsys.dump("activity", "permissions")
         if (read !is Reading.Value) return Outcome.unknown("Could not read Android's URI grants")
         val grants = parseGrants(read.value, user) ?: return Outcome.unknown("Unrecognized or incomplete URI grant output")
-        val total = Evidence("Apps with persistent folder grants", grants.size.toString(), read.source)
+        val records = read.value.lineSequence().count { it.trimStart().startsWith("UriPermission{") }
+        val total = Evidence("Apps with persistent folder grants", grants.size.toString(), read.source,
+            note = "URI permission records parsed across all users: $records")
         if (grants.isEmpty()) return Outcome.pass("No persistent folder grants found in this profile", listOf(total))
         val installed = packages.installedApps()
         if (installed !is Reading.Value) return Outcome.unknown("Could not identify apps holding folder grants")

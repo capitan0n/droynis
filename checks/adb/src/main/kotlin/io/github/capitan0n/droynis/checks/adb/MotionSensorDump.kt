@@ -16,6 +16,9 @@ internal object MotionSensorDump {
     private val eventOwner = Regex("""(.+) \| WakeLockRefCount \d+ \| uid (\d+) \| .+""")
     private val directOwner = Regex("""(.+) \| HAL channel handle -?\d+ \| uid (\d+) \| pid \d+""")
     private val eventSensor = Regex(""".+ ($HANDLE) \| (?:first flush pending: (?:true|false)|status: (active|inactive|disabled)) \| pending flush events \d+""")
+    // Android 17 adds one timing line immediately after a sensor registration.
+    private const val CLOCK = """[0-9]+:[0-9]{2}:[0-9]{2}"""
+    private val timing = Regex("""Session Start: $CLOCK \| Active Duration: $CLOCK \| Suspended Duration: $CLOCK""")
     private val directSensor = Regex(""".+ ($HANDLE) \| rate \d+""")
     private val activated = Regex("""Activated sensor count: (\d+)""")
     private val types = mapOf(
@@ -98,7 +101,13 @@ internal object MotionSensorDump {
     }
 
     private fun names(rows: List<String>, sensorLine: Regex, inventory: Map<UInt, Int>, activeOnly: Boolean = false): Set<String>? = buildSet {
+        var afterEvent = false
         for (line in rows) {
+            if (afterEvent && timing.matches(line)) {
+                afterEvent = false
+                continue
+            }
+            afterEvent = activeOnly
             val match = sensorLine.matchEntire(line) ?: return null
             val handle = match.groupValues[1].handle() ?: return null
             val type = inventory[handle] ?: return null

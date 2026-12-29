@@ -19,7 +19,7 @@ internal val SHORT_DUMPSYS_COMMANDS = mapOf(
 
 /** Fixed argument vectors accepted by both privileged shells. */
 internal val SHELL_DUMPSYS_COMMANDS = listOf(
-    "appops", "trust", "usb", "wifi", "print", "media_projection", "sensor_privacy",
+    "companiondevice", "appops", "trust", "usb", "wifi", "print", "media_projection", "sensor_privacy",
     "notification --zen", "tethering", "connectivity tethering", "activity permissions",
     "activity services", "telephony.registry", "user", "supervision",
 ).associateWith { it.split(' ') } + SHORT_DUMPSYS_COMMANDS
@@ -75,7 +75,7 @@ internal class RoutedDumpsys(
         // These single-check dumps can contain unrelated personal details.
         when (key) {
             "notification --zen", "usb", "supervision", "activity permissions",
-            "sensorservice", "bluetooth_manager" -> return read(service, *args)
+            "companiondevice", "sensorservice", "bluetooth_manager" -> return read(service, *args)
         }
         return commands.computeIfAbsent(key) { ScanCache() }.get { read(service, *args) }
     }

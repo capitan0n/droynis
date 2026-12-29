@@ -232,7 +232,13 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
 
     override fun oemUnlockSwitch(): Reading<String?> =
         call(Source("getprop sys.oem_unlock_allowed", Grant.SHIZUKU)) { shell, source ->
-            Reading.Value(shell.oemUnlockSwitch()?.takeIf(String::isNotBlank), source)
+            val api = Source("IOemLockService.isOemUnlockAllowedByUser()", Grant.SHIZUKU)
+            when (val value = shell.oemUnlockSwitch()) {
+                "0", "1" -> Reading.Value(value, source)
+                "user:0", "user:1" -> Reading.Value(value.substringAfter(':'), api)
+                "user:denied" -> Reading.Unavailable("Android denied access to the OEM unlocking switch", api)
+                else -> Reading.Unavailable("property empty and user switch unavailable", api)
+            }
         }
 
     override fun selinuxMode(): Reading<String> =

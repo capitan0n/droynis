@@ -45,6 +45,14 @@ class DoNotDisturbAccessCheck(
         if (dump !is Reading.Value) {
             return Outcome.unknown("Could not read Do Not Disturb access", listOf(dump.toEvidence("Do Not Disturb access")))
         }
+        // Some builds ignore --zen and return general notifications. Listener and assistant
+        // approvals are separate grants. Never use them to infer policy access.
+        if (dump.value.lineSequence().none { it.trim() == "Condition providers:" }) {
+            return Outcome.unknown(
+                "Android omitted the Do Not Disturb grant list. Review access in Settings.",
+                listOf(Evidence("Do Not Disturb access", null, dump.source, note = "condition provider section missing")),
+            )
+        }
         val granted = directGrants(dump.value, userId) ?: return Outcome.unknown(
             "Could not verify Do Not Disturb access on this device",
             listOf(Evidence("Do Not Disturb access", null, dump.source, note = "unrecognized or incomplete grant list")),
@@ -60,25 +68,36 @@ class DoNotDisturbAccessCheck(
     }
 
     private companion object {
+        val APPROVED_UIDS = Regex("""Approved uids for user [0-9]+: (?:none|\[[0-9, ]*])""")
         val APPROVAL = Regex("(?:(\\S+) )?\\(user: (\\d+) isPrimary: (true|false)(?: isUserChanged: (?:true|false))?\\)")
         val PACKAGE = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*")
         val ENABLED_PROVIDERS = Regex("All condition providers \\(\\d+\\) enabled for current profiles:")
 
         fun directGrants(text: String, userId: Int): Set<String>? {
             val lines = text.lineSequence().filter { it.isNotBlank() }.toList()
-            if (lines.firstOrNull()?.trim() != "Current Notification Manager state (filtered to zen):") return null
+            val header = lines.firstOrNull()?.trim()
+            if (header != "Current Notification Manager state (filtered to zen):" &&
+                header != "Current Notification Manager state:") return null
+            if (lines.any { "DUMP TIMEOUT" in it }) return null
             val start = lines.indices.singleOrNull { lines[it].trim() == "Condition providers:" } ?: return null
             if (lines.getOrNull(start + 1)?.trim() != "Allowed condition providers:") return null
 
             // Android marks direct policy grants as primary and grants inherited from services as secondary.
             val granted = linkedSetOf<String>()
+            var sawProfile = false
             for (raw in lines.subList(start + 2, lines.size)) {
                 val line = raw.trim()
-                if (line == "Has user set:" || ENABLED_PROVIDERS.matches(line)) return granted
+                if (line == "Has user set:" || ENABLED_PROVIDERS.matches(line)) {
+                    return granted.takeIf { sawProfile }
+                }
+                // Newer ManagedServices includes a UID summary after the approval rows.
+                if (APPROVED_UIDS.matches(line)) continue
                 val row = APPROVAL.matchEntire(line) ?: return null
                 val (names, user, primary) = row.destructured
                 val rowUser = user.toIntOrNull() ?: return null
-                if (rowUser != userId || primary == "false" || names.isEmpty()) continue
+                if (rowUser != userId || primary == "false") continue
+                sawProfile = true
+                if (names.isEmpty()) continue
                 val entries = names.split(':')
                 if (entries.any { !PACKAGE.matches(it) }) return null
                 granted.addAll(entries)

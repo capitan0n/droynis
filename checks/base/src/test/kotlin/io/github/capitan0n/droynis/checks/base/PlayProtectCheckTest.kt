@@ -27,20 +27,20 @@ class PlayProtectCheckTest {
 
         val off = check(value("0")).run(scanContext())
         assertEquals(Status.FAIL, off.status)
-        assertEquals("App scanning is off: apps install without a malware check", off.summary)
+        assertEquals("The Android package verifier switch is off", off.summary)
         assertEquals("0", off.evidence.first().value)
     }
 
     @Test
-    fun `Play Protect's own switch decides where the master switch is unset`() = runTest {
+    fun `consent alone cannot confirm scanning when the verifier switch is missing`() = runTest {
         // Most phones never write the master switch: both test phones read it as not set.
         val on = check(value(null), consent = value("1")).run(scanContext())
-        assertEquals(Status.PASS, on.status)
+        assertEquals(Status.UNKNOWN, on.status)
         assertEquals(listOf("(not set)", "1", "(not set)"), on.evidence.map { it.value })
 
         val off = check(value(null), consent = value("-1")).run(scanContext())
         assertEquals(Status.FAIL, off.status)
-        assertEquals("Play Protect's app scanning is turned off: apps install without a malware check", off.summary)
+        assertEquals("App verification consent was declined", off.summary)
 
         // Turned off in Play Protect while the master switch is on: still off.
         assertEquals(Status.FAIL, check(value("1"), consent = value("-1")).run(scanContext()).status)
@@ -49,7 +49,7 @@ class PlayProtectCheckTest {
         // Not asked yet, or hidden from apps: proves nothing.
         assertEquals(Status.UNKNOWN, check(value(null), consent = value("0")).run(scanContext()).status)
         assertEquals(Status.UNKNOWN, check(value(null), consent = unavailable("access denied")).run(scanContext()).status)
-        assertEquals(Status.PASS, check(unavailable("access denied"), consent = value("1")).run(scanContext()).status)
+        assertEquals(Status.UNKNOWN, check(unavailable("access denied"), consent = value("1")).run(scanContext()).status)
     }
 
     @Test

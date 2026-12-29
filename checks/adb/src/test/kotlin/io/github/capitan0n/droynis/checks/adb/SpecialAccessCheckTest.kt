@@ -113,7 +113,7 @@ class SpecialAccessCheckTest {
         ).run(context)
 
         assertEquals(Status.PASS, outcome.status)
-        assertEquals("No app can record the screen without asking", outcome.summary)
+        assertEquals("No explicit PROJECT_MEDIA allowance found in this profile", outcome.summary)
     }
 
     @Test

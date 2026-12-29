@@ -58,16 +58,51 @@ internal fun OpGrant.allowsSensitiveNotifications(targetUid: Int, pkg: String): 
     op == OP && mode == "allow" && (AppOpModes.uidOf(uid) ?: uid.toIntOrNull()) == targetUid &&
         (uidWide || packageName == pkg)
 
-/** Only package names leave the parser. Unknown formats cannot establish absence. */
-internal fun activeCompanionPackages(raw: String): Set<String>? {
-    val lines = raw.lineSequence().map(String::trim).filter(String::isNotEmpty).iterator()
-    if (!lines.hasNext() || !lines.next().matches(Regex("""Max ID: [0-9]+"""))) return null
-    if (!lines.hasNext() || lines.next() != "Association ID | Package Name | Mac Address") return null
+private val associationPrefix = Regex("""^Association\{mId=([0-9]+), mUserId=([0-9]+), mPackageName='([\w.]+)', """)
+private val associationFlags = Regex(""", mRevoked=(true|false), mPending=(true|false)(?=[,}])""")
+
+/** Read only the live section. Cached associations and removed records can occur later in dumpsys. */
+internal fun dumpedCompanionPackages(raw: String, userId: Int): Set<String>? {
+    if ("DUMP TIMEOUT" in raw) return null
+    val lines = raw.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    val start = lines.indexOf("Companion Device Associations:")
+    val end = lines.indexOf("Last Removed Association:")
+    if (start < 0 || end <= start) return null
+    val rows = lines.subList(start + 1, end)
+    if (rows == listOf("<empty>")) return emptySet()
+    return associationPackages(rows, userId)
+}
+
+/** The legacy table is already profile-scoped. Newer builds print full Association objects. */
+internal fun activeCompanionPackages(raw: String, userId: Int = 0): Set<String>? {
+    val lines = raw.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    if (lines.firstOrNull()?.matches(Regex("""Max ID: [0-9]+""")) != true) return null
+    if (lines.getOrNull(1) != "Association ID | Package Name | Mac Address") {
+        // Max ID is a high-water mark, not a row count. A header alone needs confirmation.
+        return associationPackages(lines.drop(1), userId)
+    }
     val packages = mutableSetOf<String>()
-    for (line in lines) {
+    for (line in lines.drop(2)) {
         val cells = line.split(" | ")
         if (cells.size != 3 || cells[0].toIntOrNull() == null || !cells[1].matches(Regex("""[\w.]+"""))) return null
         packages.add(cells[1])
+    }
+    return packages
+}
+
+private fun associationPackages(rows: List<String>, userId: Int): Set<String>? {
+    if (rows.isEmpty()) return null
+    val packages = mutableSetOf<String>()
+    val ids = mutableSetOf<Int>()
+    for (line in rows) {
+        if (!line.endsWith('}')) return null
+        val (id, user, pkg) = associationPrefix.find(line)?.destructured ?: return null
+        if (!ids.add(id.toIntOrNull() ?: return null)) return null
+        val flags = associationFlags.findAll(line).singleOrNull() ?: return null
+        val profile = user.toIntOrNull() ?: return null
+        if (profile == userId && flags.groupValues[1] == "false" && flags.groupValues[2] == "false") {
+            packages.add(pkg)
+        }
     }
     return packages
 }

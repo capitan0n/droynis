@@ -67,6 +67,7 @@ class DoNotDisturbAccessCheckTest {
     fun `unrecognized and incomplete lists are unknown without exposing dump data`() = runTest {
         for (output in listOf(
             HEADER + "org.example.watch (user: 10 isPrimary: true)",
+            HEADER + "other.user (user: 0 isPrimary: true)\nHas user set:",
             HEADER + "unexpected content\nHas user set:",
             HEADER.replace("(filtered to zen)", "(unfiltered)") + "Has user set:",
         )) {
@@ -81,6 +82,19 @@ class DoNotDisturbAccessCheckTest {
         assertEquals(Status.UNKNOWN, check(Reading.Unavailable("permission denied", source)).run(context).status)
         val check = check(Reading.Value(HEADER + "Has user set:", source))
         assertEquals(Status.UNKNOWN, check.run(context.copy(appUid = null)).status)
+    }
+
+    @Test
+    fun `general notification output must include an actual policy section`() = runTest {
+        val general = "Current Notification Manager state:\nNotification listeners:\n" +
+            "Allowed notification listeners:\nprivate.listener/.Service (user: 10 isPrimary: true)\nHas user set:\n"
+        val missing = check(Reading.Value(general, source)).run(context)
+        assertEquals(Status.UNKNOWN, missing.status)
+        assertTrue("private.listener" !in missing.toString())
+        val complete = general + HEADER.substringAfter('\n') + "example.clock (user: 10 isPrimary: true)\n" +
+            "Approved uids for user 10: [1012345]\nHas user set:\n"
+        val result = check(Reading.Value(complete, source)).run(context)
+        assertEquals(listOf("example.clock"), result.evidence.mapNotNull { it.packageName })
     }
 
     private companion object {

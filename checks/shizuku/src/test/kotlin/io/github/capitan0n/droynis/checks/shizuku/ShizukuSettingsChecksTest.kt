@@ -145,7 +145,7 @@ class ShizukuSettingsChecksTest {
         for (none in listOf(value(null), value(""), value(" : "))) {
             val outcome = providers(none).outcome()
             assertEquals(Status.PASS, outcome.status)
-            assertEquals("No passkey or password provider is turned on", outcome.summary)
+            assertEquals("No providers listed in Android’s credential settings", outcome.summary)
         }
 
         val own = providers(value("$gms/com.google.android.gms.auth.api.credentials.credman.service.PasswordAndPasskeyService")).outcome()
@@ -196,6 +196,7 @@ class ShizukuSettingsChecksTest {
     @Test
     fun `an unreadable provider list is never a pass`() = runTest {
         assertEquals(Status.UNKNOWN, providers(denied).outcome().status)
+        assertEquals(Status.UNKNOWN, providers(value(""), primary = denied).outcome().status)
         // The preferred list only names the first choice: the enabled list still decides.
         assertEquals(Status.FAIL, providers(value("$keepass/.S"), primary = denied).outcome().status)
     }
