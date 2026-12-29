@@ -109,16 +109,16 @@ class BiometricAndPlayServicesTest {
         PlayServicesCheck(FakePackageDetails(mapOf(PlayServicesCheck.GMS to details))).run(scanContext())
 
     @Test
-    fun `Google Play services in the system image fails as information only`() = runTest {
+    fun `Google Play services in the system image is informational`() = runTest {
         val outcome = playServices(value(gms()))
 
-        assertEquals(Status.FAIL, outcome.status)
+        assertEquals(Status.PASS, outcome.status)
         assertEquals("Google Play services is built into the system, with privileged access", outcome.summary)
         assertEquals(Severity.INFO, PlayServicesCheck(FakePackageDetails()).spec.severity)
         val evidence = outcome.evidence.associateBy { it.label }
         assertEquals("Google's key", evidence.getValue("Signing certificate (SHA-1)").note)
         assertEquals(PlayServicesCheck.GMS, evidence.getValue("Package").packageName)
-        assertEquals(Status.FAIL, playServices(value(gms(signers = setOf(GOOGLE_SECONDARY)))).status)
+        assertEquals(Status.PASS, playServices(value(gms(signers = setOf(GOOGLE_SECONDARY)))).status)
     }
 
     @Test

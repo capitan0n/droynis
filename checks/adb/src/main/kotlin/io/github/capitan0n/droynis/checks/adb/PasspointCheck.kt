@@ -25,7 +25,8 @@ class PasspointCheck(
         id = "NETW-3107",
         category = Category.NETWORK,
         title = "Hotspot 2.0 (Passpoint)",
-        severity = Severity.NOTICE,
+        severity = Severity.INFO,
+        informationalOnly = true,
         explanation = "Passpoint lets your phone automatically join participating Wi-Fi networks using trusted " +
             "provider profiles. Keeping it enabled allows automatic connections through those profiles. " +
             "Review the switch and any saved providers if you do not use this feature.",
@@ -41,7 +42,7 @@ class PasspointCheck(
         ),
         requires = setOf(Grant.DUMP),
         timeout = 20.seconds,
-        failsWhen = "Hotspot 2.0 (Passpoint) is enabled",
+        failsWhen = "never (reports the Hotspot 2.0 switch)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -92,7 +93,7 @@ class PasspointCheck(
         }
         return when (enabled) {
             null -> Outcome.unknown("The Hotspot 2.0 switch could not be read", evidence)
-            true -> Outcome.fail("Hotspot 2.0 is on", evidence)
+            true -> Outcome.pass("Hotspot 2.0 is on", evidence)
             false -> Outcome.pass("Hotspot 2.0 is off", evidence)
         }
     }

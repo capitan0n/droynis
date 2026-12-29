@@ -64,7 +64,7 @@ class AccessControlChecksTest {
             FakeUsb(),
         ).run(scanContext(sdk = sdk)).status
 
-        assertEquals(Status.FAIL, status("1"))
+        assertEquals(Status.PASS, status("1"))
         assertEquals(Status.PASS, status("0"))
         assertEquals(Status.PASS, status(null)) // never toggled
         assertEquals(Status.UNKNOWN, status("yes"))
@@ -75,7 +75,7 @@ class AccessControlChecksTest {
 
         // Android 17 may redact the key to "0" for apps; "1" and unset are still real.
         assertEquals(Status.UNKNOWN, status("0", sdk = 37))
-        assertEquals(Status.FAIL, status("1", sdk = 37))
+        assertEquals(Status.PASS, status("1", sdk = 37))
         assertEquals(Status.PASS, status(null, sdk = 37))
         val shell = Reading.Value<String?>("0", Source("settings get global development_settings_enabled", Grant.SHIZUKU))
         assertEquals(
@@ -104,7 +104,7 @@ class AccessControlChecksTest {
         ).run(scanContext(sdk = sdk))
 
         assertEquals("Developer options are on: wireless debugging is on", outcome(wifiAdb = value("1")).summary)
-        assertEquals(Status.FAIL, outcome(wifiAdb = value("1")).status)
+        assertEquals(Status.PASS, outcome(wifiAdb = value("1")).status)
         // A redacting platform answers "0", so a "1" is real.
         assertEquals("Developer options are on: USB debugging is on", outcome(adb = "1").summary)
         assertEquals(

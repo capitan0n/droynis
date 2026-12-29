@@ -22,7 +22,8 @@ class DeveloperOptionsCheck(private val settings: SystemSettings, private val us
         id = "ACCS-2010",
         category = Category.ACCESS_CONTROL,
         title = "Developer options",
-        severity = Severity.NOTICE,
+        severity = Severity.INFO,
+        informationalOnly = true,
         explanation = "Developer options unlock debugging features such as USB and wireless debugging, " +
             "mock locations and OEM unlocking. They are not meant for everyday use, and keeping them " +
             "hidden lowers the chance of a risky switch being left on.",
@@ -31,7 +32,7 @@ class DeveloperOptionsCheck(private val settings: SystemSettings, private val us
                 "screen. Permissions granted to Droynis with adb stay granted.",
             settingsActions = listOf(SettingsActions.DEVELOPER_OPTIONS),
         ),
-        failsWhen = "developer options are on",
+        failsWhen = "never (reports the Developer options state)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -39,7 +40,7 @@ class DeveloperOptionsCheck(private val settings: SystemSettings, private val us
         val evidence = listOf(enabled.settingEvidence(DEVELOPMENT_SETTINGS_ENABLED))
         return enabled.evaluate("Developer options state", evidence) { raw ->
             when (switchState(raw)) {
-                SwitchState.ON -> Outcome.fail("Developer options are enabled", evidence)
+                SwitchState.ON -> Outcome.pass("Developer options are enabled", evidence)
                 SwitchState.OFF ->
                     if (enabled.mayBeRedacted(context)) {
                         redacted(evidence, context)
@@ -71,7 +72,7 @@ class DeveloperOptionsCheck(private val settings: SystemSettings, private val us
             usbState.provesAdbOn() -> "a connected computer is using adb"
             else -> return Outcome.unknown(REDACTED_SUMMARY, evidence)
         }
-        return Outcome.fail("Developer options are on: $proof", evidence)
+        return Outcome.pass("Developer options are on: $proof", evidence)
     }
 
     companion object {

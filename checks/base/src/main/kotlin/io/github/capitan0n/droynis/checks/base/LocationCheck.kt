@@ -17,7 +17,8 @@ class LocationCheck(private val radios: RadioProbe) : Check {
         id = "NETW-3008",
         category = Category.NETWORK,
         title = "Location",
-        severity = Severity.NOTICE,
+        severity = Severity.INFO,
+        informationalOnly = true,
         explanation = "With Location on, every app you allowed can see where you are, and the phone's " +
             "location services may keep collecting Wi-Fi and cell data in the background. Turning it off " +
             "when you don't need it is the simplest way to stop being tracked.",
@@ -26,14 +27,14 @@ class LocationCheck(private val radios: RadioProbe) : Check {
                 "App location permissions, keep \"Allow all the time\" only for apps that really need it.",
             settingsActions = listOf(SettingsActions.LOCATION),
         ),
-        failsWhen = "Location is on",
+        failsWhen = "never (reports the Location switch)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
         val location = radios.locationEnabled()
         val evidence = listOf(location.toEvidence("Location") { if (it) "on" else "off" })
         return location.evaluate("Location", evidence) { on ->
-            if (on) Outcome.fail("Location is on", evidence) else Outcome.pass("Location is off", evidence)
+            if (on) Outcome.pass("Location is on", evidence) else Outcome.pass("Location is off", evidence)
         }
     }
 }

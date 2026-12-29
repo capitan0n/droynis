@@ -133,7 +133,8 @@ class BluetoothCheck(private val settings: SystemSettings) : Check {
         id = "NETW-3004",
         category = Category.NETWORK,
         title = "Bluetooth",
-        severity = Severity.NOTICE,
+        severity = Severity.INFO,
+        informationalOnly = true,
         explanation = "A radio that is on can be attacked: Bluetooth flaws such as BlueBorne and BLUFFS " +
             "let nearby attackers reach a phone without pairing. Leaving it on also makes the device " +
             "easier to notice and track nearby.",
@@ -141,7 +142,7 @@ class BluetoothCheck(private val settings: SystemSettings) : Check {
             text = "Turn Bluetooth off when you are not using headphones, a watch or a car.",
             settingsActions = listOf(SettingsActions.BLUETOOTH),
         ),
-        failsWhen = "Bluetooth is on",
+        failsWhen = "never (reports the Bluetooth state)",
     )
 
     override suspend fun run(context: ScanContext): Outcome =
@@ -152,6 +153,7 @@ class BluetoothCheck(private val settings: SystemSettings) : Check {
             offSummary = "Bluetooth is off",
             // 2 also means on while in airplane mode.
             onValues = setOf("1", "2"),
+            informationalOnly = spec.informationalOnly,
         )
 
     companion object {
@@ -166,12 +168,13 @@ private fun Reading<String?>.failWhenSwitchIsOn(
     onSummary: String,
     offSummary: String,
     onValues: Set<String> = setOf("1"),
+    informationalOnly: Boolean = false,
     whenUnset: (List<Evidence>) -> Outcome = { Outcome.unknown("$key is not set", it) },
 ): Outcome {
     val evidence = listOf(settingEvidence(key))
     return evaluate(subject, evidence) { raw ->
         when (switchState(raw, on = onValues)) {
-            SwitchState.ON -> Outcome.fail(onSummary, evidence)
+            SwitchState.ON -> if (informationalOnly) Outcome.pass(onSummary, evidence) else Outcome.fail(onSummary, evidence)
             SwitchState.OFF -> Outcome.pass(offSummary, evidence)
             SwitchState.UNSET -> whenUnset(evidence)
             SwitchState.UNEXPECTED -> Outcome.unknown("Unexpected value \"$raw\" for $key", evidence)

@@ -60,9 +60,12 @@ class TrustedAppsTest {
         val battery = BatteryOptimizationCheck(FakeBattery(value(setOf(watch))), FakePackages(value(listOf(app(watch))), labels))
         val notifications = notificationAccess("$watch/.L", listOf(app(watch)))
 
-        assertEquals(Status.FAIL, battery.outcomeTrusting(tasker).status)
+        val untrustedBattery = battery.outcomeTrusting(tasker)
+        assertEquals(Status.PASS, untrustedBattery.status)
+        assertEquals(Trust.COUNTED, untrustedBattery.evidence.single { it.packageName == watch }.trust)
         val trustedBattery = battery.outcomeTrusting(watch)
         assertEquals(Status.PASS, trustedBattery.status)
+        assertEquals(Trust.TRUSTED, trustedBattery.evidence.single { it.packageName == watch }.trust)
         assertEquals("Only apps you trust skip battery optimization: Gadgetbridge", trustedBattery.summary)
         assertEquals(Status.PASS, notifications.outcomeTrusting(watch).status)
     }

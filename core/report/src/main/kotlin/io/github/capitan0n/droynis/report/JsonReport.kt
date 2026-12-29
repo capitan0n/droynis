@@ -2,6 +2,7 @@ package io.github.capitan0n.droynis.report
 
 import io.github.capitan0n.droynis.core.Finding
 import io.github.capitan0n.droynis.core.ScanContext
+import io.github.capitan0n.droynis.core.Severity
 import io.github.capitan0n.droynis.core.Status
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -40,12 +41,13 @@ object JsonReport {
         val startedAt = if (hidePersonal) started.withZoneSameInstant(ZoneOffset.UTC) else started
         // Muted checks are in no verdict's count, so they get their own: the counts add up to the findings.
         // Manual reviews count as UNKNOWN in JSON. The finding flag identifies a manual step.
-        // INFO failures retain ATTENTION in schema 2; severity distinguishes them.
+        // Schema 2 uses PASSED for informational observations and ATTENTION for INFO failures.
         val verdicts = counts.entries.filter { it.key !in setOf(Verdict.MANUAL_REVIEW, Verdict.INFORMATIONAL) }
             .associateTo(linkedMapOf<String, Any?>()) { (verdict, count) ->
                 verdict.name to when (verdict) {
                     Verdict.UNKNOWN -> count + index.manualReview
-                    Verdict.ATTENTION -> count + counts.getValue(Verdict.INFORMATIONAL)
+                    Verdict.PASSED -> index.passed
+                    Verdict.ATTENTION -> count + index.failed.getOrDefault(Severity.INFO, 0)
                     else -> count
                 }
             }
@@ -87,6 +89,7 @@ object JsonReport {
                     put("status", if (manualReview) Status.UNKNOWN.name else finding.status.name)
                     put("verdict", when {
                         manualReview -> Verdict.UNKNOWN.name
+                        finding.status == Status.PASS -> Verdict.PASSED.name
                         finding.verdict == Verdict.INFORMATIONAL -> Verdict.ATTENTION.name
                         else -> finding.verdict.name
                     })
