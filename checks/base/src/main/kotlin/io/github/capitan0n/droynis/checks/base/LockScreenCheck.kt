@@ -3,6 +3,7 @@ package io.github.capitan0n.droynis.checks.base
 import io.github.capitan0n.droynis.core.Category
 import io.github.capitan0n.droynis.core.Check
 import io.github.capitan0n.droynis.core.CheckSpec
+import io.github.capitan0n.droynis.core.Evidence
 import io.github.capitan0n.droynis.core.Outcome
 import io.github.capitan0n.droynis.core.Remediation
 import io.github.capitan0n.droynis.core.ScanContext
@@ -11,7 +12,10 @@ import io.github.capitan0n.droynis.core.Severity
 import io.github.capitan0n.droynis.core.evaluate
 import io.github.capitan0n.droynis.core.toEvidence
 
-class LockScreenCheck(private val keyguard: Keyguard) : Check {
+class LockScreenCheck(
+    private val keyguard: Keyguard,
+    private val safety: SafetyCenterProbe? = null,
+) : Check {
 
     override val spec = CheckSpec(
         id = "ACCS-2001",
@@ -37,7 +41,13 @@ class LockScreenCheck(private val keyguard: Keyguard) : Check {
         )
         return secure.evaluate("Lock screen state", evidence) { isSecure ->
             if (isSecure) {
-                Outcome.pass("A PIN, pattern or password is set", evidence)
+                val center = safety.availableCenter(context)
+                val type = center?.value?.lockType
+                if (center != null && type != null) {
+                    Outcome.pass("Screen lock type is $type", evidence + Evidence("Screen lock type", type, center.source))
+                } else {
+                    Outcome.pass("A PIN, pattern or password is set", evidence)
+                }
             } else {
                 Outcome.fail("No PIN, pattern or password is set", evidence)
             }

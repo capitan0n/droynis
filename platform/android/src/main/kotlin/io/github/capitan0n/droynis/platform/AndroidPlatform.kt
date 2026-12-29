@@ -38,6 +38,8 @@ import io.github.capitan0n.droynis.checks.base.PackageInventory
 import io.github.capitan0n.droynis.checks.base.PermissionProbe
 import io.github.capitan0n.droynis.checks.base.ProfileProbe
 import io.github.capitan0n.droynis.checks.base.RadioProbe
+import io.github.capitan0n.droynis.checks.base.SafetyCenterDump
+import io.github.capitan0n.droynis.checks.base.SafetyCenterSnapshot
 import io.github.capitan0n.droynis.checks.base.ShizukuServerProbe
 import io.github.capitan0n.droynis.checks.base.StorageProbe
 import io.github.capitan0n.droynis.checks.base.StrongBoxProbe
@@ -115,6 +117,20 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
     override val shizukuServer: ShizukuServerProbe = AndroidShizukuServer(shizuku)
     private val routedDumpsys = RoutedDumpsys(grants, shells)
     override val dumpsys: Dumpsys = routedDumpsys
+    private val safetyCache = ScanCache<SafetyCenterSnapshot>()
+    override fun safetyCenter(): Reading<SafetyCenterSnapshot> = safetyCache.get {
+        val source = Source("dumpsys safety_center")
+        probe(source) {
+            val dump = routedDumpsys.dump("safety_center")
+            try {
+                SafetyCenterDump.parse(dump, Process.myUid())
+            } catch (e: LinkageError) {
+                // A failed reader says nothing about the device's support for Safety Center.
+                Reading.Unavailable("Safety Center reader failed to load (${e.javaClass.simpleName})", dump.source)
+            }
+        }
+    }
+
     override fun androidSupervisionDump(): Reading<String> = routedDumpsys.dump("supervision")
     override val samsungWifiSettings = settings.takeIf { Build.MANUFACTURER.equals("samsung", ignoreCase = true) }
     override fun supportsPasspoint() = app.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WIFI_PASSPOINT)
@@ -223,6 +239,7 @@ class AndroidPlatform(context: Context) : BaseProbes, AdbProbes, ShizukuProbes, 
         androidPermissions.clearCache()
         devicePolicy.clearCache()
         companionCache.clear()
+        safetyCache.clear()
         root.close()
     }
 

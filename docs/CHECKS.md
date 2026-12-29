@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-142 checks. Each one's full explanation and fix are in the app: tap the check.
+144 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read. Unverified results are marked Unknown or Not available.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -11,13 +11,13 @@
 
 | Category | Base | ADB | Shizuku | Root | All |
 |---|---|---|---|---|---|
-| [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
+| [Device integrity](#device-integrity) | 16 | 1 | 2 | 5 | 24 |
 | [Access control](#access-control) | 19 | 2 | 2 | 3 | 26 |
 | [App security](#app-security) | 20 | 9 | 2 | 5 | 36 |
-| [Privacy](#privacy) | 10 | 5 | 1 | – | 16 |
+| [Privacy](#privacy) | 10 | 6 | 1 | – | 17 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 9 | 3 | 2 | 27 |
-| **All** | 87 | 30 | 10 | 15 | 142 |
+| **All** | 87 | 32 | 10 | 15 | 144 |
 
 ## Device integrity
 
@@ -39,6 +39,7 @@
 | INTG-1080 | Time since restart | Base | Info | never (reports time since restart) |
 | INTG-1090 | Storage space | Base | Notice | more than 80% of the internal storage is in use |
 | INTG-1091 | Portable storage mounted | Base | Info | never (reports mounted portable storage and its unverified encryption state) |
+| INTG-1101 | Android Safety Center (Android 13+) | ADB | Info | never (reports Safety Center availability) |
 | INTG-1201 | SELinux mode | Shizuku | Critical | SELinux is permissive or disabled |
 | INTG-1202 | Spoofed boot properties | Shizuku | Warning | a boot property disagrees with the kernel command line or Android Keystore |
 | INTG-1301 | Root modules | Root | Info | an enabled root module is installed (information only) |
@@ -138,6 +139,7 @@
 | APPS-4113 | Camera and microphone privacy switches (Android 12+) | ADB | Info | never (reports the camera and microphone privacy switches) |
 | APPS-4115 | Apps with persistent folder access | ADB | Notice | a user app has a persisted writable directory-tree grant from another provider |
 | APPS-4116 | Apps registered for motion sensors | ADB | Info | never (lists current motion sensor registrations in this profile) |
+| APPS-4117 | Unknown tracker alerts (Android 13+) | ADB | Info | never (reports tracker alerts and the switch when available) |
 | APPS-4202 | Clipboard access alerts (Android 12+) | Shizuku | Notice | "Show clipboard access" is off, so apps read the clipboard silently |
 
 ## Suspicious apps

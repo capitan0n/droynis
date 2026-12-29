@@ -35,7 +35,7 @@ class PlayProtectCheckTest {
     fun `consent alone cannot confirm scanning when the verifier switch is missing`() = runTest {
         // Most phones never write the master switch: both test phones read it as not set.
         val on = check(value(null), consent = value("1")).run(scanContext())
-        assertEquals(Status.UNKNOWN, on.status)
+        assertEquals(Status.MANUAL_REVIEW, on.status)
         assertEquals(listOf("(not set)", "1", "(not set)"), on.evidence.map { it.value })
 
         val off = check(value(null), consent = value("-1")).run(scanContext())
@@ -49,7 +49,7 @@ class PlayProtectCheckTest {
         // Not asked yet, or hidden from apps: proves nothing.
         assertEquals(Status.UNKNOWN, check(value(null), consent = value("0")).run(scanContext()).status)
         assertEquals(Status.UNKNOWN, check(value(null), consent = unavailable("access denied")).run(scanContext()).status)
-        assertEquals(Status.UNKNOWN, check(unavailable("access denied"), consent = value("1")).run(scanContext()).status)
+        assertEquals(Status.MANUAL_REVIEW, check(unavailable("access denied"), consent = value("1")).run(scanContext()).status)
     }
 
     @Test

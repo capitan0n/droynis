@@ -647,7 +647,7 @@ data class RemovableVolume(
 }
 
 /** Everything the base-tier checks read. Implemented by :platform-android. */
-interface BaseProbes {
+interface BaseProbes : SafetyCenterProbe {
     /** A broad MAIN or launcher intent in the base APK's queries element. */
     fun hasBroadAppQuery(packageName: String): Reading<Boolean>
 

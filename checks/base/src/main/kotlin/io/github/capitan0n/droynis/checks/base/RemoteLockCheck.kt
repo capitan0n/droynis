@@ -17,7 +17,11 @@ import io.github.capitan0n.droynis.core.toEvidence
  * so a PASS needs a known find-my-device service registered as a device admin with both policies.
  * A generic device admin or device owner may have local lock and wipe powers without remote access.
  */
-class RemoteLockCheck(private val policy: DevicePolicy, private val packages: PackageInventory) : Check {
+class RemoteLockCheck(
+    private val policy: DevicePolicy,
+    private val packages: PackageInventory,
+    private val safety: SafetyCenterProbe? = null,
+) : Check {
 
     override val spec = CheckSpec(
         id = "ACCS-2020",
@@ -30,8 +34,8 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
             "phone, and for known recovery services. A regular device admin's lock and erase permissions " +
             "do not establish that you can reach it remotely.",
         remediation = Remediation(
-            text = "Turn on your phone's find-my-device service: with Google services, Settings › Google › " +
-                "All services › Find Hub, and Theft protection next to it; on Samsung, Find My Mobile. " +
+            text = "In Settings › Google › All services, check Find Hub. Separately, open Theft protection › " +
+                "Remote Lock to check phone number setup. On Samsung, also check Find My Mobile. " +
                 "Without Google services, the open-source FMD app (on F-Droid) can locate, lock and erase " +
                 "the phone. Once you have seen it turned on, you can mute this check.",
             settingsActions = listOf(SettingsActions.SECURITY),
@@ -69,6 +73,11 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
                 )
             }
         }
+        val center = if (recovery.any { it.app.packageName == PLAY_SERVICES } ||
+            (apps as? Reading.Value)?.value?.any { it.packageName == PLAY_SERVICES && it.isEnabled } == true
+        ) safety.availableCenter(context) else null
+        val warning = center?.value?.findHubWarning
+        if (center != null && warning != null) evidence += Evidence("Find Hub", warning, center.source)
         if (recovery.isNotEmpty()) {
             return Outcome.pass("${recovery.map { it.app.label }.joinNames()} can lock and erase this phone", evidence)
         }
@@ -93,11 +102,13 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
         val services = if (microG) enabled - PLAY_SERVICES else enabled
         services.forEach { (pkg, name) -> evidence += Evidence("Find-my-device service", "$name ($pkg)", apps.source, packageName = pkg) }
         if (services.isNotEmpty()) {
-            return Outcome.unknown(
-                "${services.values.toList().joinNames()} can lock and erase a lost phone, but Android doesn't " +
-                    "tell apps whether it is turned on",
-                evidence,
-            )
+            val summary = if (PLAY_SERVICES in services) {
+                val status = warning ?: "Google Play services is installed"
+                "$status. Check Find Hub and Remote Lock setup separately."
+            } else {
+                "Check whether ${services.values.toList().joinNames()} is set up for remote recovery."
+            }
+            return Outcome.manualReview(summary, evidence)
         }
         if (unclear.isNotEmpty()) {
             return Outcome.unknown(
@@ -128,7 +139,7 @@ class RemoteLockCheck(private val policy: DevicePolicy, private val packages: Pa
 
         /**
          * Find-my-device services that may lock and erase a lost phone without showing up as a
-         * device admin, so whether they are on stays UNKNOWN. A service missing here counts as absent.
+         * device admin, so activation needs manual review. A service missing here counts as absent.
          */
         val KNOWN_SERVICES = linkedMapOf(
             PLAY_SERVICES to "Find Hub (Google Play services)",

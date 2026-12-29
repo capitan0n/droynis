@@ -30,13 +30,13 @@ class PrivacySettingsChecksTest {
     }
 
     @Test
-    fun `advertising ID settings stay unknown without inferring ID state`() = runTest {
+    fun `advertising ID settings need manual review when the provider is enabled`() = runTest {
         val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
         val probes = FakeProbes(packages = FakePackages(value(listOf(play))))
         val check = baseChecks(probes).single { it.spec.id == "APPS-4024" }
         val result = check.outcome()
-        assertEquals(Status.UNKNOWN, result.status)
-        assertEquals("Advertising ID state could not be verified", result.summary)
+        assertEquals(Status.MANUAL_REVIEW, result.status)
+        assertEquals("Check the Advertising ID setting in Privacy › Ads", result.summary)
         assertEquals("Google Play services package", result.evidence.single().label)
         assertEquals("enabled in this profile", result.evidence.single().value)
         assertEquals(listOf(SettingsActions.PRIVACY), check.spec.remediation.settingsActions)

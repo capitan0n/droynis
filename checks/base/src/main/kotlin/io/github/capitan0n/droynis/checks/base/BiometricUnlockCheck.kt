@@ -19,13 +19,17 @@ import io.github.capitan0n.droynis.core.toEvidence
  * Apps may only ask whether some biometric of at least a class is enrolled, never which one, and
  * never see Class 1. So:
  * - a weak biometric enrolled with no strong one is a FAIL;
- * - a strong one is a PASS only on a phone with one kind of sensor, where it is the only one;
+ * - a strong one passes if it is the only sensor type or Safety Center confirms a single enrollment type;
  * - nothing enrolled is a PASS only without face or iris hardware, which could be Class 1.
  *
  * Face unlock some makers build outside Android's biometric framework is invisible to every app,
  * and the explanation says so.
  */
-class BiometricUnlockCheck(private val keyguard: Keyguard, private val biometrics: BiometricProbe) : Check {
+class BiometricUnlockCheck(
+    private val keyguard: Keyguard,
+    private val biometrics: BiometricProbe,
+    private val safety: SafetyCenterProbe? = null,
+) : Check {
 
     override val spec = CheckSpec(
         id = "ACCS-2009",
@@ -58,19 +62,27 @@ class BiometricUnlockCheck(private val keyguard: Keyguard, private val biometric
                 evidence,
             )
         }
-        return state.evaluate("Biometric enrollment", evidence) {
-            val result = judge(it, evidence)
+        val center = safety.availableCenter(context)
+        val details = if (center == null) evidence else evidence + buildList {
+            fun addEnrollment(label: String, enrolled: Boolean?) {
+                if (enrolled != null) add(Evidence(label, if (enrolled) "enrolled" else "not enrolled", center.source))
+            }
+            addEnrollment("Fingerprint", center.value.fingerprintEnrolled)
+            addEnrollment("Face", center.value.faceEnrolled)
+        }
+        return state.evaluate("Biometric enrollment", details) {
+            val result = judge(it, details, center?.value)
             if (it.mayHaveUnreportedFaceUnlock && BiometricModality.FACE !in it.hardware &&
                 result.status in setOf(Status.PASS, Status.UNSUPPORTED)
             ) {
-                Outcome.unknown("Android does not report the phone's camera-based face unlock; review Face recognition in Settings", evidence)
+                Outcome.unknown("Android does not report the phone's camera-based face unlock; review Face recognition in Settings", details)
             } else {
                 result
             }
         }
     }
 
-    private fun judge(state: BiometricState, evidence: List<Evidence>): Outcome {
+    private fun judge(state: BiometricState, evidence: List<Evidence>, center: SafetyCenterSnapshot?): Outcome {
         val faceOrIris = state.hardware - BiometricModality.FINGERPRINT
         val faceOrIrisLabel = faceOrIris.joinToString(" or ") { it.label }
         return when (state.weak) {
@@ -80,6 +92,14 @@ class BiometricUnlockCheck(private val keyguard: Keyguard, private val biometric
                 BiometricAvailability.ENROLLED ->
                     if (state.hardware.size == 1) {
                         Outcome.pass("The ${state.hardware.single().label} unlock set up is strong (Class 3)", evidence)
+                    } else if (center != null && !state.mayHaveUnreportedFaceUnlock &&
+                        state.hardware == setOf(BiometricModality.FINGERPRINT, BiometricModality.FACE) &&
+                        center.fingerprintEnrolled != null && center.faceEnrolled != null &&
+                        center.fingerprintEnrolled != center.faceEnrolled
+                    ) {
+                        val enrolled = if (center.fingerprintEnrolled == true) "Fingerprint" else "Face"
+                        val other = if (center.fingerprintEnrolled == true) "face" else "fingerprint"
+                        Outcome.pass("$enrolled unlock is strong (Class 3). Safety Center shows no $other enrolled.", evidence)
                     } else {
                         Outcome.unknown(
                             "Strong biometric enrolled (Class 3). Additional weaker unlock methods could not be verified.",

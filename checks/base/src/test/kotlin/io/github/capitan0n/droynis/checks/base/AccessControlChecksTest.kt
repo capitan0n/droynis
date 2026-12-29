@@ -277,16 +277,16 @@ class AccessControlChecksTest {
     }
 
     @Test
-    fun `remote lock is unknown when a service may do it unseen`() = runTest {
+    fun `remote lock needs manual review when a service may do it unseen`() = runTest {
         fun app(pkg: String, enabled: Boolean = true) =
             InstalledApp(pkg, isSystem = true, isDebuggable = false, installer = null, targetSdk = 37, isEnabled = enabled)
         fun check(apps: Reading<List<InstalledApp>>, admins: List<AdminApp> = emptyList()) =
             RemoteLockCheck(FakePolicy(admins = value(admins)), FakePackages(apps))
 
         val google = check(value(listOf(app("com.google.android.gms")))).outcome()
-        assertEquals(Status.UNKNOWN, google.status)
+        assertEquals(Status.MANUAL_REVIEW, google.status)
         assertEquals(
-            "Find Hub (Google Play services) can lock and erase a lost phone, but Android doesn't tell apps whether it is turned on",
+            "Google Play services is installed. Check Find Hub and Remote Lock setup separately.",
             google.summary,
         )
         assertEquals(Status.FAIL, check(value(listOf(app("com.google.android.gms", enabled = false)))).status())
@@ -311,6 +311,6 @@ class AccessControlChecksTest {
         assertEquals("microG, which has no find-my-device service", evidence.note)
         assertTrue(microG.evidence.none { it.label == "Find-my-device service" })
 
-        assertEquals(Status.UNKNOWN, check("Google Play services").status())
+        assertEquals(Status.MANUAL_REVIEW, check("Google Play services").status())
     }
 }
