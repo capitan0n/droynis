@@ -41,22 +41,33 @@ class DoNotDisturbAccessCheck(
     override suspend fun run(context: ScanContext): Outcome {
         val userId = context.appUid?.div(100_000)
             ?: return Outcome.unknown("Could not identify the scanned profile")
-        val dump = dumpsys.dump("notification", "--zen")
+        // Android 17 can move Zen policy out of NotificationManager. Prefer the smaller
+        // service there, but keep the older path for builds that still expose policy there.
+        val attempts = mutableListOf<Evidence>()
+        if (context.sdkInt >= 37) {
+            readGrants(dumpsys.dump("contextual_mode"), userId, true, attempts)?.let { return it }
+        }
+        readGrants(dumpsys.dump("notification", "--zen"), userId, false, attempts)?.let { return it }
+        return Outcome.unknown("Could not verify Do Not Disturb access. Review access in Settings.", attempts)
+    }
+
+    private fun readGrants(
+        dump: Reading<String>,
+        userId: Int,
+        contextual: Boolean,
+        attempts: MutableList<Evidence>,
+    ): Outcome? {
         if (dump !is Reading.Value) {
-            return Outcome.unknown("Could not read Do Not Disturb access", listOf(dump.toEvidence("Do Not Disturb access")))
+            attempts.add(dump.toEvidence("Do Not Disturb access"))
+            return null
         }
-        // Some builds ignore --zen and return general notifications. Listener and assistant
-        // approvals are separate grants. Never use them to infer policy access.
-        if (dump.value.lineSequence().none { it.trim() == "Condition providers:" }) {
-            return Outcome.unknown(
-                "Android omitted the Do Not Disturb grant list. Review access in Settings.",
-                listOf(Evidence("Do Not Disturb access", null, dump.source, note = "condition provider section missing")),
-            )
+        val granted = directGrants(dump.value, userId, contextual)
+        if (granted == null) {
+            val reason = if (dump.value.lineSequence().none { it.trim() == "Condition providers:" })
+                "condition provider section missing" else "unrecognized or incomplete profile grant list"
+            attempts.add(Evidence("Do Not Disturb access", null, dump.source, note = reason))
+            return null
         }
-        val granted = directGrants(dump.value, userId) ?: return Outcome.unknown(
-            "Could not verify Do Not Disturb access on this device",
-            listOf(Evidence("Do Not Disturb access", null, dump.source, note = "unrecognized or incomplete grant list")),
-        )
         val evidence = listOf(Evidence("Apps with direct grants", granted.size.toString(), dump.source)) +
             granted.sorted().map { packageName ->
                 val label = packages.label(packageName)
@@ -73,10 +84,12 @@ class DoNotDisturbAccessCheck(
         val PACKAGE = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*")
         val ENABLED_PROVIDERS = Regex("All condition providers \\(\\d+\\) enabled for current profiles:")
 
-        fun directGrants(text: String, userId: Int): Set<String>? {
+        fun directGrants(text: String, userId: Int, contextual: Boolean): Set<String>? {
             val lines = text.lineSequence().filter { it.isNotBlank() }.toList()
             val header = lines.firstOrNull()?.trim()
-            if (header != "Current Notification Manager state (filtered to zen):" &&
+            // The contextual service has no notification banner. In both formats require
+            // the complete condition-provider block, including a primary row for this user.
+            if (!contextual && header != "Current Notification Manager state (filtered to zen):" &&
                 header != "Current Notification Manager state:") return null
             if (lines.any { "DUMP TIMEOUT" in it }) return null
             val start = lines.indices.singleOrNull { lines[it].trim() == "Condition providers:" } ?: return null

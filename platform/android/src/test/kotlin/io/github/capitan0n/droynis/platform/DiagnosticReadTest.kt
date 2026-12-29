@@ -38,6 +38,8 @@ class DiagnosticReadTest {
     @Test
     fun privilegedDumpsUseOnlyFixedCommandsAndArguments() {
         assertEquals(listOf("activity", "permissions"), SHELL_DUMPSYS_COMMANDS["activity permissions"])
+        assertEquals(listOf("-t", "3", "contextual_mode"), SHELL_DUMPSYS_COMMANDS["contextual_mode"])
+        assertNull(SHELL_DUMPSYS_COMMANDS["contextual_mode --user 10"])
         assertEquals(listOf("-t", "1", "sensorservice"), SHELL_DUMPSYS_COMMANDS["sensorservice"])
         assertNull(SHELL_DUMPSYS_COMMANDS["activity permissions --user 10"])
     }

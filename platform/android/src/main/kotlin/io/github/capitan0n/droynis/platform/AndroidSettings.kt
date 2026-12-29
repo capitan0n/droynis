@@ -6,6 +6,7 @@ import android.provider.Settings
 import io.github.capitan0n.droynis.checks.base.REDACTED_SETTINGS
 import io.github.capitan0n.droynis.checks.base.SETTINGS_REDACTION_SDK
 import io.github.capitan0n.droynis.checks.base.SystemSettings
+import io.github.capitan0n.droynis.checks.base.TheftProtectionCheck
 import io.github.capitan0n.droynis.checks.shizuku.AlwaysOnVpnCheck
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
@@ -43,6 +44,9 @@ internal class ShellBackedSettings(
     override fun secure(key: String) = when (key) {
         AlwaysOnVpnCheck.ALWAYS_ON_VPN_LOCKDOWN_ALLOWLIST -> shells.active()?.readSetting("secure", key)
             ?: Reading.Unavailable("needs Shizuku or root", Source("Settings.Secure \"$key\""))
+        // The Settings provider can hide these per-profile keys from ordinary apps.
+        TheftProtectionCheck.SUPPORTED, TheftProtectionCheck.ENABLED ->
+            shells.active()?.readSetting("secure", key) ?: local.secure(key)
         else -> read("secure", key, local.secure(key))
     }
 

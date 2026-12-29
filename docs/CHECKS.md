@@ -68,7 +68,7 @@
 | ACCS-2015 | Add users from the lock screen | Base | Notice | the lock-screen switch for adding users is on and the profile can add users |
 | ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
 | ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
-| ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (theft protection settings cannot currently be verified) |
+| ACCS-2021 | Theft Detection Lock (Android 10+) | Base | Info | a supported device explicitly reports Theft Detection Lock off |
 | ACCS-2022 | Parental supervision | Base | Info | Android reports active supervision or the Family Link profile owner is active (information only) |
 | ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent reports granting trust or an active unlock is running |
 | ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
