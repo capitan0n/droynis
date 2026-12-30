@@ -1,0 +1,6 @@
+- Added Android Safety Center security checks.
+- Added new device hardening checks.
+- Improved storage layout detection.
+- Improved privacy and special permission checks.
+- Improved ADB and Shizuku diagnostics.
+- Improved security assessment accuracy and reliability.
