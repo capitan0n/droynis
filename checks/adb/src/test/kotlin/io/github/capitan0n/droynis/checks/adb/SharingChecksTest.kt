@@ -49,8 +49,8 @@ class SharingChecksTest {
             val samsung = singleSecureSetting("wifi_hotspot20_enable", Reading.Value(setting, switchSource))
             val result = PasspointCheck(unavailable, samsung) { true }.run(legacy)
 
-            assertEquals(if (state == "on") Status.FAIL else Status.PASS, result.status)
-            assertEquals(Severity.NOTICE, PasspointCheck(unavailable, samsung) { true }.spec.severity)
+            assertEquals(Status.PASS, result.status)
+            assertEquals(Severity.INFO, PasspointCheck(unavailable, samsung) { true }.spec.severity)
             assertEquals("Hotspot 2.0 is $state", result.summary)
             assertEquals(switchSource, result.evidence.first().source)
             assertNull(result.evidence.single { it.label == "Saved provider profiles" }.value)

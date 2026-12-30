@@ -12,6 +12,7 @@ import io.github.capitan0n.droynis.core.ScanContext
 import io.github.capitan0n.droynis.core.SettingsActions
 import io.github.capitan0n.droynis.core.Severity
 import io.github.capitan0n.droynis.core.evaluate
+import io.github.capitan0n.droynis.core.toEvidence
 import kotlin.time.Duration.Companion.milliseconds
 
 class BluetoothDevicesCheck(
@@ -44,8 +45,14 @@ class BluetoothDevicesCheck(
         val api = if (snapshot?.gattPeers == null) connectedGattPeers() else null
         val peers = snapshot?.gattPeers ?: (api as? Reading.Value)?.value
         if (snapshot == null && peers == null) {
-            return read.evaluate("Bluetooth accessories", emptyList()) {
-                Outcome.unknown("Could not verify Bluetooth pairings or live connections")
+            val reasons = buildList {
+                add(if (read is Reading.Value) Evidence("Bluetooth diagnostics", null, read.source,
+                    note = if ("DUMP TIMEOUT" in read.value) "dump timed out" else "unrecognized or incomplete Bluetooth inventory")
+                else read.toEvidence("Bluetooth diagnostics"))
+                api?.let { add(it.toEvidence("Current GATT peers")) }
+            }
+            return read.evaluate("Bluetooth accessories", reasons) {
+                Outcome.unknown("Could not verify Bluetooth pairings or live connections", reasons)
             }
         }
         val paired = snapshot?.paired
@@ -56,6 +63,13 @@ class BluetoothDevicesCheck(
                 val classified = paired.takeIf { it.isEmpty() || it.any { device -> device.deviceClass != null } }
                 add(Evidence("Paired devices reporting Wearable class", classified?.count { it.wearable }?.toString(),
                     read.source, note = "Only counts devices with a reported Bluetooth Wearable class"))
+            }
+            if (paired == null && snapshot?.radioOff != true) {
+                add(Evidence("Paired Bluetooth devices", null, read.source, note = "pairing inventory unavailable or incomplete"))
+            }
+            snapshot?.links?.let {
+                add(Evidence("Current BR/EDR links", it.classic.toString(), read.source))
+                add(Evidence("Current LE links", it.le.toString(), read.source, note = "Link transport only. GATT peers are counted separately."))
             }
             snapshot?.profileState?.let { add(Evidence("Bluetooth profile connection state", it, read.source)) }
             val peerNote = when {
@@ -69,6 +83,7 @@ class BluetoothDevicesCheck(
             snapshot?.radioOff == true -> "Bluetooth is off"
             paired != null -> "Paired Bluetooth devices: ${paired.size}"
             peers != null -> "Current GATT peers reported: $peers"
+            snapshot?.links != null -> "Current Bluetooth links: ${snapshot.links.classic + snapshot.links.le}"
             else -> "Bluetooth profile connection state: ${snapshot?.profileState}"
         }
         return Outcome.pass(summary, evidence)
@@ -81,14 +96,19 @@ internal object BluetoothDevicesDump {
         val wearable: Boolean get() = deviceClass?.and(0x1f00) == 0x0700
     }
 
+    data class Links(val classic: Int, val le: Int)
     data class Snapshot(
         val paired: List<PairedDevice>?,
         val gattPeers: Int?,
         val radioOff: Boolean,
         val profileState: String?,
+        val links: Links? = null,
     )
     private const val ADDRESS = """(?:[0-9A-Fa-fXx*]{2}:){5}[0-9A-Fa-fXx*]{2}"""
-    private val bond = Regex("""$ADDRESS(?:\s*=>\s*$ADDRESS)?\s+\[\s*(LE|DUAL|BR/EDR|\?{4})\s*](?:\[\s*0x([0-9a-fA-F]{1,6})\s*])?(?:\s+.*)?""")
+    private const val ENDPOINT = """$ADDRESS(?:\([A-Za-z ]+\))?"""
+    private val bond = Regex("""$ENDPOINT(?:\s*=>\s*$ENDPOINT)?\s+\[\s*(LE|DUAL|BR/EDR|\?{4})\s*](?:\s*\[\s*0x([0-9a-fA-F]{1,6})\s*])?(?:\s+.*)?""")
+    private val link = Regex("""$ENDPOINT transport: (BR/EDR|LE)""")
+    private val details = Regex("""\[(?:BR/EDR UUIDs|LE UUIDs|Packages)\s*]:.*""")
     private val connections = Regex("""Connections:\s*(\d+)""")
     private val appId = Regex("""Application ID\s*:\s*\d+""")
     private val appUuid = Regex("""UUID\s*:\s*[a-fA-F0-9-]+""")
@@ -97,13 +117,23 @@ internal object BluetoothDevicesDump {
     fun parse(text: String): Snapshot? {
         val lines = text.lineSequence().map(String::trim).toList()
         if (lines.any { "DUMP TIMEOUT" in it }) return null
-        val status = lines.indexOf("Bluetooth Status")
+        val status = lines.indexOfFirst { it == "Bluetooth Status" || it == "Bluetooth Status:" }
         if (status < 0) return null
-        val state = lines.drop(status + 1).takeWhile { it.isNotEmpty() }.firstOrNull { it.startsWith("state: ") }
-        val radioOff = state == "state: OFF" || state == "state: STATE_OFF"
-        val adapter = lines.indexOf("AdapterProperties")
+        val state = lines.drop(status + 1).takeWhile { it.isNotEmpty() }
+            .firstOrNull { it.startsWith("state:", ignoreCase = true) }?.substringAfter(':')?.trim()
+        val radioOff = state == "OFF" || state == "STATE_OFF"
+        val adapter = lines.indexOfFirst { it == "AdapterProperties" || it == "BluetoothAdapterProperties" }
         val adapterLines = if (adapter < 0) emptyList() else lines.drop(adapter + 1).takeWhile { it.isNotEmpty() }
-        val paired = if (lines.size > adapter + adapterLines.size + 1) pairedDevices(adapterLines) else null
+        val remote = lines.indexOf("BluetoothRemoteDevices")
+        val paired = when {
+            remote >= 0 -> countedSection(lines, remote, "Bonded devices:", true)?.let(::parseBonds)
+            adapter >= 0 && lines.size > adapter + adapterLines.size + 1 -> {
+                val start = adapterLines.indexOf("Bonded devices:")
+                if (start < 0) null else parseBonds(adapterLines.drop(start + 1))
+            }
+            else -> null
+        }
+        val links = if (remote < 0) null else currentLinks(lines, remote)
         val connected = if (radioOff) 0 else gattPeers(lines)
         val profileState = adapterLines.firstNotNullOfOrNull {
             when (it) {
@@ -114,14 +144,35 @@ internal object BluetoothDevicesDump {
                 else -> null
             }
         }
-        if (!radioOff && paired == null && connected == null && profileState == null) return null
-        return Snapshot(paired, connected, radioOff, profileState)
+        if (!radioOff && paired == null && connected == null && profileState == null && links == null) return null
+        return Snapshot(paired, connected, radioOff, profileState, links)
     }
 
-    private fun pairedDevices(section: List<String>): List<PairedDevice>? {
-        val start = section.indexOf("Bonded devices:")
+    // Android 17 separates bonded, other and connected devices. Each inventory has a count.
+    // Stop before connection history; masked addresses cannot be used as unique identifiers.
+    private fun countedSection(lines: List<String>, remote: Int, label: String, allowDetails: Boolean = false): List<String>? {
+        val section = lines.drop(remote + 1).takeWhile { it != "Connection Events:" }
+        val start = section.indexOfFirst { it.startsWith(label) }
         if (start < 0) return null
-        return section.drop(start + 1).map { line ->
+        val count = section[start].removePrefix(label).trim().toIntOrNull() ?: return null
+        val rows = mutableListOf<String>()
+        for (line in section.drop(start + 1)) {
+            if (line.isEmpty() || line.startsWith("Other devices:") || line.startsWith("Connected devices:")) break
+            if (allowDetails && rows.isNotEmpty() && details.matches(line)) continue
+            rows.add(line)
+        }
+        return rows.takeIf { it.size == count }
+    }
+
+    private fun currentLinks(lines: List<String>, remote: Int): Links? {
+        val rows = countedSection(lines, remote, "Connected devices:") ?: return null
+        val transports = rows.map { link.matchEntire(it)?.groupValues?.get(1) ?: return null }
+        val le = transports.count { it == "LE" }
+        return Links(transports.size - le, le)
+    }
+
+    private fun parseBonds(rows: List<String>): List<PairedDevice>? {
+        return rows.map { line ->
             val row = bond.matchEntire(line) ?: return null
             val type = row.groupValues[1]
             PairedDevice(type == "LE" || type == "DUAL", row.groupValues[2].toIntOrNull(16))
@@ -129,8 +180,8 @@ internal object BluetoothDevicesDump {
     }
 
     private fun gattPeers(lines: List<String>): Int? {
-        val start = lines.indexOf("GATT Client Map")
-        val end = lines.indexOf("GATT Server Map")
+        val start = lines.indexOfFirst { it.removeSuffix(":") == "GATT Client Map" }
+        val end = lines.indexOfFirst { it.removeSuffix(":") == "GATT Server Map" }
         if (start < 0 || end <= start) return null
         val section = lines.subList(start + 1, end)
         var found = false

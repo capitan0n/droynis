@@ -13,13 +13,15 @@ import kotlin.concurrent.thread
 
 /** Fixed read-only dumps with short service-side deadlines, shared by every privilege route. */
 internal val SHORT_DUMPSYS_COMMANDS = mapOf(
+    "safety_center" to listOf("-t", "2", "safety_center"),
+    "contextual_mode" to listOf("-t", "3", "contextual_mode"),
     "sensorservice" to listOf("-t", "1", "sensorservice"),
     "bluetooth_manager" to listOf("-t", "2", "bluetooth_manager"),
 )
 
 /** Fixed argument vectors accepted by both privileged shells. */
 internal val SHELL_DUMPSYS_COMMANDS = listOf(
-    "appops", "trust", "usb", "wifi", "print", "media_projection", "sensor_privacy",
+    "companiondevice", "appops", "trust", "usb", "wifi", "print", "media_projection", "sensor_privacy",
     "notification --zen", "tethering", "connectivity tethering", "activity permissions",
     "activity services", "telephony.registry", "user", "supervision",
 ).associateWith { it.split(' ') } + SHORT_DUMPSYS_COMMANDS
@@ -72,10 +74,10 @@ internal class RoutedDumpsys(
 
     override fun dump(service: String, vararg args: String): Reading<String> {
         val key = (listOf(service) + args).joinToString(" ")
-        // These single-check dumps can contain unrelated personal details.
+        // Do not retain raw dumps containing unrelated personal details.
         when (key) {
-            "notification --zen", "usb", "supervision", "activity permissions",
-            "sensorservice", "bluetooth_manager" -> return read(service, *args)
+            "safety_center", "contextual_mode", "notification --zen", "usb", "supervision", "activity permissions",
+            "companiondevice", "sensorservice", "bluetooth_manager" -> return read(service, *args)
         }
         return commands.computeIfAbsent(key) { ScanCache() }.get { read(service, *args) }
     }

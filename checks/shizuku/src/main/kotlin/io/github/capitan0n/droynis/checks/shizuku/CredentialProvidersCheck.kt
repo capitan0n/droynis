@@ -72,7 +72,10 @@ class CredentialProvidersCheck(
             val preferred = packagesOf((primary as? Reading.Value)?.value)
             val all = (packagesOf(enabledValue) + preferred).distinct()
             if (all.isEmpty()) {
-                return@evaluate Outcome.pass("No passkey or password provider is turned on", raw)
+                if (primary !is Reading.Value) {
+                    return@evaluate Outcome.unknown("The preferred provider could not be checked", raw)
+                }
+                return@evaluate Outcome.pass("No providers listed in Android’s credential settings", raw)
             }
             val inventory = (packages.installedApps() as? Reading.Value)?.value?.associateBy { it.packageName }
             val providers = all.map { provider(it, inventory, preferred = it in preferred) }

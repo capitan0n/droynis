@@ -647,7 +647,7 @@ data class RemovableVolume(
 }
 
 /** Everything the base-tier checks read. Implemented by :platform-android. */
-interface BaseProbes {
+interface BaseProbes : SafetyCenterProbe {
     /** A broad MAIN or launcher intent in the base APK's queries element. */
     fun hasBroadAppQuery(packageName: String): Reading<Boolean>
 
@@ -680,6 +680,10 @@ interface BaseProbes {
     val inputMethods: InputMethodProbe
     val autofill: AutofillProbe
     val properties: SystemProperties
+    /** Only the fixed hardening keys may also be read by a connected shell. */
+    val hardeningProperties: SystemProperties get() = properties
+    /** Optional read on an already authorized root scan. */
+    fun rootStorageLayout(): Reading<StorageLayout>? = null
     val files: FileProbe
     val attestation: AttestationProbe
     val strongBox: StrongBoxProbe

@@ -18,7 +18,8 @@ class RestartCheck(private val uptime: UptimeProbe) : Check {
         id = "INTG-1080",
         category = Category.DEVICE_INTEGRITY,
         title = "Time since restart",
-        severity = Severity.NOTICE,
+        severity = Severity.INFO,
+        informationalOnly = true,
         explanation = "After a restart, Android keeps the keys to your files out of memory until you first " +
             "unlock the phone: the state phone-cracking tools find hardest. From then on the keys stay in " +
             "memory, even while the screen is locked, until the next restart. A restart also removes spyware " +
@@ -29,7 +30,7 @@ class RestartCheck(private val uptime: UptimeProbe) : Check {
                 "Once a week is enough. GrapheneOS can also restart by itself after the phone stays locked " +
                 "for a while (Auto reboot).",
         ),
-        failsWhen = "the phone hasn't restarted for more than 7 days",
+        failsWhen = "never (reports time since restart)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -38,7 +39,7 @@ class RestartCheck(private val uptime: UptimeProbe) : Check {
         return reading.evaluate("The time since the last restart", evidence) { up ->
             when {
                 up.isNegative() -> Outcome.unknown("The time since the last restart is not plausible ($up)", evidence)
-                up > LIMIT -> Outcome.fail("The phone hasn't restarted for ${roughly(up)}", evidence)
+                up > LIMIT -> Outcome.pass("The phone hasn't restarted for ${roughly(up)}", evidence)
                 else -> Outcome.pass("The phone restarted ${roughly(up)} ago", evidence)
             }
         }

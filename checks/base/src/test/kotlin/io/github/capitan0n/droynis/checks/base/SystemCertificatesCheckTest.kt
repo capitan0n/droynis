@@ -61,6 +61,7 @@ class SystemCertificatesCheckTest {
         assertEquals(Status.PASS, outcome.status)
         assertEquals("No sign of a CA certificate added to the system store", outcome.summary)
         assertEquals("2", outcome.evidence.first().value)
+        assertEquals("0", outcome.evidence.single { it.label == "Mounts over system CA directories" }.value)
     }
 
     @Test

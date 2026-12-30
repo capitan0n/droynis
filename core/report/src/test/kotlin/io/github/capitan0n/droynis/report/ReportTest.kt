@@ -32,6 +32,24 @@ class ReportTest {
     }
 
     @Test
+    fun `informational observations have no weight and stay neutral in schema 2`() {
+        val ordinary = finding(Status.PASS, Severity.INFO)
+        val observation = ordinary.copy(spec = ordinary.spec.copy(informationalOnly = true))
+        val findings = listOf(observation, finding(Status.FAIL, Severity.INFO, id = "TEST-0002"))
+        val index = HardeningIndex.of(findings)
+
+        assertEquals(Verdict.PASSED, ordinary.verdict)
+        assertEquals(Verdict.INFORMATIONAL, observation.verdict)
+        assertEquals(Verdict.UNKNOWN, observation.copy(status = Status.UNKNOWN).verdict)
+        assertEquals(Verdict.NOT_AVAILABLE, observation.copy(status = Status.UNSUPPORTED).verdict)
+        assertEquals(null, index.score)
+        val json = JsonReport.render(context, findings, index, emptyList(), "test")
+        assertTrue("\"PASSED\": 1" in json)
+        assertTrue("\"ATTENTION\": 1" in json)
+        assertTrue("\"verdict\": \"PASSED\"" in json)
+    }
+
+    @Test
     fun `verdict counts include every verdict`() {
         val counts = listOf(finding(Status.PASS), finding(Status.PASS), finding(Status.UNKNOWN)).countByVerdict()
 

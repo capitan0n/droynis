@@ -104,15 +104,15 @@ class NetworkChecksTest {
     fun `bluetooth`() = runTest {
         fun check(raw: String?) = BluetoothCheck(FakeSettings(global = mapOf("bluetooth_on" to value(raw))))
 
-        assertEquals(Status.FAIL, check("1").status())
-        assertEquals(Status.FAIL, check("2").status()) // on while in airplane mode
+        assertEquals(Status.PASS, check("1").status())
+        assertEquals(Status.PASS, check("2").status()) // on while in airplane mode
         assertEquals(Status.PASS, check("0").status())
         assertEquals(Status.UNKNOWN, check(null).status())
     }
 
     @Test
     fun `location`() = runTest {
-        assertEquals(Status.FAIL, LocationCheck(FakeRadios(location = value(true))).status())
+        assertEquals(Status.PASS, LocationCheck(FakeRadios(location = value(true))).status())
         assertEquals(Status.PASS, LocationCheck(FakeRadios(location = value(false))).status())
         assertEquals(Status.UNKNOWN, LocationCheck(FakeRadios(location = unavailable("no service"))).status())
     }

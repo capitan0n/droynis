@@ -29,6 +29,7 @@ class PlayServicesCheck(private val packages: PackageDetailsProbe) : Check {
         category = Category.APPS,
         title = "Google Play services",
         severity = Severity.INFO,
+        informationalOnly = true,
         explanation = "Google Play services is the layer behind Google sign-in, push notifications, location " +
             "services and the advertising ID, and it shares device data with Google. Built into the system, " +
             "as on most phones, it holds privileged access that no ordinary app can have and that you can't " +
@@ -41,7 +42,7 @@ class PlayServicesCheck(private val packages: PackageDetailsProbe) : Check {
                 "or a microG-based system such as /e/OS or LineageOS for microG, runs without it in the system.",
             settingsActions = listOf(SettingsActions.PRIVACY),
         ),
-        failsWhen = "Google Play services is built into the system, with privileged access (information only)",
+        failsWhen = "never (reports Google Play services status and privileges)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -96,7 +97,7 @@ class PlayServicesCheck(private val packages: PackageDetailsProbe) : Check {
             details.activities == null ->
                 Outcome.unknown("Couldn't rule out microG: the package's activities couldn't be read", evidence)
             details.inSystemImage ->
-                Outcome.fail("Google Play services is built into the system, with privileged access", evidence)
+                Outcome.pass("Google Play services is built into the system, with privileged access", evidence)
             else -> Outcome.pass("Google Play services runs as an ordinary app, without system privileges", evidence)
         }
     }

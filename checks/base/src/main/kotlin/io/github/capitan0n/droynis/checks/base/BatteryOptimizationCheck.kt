@@ -29,6 +29,7 @@ class BatteryOptimizationCheck(
         category = Category.APPS,
         title = "Apps that skip battery optimization",
         severity = Severity.INFO,
+        informationalOnly = true,
         explanation = "An app set to \"Unrestricted\" battery use (\"Not optimized\" on older Android) is exempt " +
             "from Doze and App Standby, so it can wake the phone and keep running in the background at any " +
             "time. Messengers, sync and automation apps use this to work on time; stalkerware and " +
@@ -40,7 +41,7 @@ class BatteryOptimizationCheck(
             settingsActions = listOf(SettingsActions.BATTERY_OPTIMIZATION, SettingsActions.APPS),
         ),
         timeout = 15.seconds,
-        failsWhen = "an app you installed may skip battery optimization (information only)",
+        failsWhen = "never (lists user apps that skip battery optimization)",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -72,7 +73,7 @@ class BatteryOptimizationCheck(
         if (holders.isEmpty()) return Outcome.pass(NONE, evidence)
 
         // Information only: a sideloaded app is named, but never raises the severity.
-        return Outcome.fail(
+        return Outcome.pass(
             "${count(holders.size, "app")} may run in the background without limits: " +
                 holders.map { it.app.label }.joinNames() + sideloadedSuffix(holders),
             evidence,

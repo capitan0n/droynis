@@ -230,9 +230,20 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
             Reading.Value(shell.wifiList(), source)
         }
 
+    override fun hardeningProperties(): Reading<String> =
+        call(Source("getprop (hardening properties)", Grant.SHIZUKU)) { shell, source ->
+            Reading.Value(shell.hardeningProperties(), source)
+        }
+
     override fun oemUnlockSwitch(): Reading<String?> =
         call(Source("getprop sys.oem_unlock_allowed", Grant.SHIZUKU)) { shell, source ->
-            Reading.Value(shell.oemUnlockSwitch()?.takeIf(String::isNotBlank), source)
+            val api = Source("IOemLockService.isOemUnlockAllowedByUser()", Grant.SHIZUKU)
+            when (val value = shell.oemUnlockSwitch()) {
+                "0", "1" -> Reading.Value(value, source)
+                "user:0", "user:1" -> Reading.Value(value.substringAfter(':'), api)
+                "user:denied" -> Reading.Unavailable("Android denied access to the OEM unlocking switch", api)
+                else -> Reading.Unavailable("property empty and user switch unavailable", api)
+            }
         }
 
     override fun selinuxMode(): Reading<String> =
@@ -292,7 +303,7 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
         const val MANAGER_PACKAGE = "moe.shizuku.privileged.api"
 
         /** Bump when [ShellService] changes, so Shizuku replaces a shell left from an older Droynis. */
-        private const val SERVICE_VERSION = 10
+        private const val SERVICE_VERSION = 11
 
         private const val REQUEST_CODE = 0x0D50
         private const val CONNECT_TIMEOUT_MILLIS = 10_000L

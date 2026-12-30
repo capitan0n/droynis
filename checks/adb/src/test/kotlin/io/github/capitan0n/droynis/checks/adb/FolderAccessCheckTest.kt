@@ -68,6 +68,7 @@ class FolderAccessCheckTest {
         val context = ScanContext(ZonedDateTime.now(), sdkInt = 33, appUid = 10_099)
         val result = check.run(context)
         assertEquals(Status.FAIL, result.status)
+        assertEquals("URI permission records parsed across all users: 1", result.evidence.first().note)
         assertEquals(Trust.COUNTED, result.evidence.single { it.packageName == app.packageName }.trust)
         assertFalse(result.evidence.any { "Secret" in it.value.orEmpty() || "Secret" in it.note.orEmpty() })
     }

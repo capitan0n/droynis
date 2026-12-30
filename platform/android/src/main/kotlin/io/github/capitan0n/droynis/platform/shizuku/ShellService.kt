@@ -1,6 +1,8 @@
 package io.github.capitan0n.droynis.platform.shizuku
 
+import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import io.github.capitan0n.droynis.platform.HARDENING_COMMAND
 import io.github.capitan0n.droynis.platform.SHELL_DUMPSYS_COMMANDS
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
@@ -48,8 +50,35 @@ class ShellService : IShellService.Stub() {
     override fun wifiList(): String =
         run(listOf("/system/bin/cmd", "wifi", "list-networks"))
 
-    override fun oemUnlockSwitch(): String =
-        run(listOf("/system/bin/getprop", "sys.oem_unlock_allowed")).trim()
+    override fun hardeningProperties(): String =
+        run(listOf("/system/bin/sh", "-c", HARDENING_COMMAND))
+
+    // Shizuku runs this getter in its own shell process. Android still checks the caller's permission.
+    @android.annotation.SuppressLint("PrivateApi", "DiscouragedPrivateApi", "SoonBlockedPrivateApi", "BlockedPrivateApi")
+    override fun oemUnlockSwitch(): String {
+        val property = run(listOf("/system/bin/getprop", "sys.oem_unlock_allowed")).trim()
+        if (property == "0" || property == "1") return property
+        // Read only the user switch. The combined isOemUnlockAllowed() getter can also
+        // synchronize the persistent data block and includes carrier restrictions.
+        return try {
+            val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+                .invoke(null, "oem_lock") as? IBinder ?: return ""
+            val api = "android.service.oemlock.IOemLockService"
+            val service = Class.forName("$api\$Stub").getMethod("asInterface", IBinder::class.java)
+                .invoke(null, binder) ?: return ""
+            when (Class.forName(api).getMethod("isOemUnlockAllowedByUser").invoke(service)) {
+                true -> "user:1"
+                false -> "user:0"
+                else -> ""
+            }
+        } catch (e: ReflectiveOperationException) {
+            if (e.cause is SecurityException) "user:denied" else ""
+        } catch (_: SecurityException) {
+            "user:denied"
+        } catch (_: LinkageError) {
+            ""
+        }
+    }
 
     override fun selinuxMode(): String = run(listOf(GETENFORCE)).trim()
 
@@ -104,7 +133,7 @@ class ShellService : IShellService.Stub() {
         return read
     }
 
-    /** Starts [command] without a shell and kills it if it runs longer than [timeoutSeconds]. */
+    /** Starts the fixed [command] and kills it if it runs longer than [timeoutSeconds]. */
     private fun start(command: List<String>, timeoutSeconds: Long): Process {
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).start()

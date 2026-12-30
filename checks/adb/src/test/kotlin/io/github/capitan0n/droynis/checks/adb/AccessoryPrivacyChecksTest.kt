@@ -210,6 +210,60 @@ class AccessoryPrivacyChecksTest {
         assertEquals("2", outcome.evidence.single { it.label == "Paired Bluetooth devices" }.value)
     }
 
+    @Test
+    fun `Android 17 timing metadata belongs to the preceding registration only`() {
+        val timing = "Session Start: 01:02:03 | Active Duration: 00:01:02 | Suspended Duration: 01:00:00"
+        val timed = motion.replace("pending flush events 0", "pending flush events 0\n    $timing")
+        val clients = requireNotNull(MotionSensorDump.parse(timed))
+        assertEquals(MotionSensorDump.parse(motion), clients)
+        assertFalse(clients.any { it.uid == 10112 })
+        assertNull(MotionSensorDump.parse(timed.replace("Session Start:", "Unknown:")))
+        assertNull(MotionSensorDump.parse(timed.replace(timing, "$timing\n$timing")))
+        assertNull(MotionSensorDump.parse(timed.replace("Vendor R 0x00000017", "Vendor R 0x00000888")))
+    }
+
+    @Test
+    fun `Android 17 counts current links separately from GATT and ignores discovery and history`() = runTest {
+        val text = """
+            Bluetooth Status:
+              State:         ON
+
+            BluetoothAdapterProperties
+              ConnectionState: STATE_CONNECTED
+
+            BluetoothRemoteDevices
+              Bonded devices: 1
+                XX:XX:XX:XX:11:22(Public) => XX:XX:XX:XX:11:22(Public) [ DUAL ] [0x000704] [ACL BR/EDR:Y LE:N]
+                  [BR/EDR UUIDs]: private-data
+                  [Packages    ]: [private-app]
+
+              Other devices: 1
+                XX:XX:XX:XX:22:33(Random) [ LE ] [0x000704]
+
+              Connected devices: 1
+            XX:XX:XX:XX:11:22 transport: BR/EDR
+
+            Connection Events:
+              old transport: LE
+            GATT Client Map:
+              Entries: 0
+            GATT Server Map:
+        """.trimIndent()
+        val result = bluetoothCheck(text).run(context)
+        assertEquals(Status.PASS, result.status)
+        fun value(label: String) = result.evidence.single { it.label == label }.value
+        assertEquals("1", value("Paired Bluetooth devices"))
+        assertEquals("1", value("Paired devices reporting Wearable class"))
+        assertEquals("1", value("Current BR/EDR links"))
+        assertEquals("0", value("Current LE links"))
+        assertNull(value("Current GATT peers"))
+        assertFalse(result.toString().contains("private-"))
+        assertFalse(result.toString().contains("11:22"))
+        assertNull(BluetoothDevicesDump.parse(text.replace("Bonded devices: 1", "Bonded devices: 2"))?.paired)
+        assertNull(BluetoothDevicesDump.parse(text.replace("Connected devices: 1", "Connected devices: 2"))?.links)
+        assertTrue(bluetoothCheck("malformed").run(context).evidence.isNotEmpty())
+    }
+
     private val motion = """
         Captured at: 13:15:40.032
         Sensor List:

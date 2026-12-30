@@ -9,6 +9,8 @@ import io.github.capitan0n.droynis.core.Check
  */
 fun adbChecks(probes: AdbProbes): List<Check> = (
     listOf(
+        SafetyCenterCheck(probes),
+        TrackerAlertsCheck(probes, probes.radios),
         SmartLockCheck(probes.dumpsys, probes.packages),
         FolderAccessCheck(probes.dumpsys, probes.packages),
         DefaultUsbConfigurationCheck(probes.dumpsys, probes::usbDefaultFromRoot, probes::usbDefaultFromShizuku),

@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-142 checks. Each one's full explanation and fix are in the app: tap the check.
+150 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read. Unverified results are marked Unknown or Not available.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -11,13 +11,13 @@
 
 | Category | Base | ADB | Shizuku | Root | All |
 |---|---|---|---|---|---|
-| [Device integrity](#device-integrity) | 16 | – | 2 | 5 | 23 |
-| [Access control](#access-control) | 19 | 2 | 2 | 3 | 26 |
+| [Device integrity](#device-integrity) | 21 | 1 | 2 | 5 | 29 |
+| [Access control](#access-control) | 20 | 2 | 2 | 3 | 27 |
 | [App security](#app-security) | 20 | 9 | 2 | 5 | 36 |
-| [Privacy](#privacy) | 10 | 5 | 1 | – | 16 |
+| [Privacy](#privacy) | 10 | 6 | 1 | – | 17 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 9 | 3 | 2 | 27 |
-| **All** | 87 | 30 | 10 | 15 | 142 |
+| **All** | 93 | 32 | 10 | 15 | 150 |
 
 ## Device integrity
 
@@ -35,10 +35,16 @@
 | INTG-1041 | OEM unlocking | Base | Notice | the OEM unlocking switch is on (not applicable once the bootloader is unlocked) |
 | INTG-1050 | Root access | Base | Critical | an su binary is found or Droynis was given a root shell |
 | INTG-1060 | Android build | Base | Warning | it's a userdebug or eng build, signed with the public test keys, or ro.debuggable=1 (critical when ro.adb.secure=0 lets adb in without authorization) |
+| INTG-1061 | Privileged app permission allowlist | Base | Info | never (reports the allowlist enforcement mode) |
+| INTG-1062 | Storage metadata encryption (Android 9+) | Base | Info | never (reports metadata encryption evidence) |
+| INTG-1063 | Partition verification (dm-verity) | Base | Info | never (reports dm-verity mode or active targets) |
+| INTG-1064 | Compiled system code verification (odsign) (Android 12+) | Base | Info | never (reports odsign completion and result) |
+| INTG-1065 | Memory Tagging Extension (MTE) (Android 13+) | Base | Info | never (reports MTE boot controls and selected overrides) |
 | INTG-1070 | WebView updates | Base | Warning | WebView hasn't been updated for more than 60 days, or its Chromium version is older than that |
-| INTG-1080 | Time since restart | Base | Notice | the phone hasn't restarted for more than 7 days |
+| INTG-1080 | Time since restart | Base | Info | never (reports time since restart) |
 | INTG-1090 | Storage space | Base | Notice | more than 80% of the internal storage is in use |
 | INTG-1091 | Portable storage mounted | Base | Info | never (reports mounted portable storage and its unverified encryption state) |
+| INTG-1101 | Android Safety Center (Android 13+) | ADB | Info | never (reports Safety Center availability) |
 | INTG-1201 | SELinux mode | Shizuku | Critical | SELinux is permissive or disabled |
 | INTG-1202 | Spoofed boot properties | Shizuku | Warning | a boot property disagrees with the kernel command line or Android Keystore |
 | INTG-1301 | Root modules | Root | Info | an enabled root module is installed (information only) |
@@ -60,17 +66,18 @@
 | ACCS-2007 | Screen lock strength (Android 10+) | Base | Notice | the screen lock is a pattern or a PIN with repeated or ordered digits |
 | ACCS-2008 | Notification history (Android 11+) | Base | Notice | notification history is on, keeping 24 hours of notification text |
 | ACCS-2009 | Biometric unlock strength (Android 11+) | Base | Notice | the only biometric unlock set up is weak (Class 2), such as most camera-only face unlock |
-| ACCS-2010 | Developer options | Base | Notice | developer options are on |
+| ACCS-2010 | Developer options | Base | Info | never (reports the Developer options state) |
 | ACCS-2011 | USB debugging | Base | Warning | adb over USB is on |
 | ACCS-2012 | Wireless debugging (Android 11+) | Base | Warning | adb over Wi-Fi is on |
 | ACCS-2013 | USB debugging authorization timeout (Android 11+) | Base | Notice | computers allowed for USB debugging keep their access for more than 7 days without connecting, or for good |
 | ACCS-2014 | Unlock required after app pinning | Base | Notice | app pinning is on and unpinning does not require unlocking |
 | ACCS-2015 | Add users from the lock screen | Base | Notice | the lock-screen switch for adding users is on and the profile can add users |
 | ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
+| ACCS-2017 | Screen sharing protections (Android 15+) | Base | Info | never (reports the screen sharing protection override) |
 | ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
-| ACCS-2021 | Google theft protection (Android 10+) | Base | Info | never (theft protection settings cannot currently be verified) |
+| ACCS-2021 | Theft Detection Lock (Android 10+) | Base | Info | a supported device explicitly reports Theft Detection Lock off |
 | ACCS-2022 | Parental supervision | Base | Info | Android reports active supervision or the Family Link profile owner is active (information only) |
-| ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent such as Smart Lock can keep the phone unlocked |
+| ACCS-2101 | Smart Lock and Extend Unlock | ADB | Notice | a trust agent reports granting trust or an active unlock is running |
 | ACCS-2102 | Default USB configuration (Android 9+) | ADB | Notice | a USB data mode is set as the default in Developer options |
 | ACCS-2201 | SIM card PIN (Android 11+) | Shizuku | Notice | a SIM in use has its PIN turned off |
 | ACCS-2202 | Device controls on the lock screen (Android 13+) | Shizuku | Notice | device controls can be used without unlocking the phone |
@@ -91,9 +98,9 @@
 | APPS-4009 | Apps that can send SMS | Base | Notice | an app other than your SMS app can send SMS (a warning when it came from outside an app store) |
 | APPS-4010 | Autofill service (Android 9+) | Base | Notice | an autofill service from an app you installed is selected (a warning when it came from outside an app store) |
 | APPS-4011 | Digital assistant app | Base | Notice | the digital assistant is an app you installed (a warning when it came from outside an app store) |
-| APPS-4013 | Apps that skip battery optimization | Base | Info | an app you installed may skip battery optimization (information only) |
-| APPS-4014 | Google Play services | Base | Info | Google Play services is built into the system, with privileged access (information only) |
-| APPS-4015 | App scanning (Play Protect) | Base | Warning | the install-time app verifier, Play Protect scanning, or the separate ADB verification switch is off |
+| APPS-4013 | Apps that skip battery optimization | Base | Info | never (lists user apps that skip battery optimization) |
+| APPS-4014 | Google Play services | Base | Info | never (reports Google Play services status and privileges) |
+| APPS-4015 | App scanning (Play Protect) | Base | Warning | the verifier or the ADB verification switch is off, or verification consent was declined |
 | APPS-4016 | Apps with Shizuku access | Base | Notice | an app other than Droynis may use Shizuku (a warning when it came from outside an app store, or Shizuku runs as root) |
 | APPS-4017 | Profiles this scan doesn't cover | Base | Info | another profile shares this user, Droynis doesn't run in the phone's main user, or (ADB tier and up) the phone has another user or profile (information only) |
 | APPS-4018 | Apps that allow unencrypted connections | Base | Info | an app you installed has network access and declares that it may connect without encryption (information only) |
@@ -138,6 +145,7 @@
 | APPS-4113 | Camera and microphone privacy switches (Android 12+) | ADB | Info | never (reports the camera and microphone privacy switches) |
 | APPS-4115 | Apps with persistent folder access | ADB | Notice | a user app has a persisted writable directory-tree grant from another provider |
 | APPS-4116 | Apps registered for motion sensors | ADB | Info | never (lists current motion sensor registrations in this profile) |
+| APPS-4117 | Unknown tracker alerts (Android 13+) | ADB | Info | never (reports tracker alerts and the switch when available) |
 | APPS-4202 | Clipboard access alerts (Android 12+) | Shizuku | Notice | "Show clipboard access" is off, so apps read the clipboard silently |
 
 ## Suspicious apps
@@ -166,11 +174,11 @@
 | NETW-3001 | Private DNS (Android 9+) | Base | Warning | Private DNS is inactive and no VPN is active |
 | NETW-3002 | VPN | Base | Info | no VPN is active |
 | NETW-3003 | User CA certificates | Base | Warning | a user-installed CA certificate can intercept TLS |
-| NETW-3004 | Bluetooth | Base | Notice | Bluetooth is on |
+| NETW-3004 | Bluetooth | Base | Info | never (reports the Bluetooth state) |
 | NETW-3005 | Wi-Fi security (Android 12+) | Base | Warning | the phone is on an open or WEP Wi-Fi network |
 | NETW-3006 | NFC | Base | Info | NFC is on |
 | NETW-3007 | HTTP proxy | Base | Warning | web traffic on Wi-Fi, mobile data or another network goes through an HTTP proxy |
-| NETW-3008 | Location | Base | Notice | Location is on |
+| NETW-3008 | Location | Base | Info | never (reports the Location switch) |
 | NETW-3009 | Wi-Fi and Bluetooth scanning | Base | Notice | Wi-Fi or Bluetooth scanning is on |
 | NETW-3010 | 2G mobile networks | Base | Notice | a SIM in use may connect to 2G networks |
 | NETW-3011 | Secure NFC (Android 10+) | Base | Notice | NFC is on and works while the phone is locked |
@@ -182,7 +190,7 @@
 | NETW-3104 | Hidden Wi-Fi networks (Android 11+) | ADB | Notice | a saved Wi-Fi network is hidden, so the phone calls out its name when it looks for Wi-Fi |
 | NETW-3105 | Saved Wi-Fi networks with broken encryption (Android 11+) | ADB | Notice | a saved Wi-Fi network uses WEP |
 | NETW-3106 | Call forwarding | ADB | Warning | a SIM in use forwards all calls to another number |
-| NETW-3107 | Hotspot 2.0 (Passpoint) | ADB | Notice | Hotspot 2.0 (Passpoint) is enabled |
+| NETW-3107 | Hotspot 2.0 (Passpoint) | ADB | Info | never (reports the Hotspot 2.0 switch) |
 | NETW-3108 | Enterprise Wi-Fi server validation (Android 11+) | ADB | Warning | a saved enterprise Wi-Fi network is configured to skip server certificate validation |
 | NETW-3109 | Paired Bluetooth wearables and LE connections | ADB | Info | never (reports observed Bluetooth pairings and available GATT connections) |
 | NETW-3201 | Always-on VPN lockdown | Shizuku | Notice | lockdown is off for an always-on VPN, or installed apps are exempt from lockdown |

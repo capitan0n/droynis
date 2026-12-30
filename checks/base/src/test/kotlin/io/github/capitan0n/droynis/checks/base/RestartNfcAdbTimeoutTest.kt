@@ -14,7 +14,7 @@ import kotlinx.coroutines.test.runTest
 class RestartNfcAdbTimeoutTest {
 
     @Test
-    fun `a phone up for more than a week fails`() = runTest {
+    fun `time since restart is informational even after a week`() = runTest {
         suspend fun outcome(up: Duration) = RestartCheck(FakeUptime(value(up))).outcome()
 
         val fresh = outcome(5.hours)
@@ -25,7 +25,7 @@ class RestartNfcAdbTimeoutTest {
         assertEquals(Status.PASS, outcome(7.days).status)
 
         val stale = outcome(12.days + 3.hours)
-        assertEquals(Status.FAIL, stale.status)
+        assertEquals(Status.PASS, stale.status)
         assertEquals("The phone hasn't restarted for 12 days", stale.summary)
 
         assertEquals(Status.UNKNOWN, outcome((-1).milliseconds).status)

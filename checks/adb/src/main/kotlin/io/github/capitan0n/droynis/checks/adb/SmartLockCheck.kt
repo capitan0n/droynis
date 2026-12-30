@@ -99,7 +99,7 @@ class SmartLockCheck(
         ),
         requires = setOf(Grant.DUMP),
         timeout = 10.seconds,
-        failsWhen = "a trust agent such as Smart Lock can keep the phone unlocked",
+        failsWhen = "a trust agent reports granting trust or an active unlock is running",
     )
 
     override suspend fun run(context: ScanContext): Outcome {
@@ -125,20 +125,23 @@ class SmartLockCheck(
                         "${packages.label(pkg)} (${agent.component})",
                         dump.source,
                         note = when {
-                            agent.trusted -> "keeping the phone unlocked now"
-                            agent.managingTrust -> "set up, may keep the phone unlocked"
-                            else -> "enabled, not set up"
+                            agent.trusted -> "currently granting trust"
+                            agent.managingTrust -> "managing trust without a current grant"
+                            else -> "enabled, currently idle"
                         },
                     ),
                 )
             }
         }
-        val managing = parsed.agents.filter { it.managingTrust }.map { packages.label(it.component.substringBefore('/')) }.distinct()
-        if (!parsed.trustManaged && parsed.activeUnlock != true) {
-            return Outcome.pass("No trust agent can keep the phone unlocked", evidence)
+        val granting = parsed.agents.filter { it.trusted }
+            .map { packages.label(it.component.substringBefore('/')) }.distinct()
+        return when {
+            granting.isNotEmpty() -> Outcome.fail("Currently granting trust: ${granting.joinNames()}", evidence)
+            parsed.activeUnlock == true -> Outcome.fail("An active unlock is running", evidence)
+            parsed.trustManaged || parsed.agents.any { it.managingTrust } ->
+                Outcome.unknown("Android is managing trust. Extend Unlock configuration could not be verified.", evidence)
+            else -> Outcome.pass("No trust agent is currently managing or granting trust", evidence)
         }
-        val who = if (managing.isEmpty()) "A trust agent" else managing.joinNames()
-        return Outcome.fail("$who can keep the phone unlocked", evidence)
     }
 
     companion object {

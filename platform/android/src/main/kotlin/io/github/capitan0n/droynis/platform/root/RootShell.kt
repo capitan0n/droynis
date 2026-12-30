@@ -7,6 +7,7 @@ import android.os.Process
 import android.os.UserManager
 import android.provider.Telephony
 import io.github.capitan0n.droynis.checks.adb.HotspotDump
+import io.github.capitan0n.droynis.checks.base.StorageLayout
 import io.github.capitan0n.droynis.checks.root.LSPosedCheck
 import io.github.capitan0n.droynis.checks.root.MagiskStrings
 import io.github.capitan0n.droynis.checks.root.MmsAutoDownloadSetting
@@ -22,6 +23,7 @@ import io.github.capitan0n.droynis.checks.root.WirelessDebuggingNetworksCheck
 import io.github.capitan0n.droynis.core.Grant
 import io.github.capitan0n.droynis.core.Reading
 import io.github.capitan0n.droynis.core.Source
+import io.github.capitan0n.droynis.platform.HARDENING_COMMAND
 import io.github.capitan0n.droynis.platform.SHELL_DUMPSYS_COMMANDS
 import io.github.capitan0n.droynis.platform.ShellAccess
 import io.github.capitan0n.droynis.platform.TelephonyReader
@@ -470,6 +472,18 @@ class RootShell(context: Context) : RootShellProbe, ShellAccess {
     override fun wifiList(): Reading<String> =
         read("cmd wifi list-networks", "cmd wifi list-networks", 5_000L) { exit, output, source ->
             if (exit == 0) Reading.Value(output, source) else Reading.Unavailable("Wi-Fi list unavailable", source)
+        }
+
+    internal fun storageLayout(): Reading<StorageLayout> =
+        read("dmctl list devices and status, /proc/self/mountinfo, fstab", STORAGE_LAYOUT_COMMAND, 4_000L) { exit, output, source ->
+            val layout = if (exit == 0) parseStorageLayout(output) else null
+            if (layout != null) Reading.Value(layout, source)
+            else Reading.Unavailable("Incomplete storage inventory", source)
+        }
+
+    override fun hardeningProperties(): Reading<String> =
+        read("getprop (hardening properties)", HARDENING_COMMAND) { exit, output, source ->
+            if (exit == 0) Reading.Value(output, source) else Reading.Unavailable("Hardening properties unavailable", source)
         }
 
     override fun oemUnlockSwitch(): Reading<String?> =

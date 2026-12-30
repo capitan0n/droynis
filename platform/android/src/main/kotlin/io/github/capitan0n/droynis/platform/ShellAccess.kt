@@ -20,6 +20,9 @@ interface ShellAccess {
 
     fun oemUnlockSwitch(): Reading<String?>
 
+    /** Fixed list of system hardening properties, filtered before leaving the shell. */
+    fun hardeningProperties(): Reading<String>
+
     fun selinuxMode(): Reading<String>
 
     /** `/proc/cmdline`: the boot parameters the bootloader passed, which apps can't read. */
@@ -57,11 +60,19 @@ internal class ShellRouter(
         return shell ?: Reading.Unavailable("neither Shizuku nor root is connected", Source("Android companion-device service"))
     }
 
-    private fun readCompanionPackages(shell: ShellAccess): Reading<Set<String>> = when (val read = shell.companionList()) {
-        is Reading.Value -> activeCompanionPackages(read.value)?.let { Reading.Value(it, read.source) }
-            ?: Reading.Unavailable("unrecognized companion association table", read.source)
-        is Reading.Unsupported -> read
-        is Reading.Unavailable -> Reading.Unavailable("companion association query failed", read.source)
+    private fun readCompanionPackages(shell: ShellAccess): Reading<Set<String>> {
+        val userId = android.os.Process.myUid() / 100_000
+        val read = shell.companionList()
+        if (read is Reading.Value) {
+            activeCompanionPackages(read.value, userId)?.let { return Reading.Value(it, read.source) }
+        }
+        val fallback = shell.dumpsys("companiondevice")
+        if (fallback is Reading.Value) {
+            dumpedCompanionPackages(fallback.value, userId)?.let { return Reading.Value(it, fallback.source) }
+            return Reading.Unavailable("unrecognized or incomplete companion association list", fallback.source)
+        }
+        if (read is Reading.Unsupported && fallback is Reading.Unsupported) return read
+        return Reading.Unavailable("companion list and diagnostic fallback could not be verified", fallback.source)
     }
 
     fun oemUnlockSwitch(): Reading<String?> {

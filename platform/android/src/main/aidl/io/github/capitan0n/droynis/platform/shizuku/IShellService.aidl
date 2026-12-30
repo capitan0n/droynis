@@ -40,9 +40,12 @@ interface IShellService {
     /** Companion associations for the requested Android user. */
     String companionList(int userId) = 8;
 
-    /** Reads the fixed sys.oem_unlock_allowed property. */
+    /** Reads sys.oem_unlock_allowed or the user switch through the OEM lock service. */
     String oemUnlockSwitch() = 9;
 
     /** Read-only saved Wi-Fi network table; no arguments or configuration changes. */
     String wifiList() = 10;
+
+    /** Selected system hardening properties. No caller-supplied arguments. */
+    String hardeningProperties() = 11;
 }

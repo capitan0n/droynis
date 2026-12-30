@@ -6,6 +6,8 @@ import io.github.capitan0n.droynis.checks.base.DefaultAppsProbe
 import io.github.capitan0n.droynis.checks.base.DevicePolicy
 import io.github.capitan0n.droynis.checks.base.PackageInventory
 import io.github.capitan0n.droynis.checks.base.PermissionProbe
+import io.github.capitan0n.droynis.checks.base.RadioProbe
+import io.github.capitan0n.droynis.checks.base.SafetyCenterProbe
 import io.github.capitan0n.droynis.checks.base.SystemSettings
 import io.github.capitan0n.droynis.core.Reading
 
@@ -25,7 +27,8 @@ interface Dumpsys {
 }
 
 /** Everything the ADB-tier checks read. Implemented by :platform-android. */
-interface AdbProbes {
+interface AdbProbes : SafetyCenterProbe {
+    val radios: RadioProbe
     fun supportsPasspoint(): Boolean
     fun hasPrintServices(): Reading<Boolean>
     fun supportedPrivacySensors(): Reading<Set<PrivacySensor>>

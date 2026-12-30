@@ -46,7 +46,7 @@ class BatteryOptimizationCheckTest {
     fun `allowlisted user apps are listed for information, a sideloaded one named but not escalated`() = runTest {
         val outcome = check(value(setOf("org.thoughtcrime.securesms", "org.example.tracker"))).second.outcome()
 
-        assertEquals(Status.FAIL, outcome.status)
+        assertEquals(Status.PASS, outcome.status)
         assertNull(outcome.escalation)
         assertEquals(
             "2 apps may run in the background without limits: Signal and Tracker; Tracker comes from outside an app store",

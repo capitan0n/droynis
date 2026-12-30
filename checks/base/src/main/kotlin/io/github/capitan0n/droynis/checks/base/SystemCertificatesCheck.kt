@@ -57,7 +57,8 @@ class SystemCertificatesCheck(
             return Outcome.unknown("The system CA store could not be read", listOf(read.toEvidence(STORE)))
         }
         val store = read.value
-        val evidence = mutableListOf(Evidence(STORE, store.size.toString(), read.source))
+        val evidence = mutableListOf(Evidence(STORE, store.size.toString(), read.source,
+            note = "Checked certificate subjects for known interception tools. No independent fingerprint baseline."))
         val reasons = linkedMapOf<SystemCertificate, MutableList<String>>()
         fun flag(found: List<SystemCertificate>, why: String) = found.forEach { reasons.getOrPut(it) { mutableListOf() } += why }
 
@@ -78,6 +79,7 @@ class SystemCertificatesCheck(
         }
         val over = mounts.filter { mount -> STORE_DIRECTORIES.any { mount.mountPoint == it || mount.mountPoint.startsWith("$it/") } }
         // Nothing mounted over the store: it is the one in the system image or module, as built.
+        evidence += Evidence("Mounts over system CA directories", over.size.toString(), info.source)
         var compared = over.isEmpty()
         if (over.isNotEmpty()) {
             evidence += Evidence(

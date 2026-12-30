@@ -20,7 +20,7 @@ enum class Verdict(val symbol: String, val label: String) {
 
 val Finding.verdict: Verdict
     get() = when (status) {
-        Status.PASS -> Verdict.PASSED
+        Status.PASS -> if (spec.informationalOnly) Verdict.INFORMATIONAL else Verdict.PASSED
         Status.FAIL -> when (severity) {
             Severity.CRITICAL -> Verdict.CRITICAL
             Severity.INFO -> Verdict.INFORMATIONAL

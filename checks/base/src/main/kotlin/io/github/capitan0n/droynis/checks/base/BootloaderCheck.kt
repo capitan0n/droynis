@@ -57,11 +57,11 @@ class BootloaderCheck(
         if (root != null) {
             return when {
                 !root.deviceLocked ->
-                    Outcome.fail("The bootloader is unlocked (hardware-attested)", evidence)
+                    Outcome.fail("The bootloader is unlocked (local attestation, chain unverified)", evidence)
                 root.verifiedBootState == VerifiedBootState.VERIFIED ->
-                    Outcome.pass("The bootloader is locked and verified boot passed (hardware-attested)", evidence)
+                    Outcome.pass("The bootloader is locked and verified boot passed (local attestation, chain unverified)", evidence)
                 root.verifiedBootState == VerifiedBootState.SELF_SIGNED ->
-                    Outcome.pass("The bootloader is locked with a custom OS key (hardware-attested)", evidence)
+                    Outcome.pass("The bootloader is locked with a custom OS key (local attestation, chain unverified)", evidence)
                 else -> Outcome.fail("Verified boot is ${root.verifiedBootState.label}", evidence)
             }
         }

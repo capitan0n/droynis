@@ -30,13 +30,13 @@ class PrivacySettingsChecksTest {
     }
 
     @Test
-    fun `advertising ID settings stay unknown without inferring ID state`() = runTest {
+    fun `advertising ID settings need manual review when the provider is enabled`() = runTest {
         val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
         val probes = FakeProbes(packages = FakePackages(value(listOf(play))))
         val check = baseChecks(probes).single { it.spec.id == "APPS-4024" }
         val result = check.outcome()
-        assertEquals(Status.UNKNOWN, result.status)
-        assertEquals("Advertising ID state could not be verified", result.summary)
+        assertEquals(Status.MANUAL_REVIEW, result.status)
+        assertEquals("Check the Advertising ID setting in Privacy › Ads", result.summary)
         assertEquals("Google Play services package", result.evidence.single().label)
         assertEquals("enabled in this profile", result.evidence.single().value)
         assertEquals(listOf(SettingsActions.PRIVACY), check.spec.remediation.settingsActions)
@@ -111,18 +111,40 @@ class PrivacySettingsChecksTest {
         assertEquals(Status.UNKNOWN, check(unavailable()).status)
     }
 
+    private val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
+
+    private fun theft(support: Reading<String?>, setting: Reading<String?>): TheftProtectionCheck =
+        TheftProtectionCheck(
+            FakePackages(value(listOf(play))),
+            FakeSettings(secure = mapOf(TheftProtectionCheck.SUPPORTED to support, TheftProtectionCheck.ENABLED to setting)),
+        )
+
     @Test
-    fun `Play services presence never proves that theft protection is enabled`() = runTest {
-        val play = InstalledApp("com.google.android.gms", isSystem = true, isDebuggable = false, installer = null, targetSdk = 35)
+    fun `Play services alone never proves that theft detection is enabled`() = runTest {
         val probes = FakeProbes(packages = FakePackages(value(listOf(play))))
-        val check = baseChecks(probes).single { it.spec.id == "ACCS-2021" }
-        val result = check.outcome()
+        val result = baseChecks(probes).single { it.spec.id == "ACCS-2021" }.outcome()
         assertEquals(Status.UNKNOWN, result.status)
-        assertEquals("Theft protection settings could not be verified", result.summary)
-        assertEquals("Google Play services", result.evidence.single().label)
-        assertEquals("enabled in this profile", result.evidence.single().value)
-        assertEquals(Status.UNSUPPORTED, TheftProtectionCheck(FakePackages(value(listOf(play.copy(isEnabled = false))))).status())
-        assertEquals(Status.UNSUPPORTED, TheftProtectionCheck(FakePackages()).status())
-        assertEquals(Status.UNKNOWN, TheftProtectionCheck(FakePackages(unavailable())).status())
+        assertEquals("enabled in this profile", result.evidence.first().value)
+        val disabled = FakePackages(value(listOf(play.copy(isEnabled = false))))
+        assertEquals(Status.UNSUPPORTED, TheftProtectionCheck(disabled, FakeSettings()).status())
+        assertEquals(Status.UNSUPPORTED, TheftProtectionCheck(FakePackages(), FakeSettings()).status())
+        assertEquals(Status.UNKNOWN, TheftProtectionCheck(FakePackages(unavailable()), FakeSettings()).status())
+    }
+
+    @Test
+    fun `only explicit supported theft detection states give an on or off result`() = runTest {
+        val enabled = theft(value("1"), value("1"))
+        assertEquals(Severity.INFO, enabled.spec.severity)
+        val result = enabled.outcome()
+        assertEquals(Status.PASS, result.status)
+        assertEquals("Theft Detection Lock is reported on", result.summary)
+        assertEquals(listOf("1", "1"), result.evidence.drop(1).map { it.value })
+        assertEquals(Status.FAIL, theft(value("1"), value("0")).status())
+        assertEquals(Status.UNSUPPORTED, theft(value("0"), value("0")).status())
+        assertEquals(Status.UNKNOWN, theft(value("0"), value("1")).status())
+        assertEquals(Status.UNKNOWN, theft(value(null), value("1")).status())
+        assertEquals(Status.UNKNOWN, theft(value("1"), unavailable()).status())
+        assertEquals(Status.UNKNOWN, theft(value("1"), value("2")).status())
+        assertEquals(Status.UNKNOWN, theft(value("1"), value("")).status())
     }
 }

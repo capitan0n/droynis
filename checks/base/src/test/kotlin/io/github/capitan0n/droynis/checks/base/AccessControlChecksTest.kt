@@ -64,7 +64,7 @@ class AccessControlChecksTest {
             FakeUsb(),
         ).run(scanContext(sdk = sdk)).status
 
-        assertEquals(Status.FAIL, status("1"))
+        assertEquals(Status.PASS, status("1"))
         assertEquals(Status.PASS, status("0"))
         assertEquals(Status.PASS, status(null)) // never toggled
         assertEquals(Status.UNKNOWN, status("yes"))
@@ -75,7 +75,7 @@ class AccessControlChecksTest {
 
         // Android 17 may redact the key to "0" for apps; "1" and unset are still real.
         assertEquals(Status.UNKNOWN, status("0", sdk = 37))
-        assertEquals(Status.FAIL, status("1", sdk = 37))
+        assertEquals(Status.PASS, status("1", sdk = 37))
         assertEquals(Status.PASS, status(null, sdk = 37))
         val shell = Reading.Value<String?>("0", Source("settings get global development_settings_enabled", Grant.SHIZUKU))
         assertEquals(
@@ -104,7 +104,7 @@ class AccessControlChecksTest {
         ).run(scanContext(sdk = sdk))
 
         assertEquals("Developer options are on: wireless debugging is on", outcome(wifiAdb = value("1")).summary)
-        assertEquals(Status.FAIL, outcome(wifiAdb = value("1")).status)
+        assertEquals(Status.PASS, outcome(wifiAdb = value("1")).status)
         // A redacting platform answers "0", so a "1" is real.
         assertEquals("Developer options are on: USB debugging is on", outcome(adb = "1").summary)
         assertEquals(
@@ -277,16 +277,16 @@ class AccessControlChecksTest {
     }
 
     @Test
-    fun `remote lock is unknown when a service may do it unseen`() = runTest {
+    fun `remote lock needs manual review when a service may do it unseen`() = runTest {
         fun app(pkg: String, enabled: Boolean = true) =
             InstalledApp(pkg, isSystem = true, isDebuggable = false, installer = null, targetSdk = 37, isEnabled = enabled)
         fun check(apps: Reading<List<InstalledApp>>, admins: List<AdminApp> = emptyList()) =
             RemoteLockCheck(FakePolicy(admins = value(admins)), FakePackages(apps))
 
         val google = check(value(listOf(app("com.google.android.gms")))).outcome()
-        assertEquals(Status.UNKNOWN, google.status)
+        assertEquals(Status.MANUAL_REVIEW, google.status)
         assertEquals(
-            "Find Hub (Google Play services) can lock and erase a lost phone, but Android doesn't tell apps whether it is turned on",
+            "Google Play services is installed. Check Find Hub and Remote Lock setup separately.",
             google.summary,
         )
         assertEquals(Status.FAIL, check(value(listOf(app("com.google.android.gms", enabled = false)))).status())
@@ -311,6 +311,6 @@ class AccessControlChecksTest {
         assertEquals("microG, which has no find-my-device service", evidence.note)
         assertTrue(microG.evidence.none { it.label == "Find-my-device service" })
 
-        assertEquals(Status.UNKNOWN, check("Google Play services").status())
+        assertEquals(Status.MANUAL_REVIEW, check("Google Play services").status())
     }
 }

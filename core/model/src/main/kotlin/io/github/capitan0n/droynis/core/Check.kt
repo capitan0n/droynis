@@ -38,6 +38,8 @@ data class CheckSpec(
     val timeout: Duration = 5.seconds,
     /** When the check fails, in one short phrase with its thresholds, for the catalog and docs. */
     val failsWhen: String = "",
+    /** Show a successful observation as information even when it reports an inactive switch. */
+    val informationalOnly: Boolean = false,
 ) {
     init {
         require(ID_PATTERN.matches(id)) { "Check id '$id' must look like ACCS-2001" }

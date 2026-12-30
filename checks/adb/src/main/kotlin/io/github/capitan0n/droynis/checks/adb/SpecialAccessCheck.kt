@@ -227,11 +227,8 @@ class SpecialAccessCheck(
             label = "Screen capture without asking",
             title = "Apps that can record the screen without asking",
             phrase = "can record the screen without asking",
-            explanation = "Android asks each time an app wants to record or cast the screen. An app whose " +
-                "PROJECT_MEDIA app-op is set to allow skips that question, and can capture everything on the " +
-                "screen, passwords and messages included, whenever it likes. Settings has no switch for this: " +
-                "it is set from a computer with adb, the way stalkerware and remote-access tools are often " +
-                "set up on someone else's phone.",
+            explanation = "Checks for explicit PROJECT_MEDIA allowances in the current profile. " +
+                "This covers app-op grants, which are separate from active screen captures and privileged system access.",
             remediation = Remediation(
                 text = "Uninstall apps listed that you don't recognize. For an app you keep, take the access " +
                     "back from a computer with adb: put the app's package name, shown in the evidence, in the " +
@@ -281,7 +278,11 @@ class SpecialAccessCheck(
             is AppOpModes.Result.Parsed -> result
         }
         val checked = Evidence("App-op package entries in this profile", parsed.packages.toString(), source)
-        if (parsed.grants.isEmpty()) return Outcome.pass("No app ${access.phrase}", listOf(checked))
+        if (parsed.grants.isEmpty()) {
+            val summary = if (access == Access.SCREEN_CAPTURE) "No explicit PROJECT_MEDIA allowance found in this profile"
+                else "No app ${access.phrase}"
+            return Outcome.pass(summary, listOf(checked))
+        }
 
         // Only now are system apps worth telling apart; without the app list that is impossible.
         val installed = when (val apps = packages.installedApps()) {

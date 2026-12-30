@@ -39,28 +39,37 @@ class SmartLockCheckTest {
     }
 
     @Test
-    fun `a trust agent that manages trust fails, naming the agent but never the user`() = runTest {
+    fun `a trust agent currently granting trust fails, naming the agent but never the user`() = runTest {
         val outcome = check(Reading.Value(dump(managed = true, managingTrust = true, trusted = true), source)).run(context)
 
         assertEquals(Status.FAIL, outcome.status)
-        assertEquals("Google Play services can keep the phone unlocked", outcome.summary)
+        assertEquals("Currently granting trust: Google Play services", outcome.summary)
         val agent = outcome.evidence.single { it.label == "Trust agent" }
-        assertEquals("keeping the phone unlocked now", agent.note)
+        assertEquals("currently granting trust", agent.note)
         assertFalse(outcome.evidence.any { "Alexandros" in it.value.orEmpty() || "Home" in it.note.orEmpty() })
     }
 
     @Test
-    fun `an enabled agent that is not set up passes`() = runTest {
+    fun `an enabled but idle agent passes`() = runTest {
         val outcome = check(Reading.Value(dump(managed = false, managingTrust = false, trusted = false), source)).run(context)
 
         assertEquals(Status.PASS, outcome.status)
-        assertEquals("enabled, not set up", outcome.evidence.single { it.label == "Trust agent" }.note)
+        assertEquals("enabled, currently idle", outcome.evidence.single { it.label == "Trust agent" }.note)
     }
 
     @Test
-    fun `active unlock alone also keeps the phone unlocked`() = runTest {
+    fun `an active unlock is reported independently`() = runTest {
         val text = dump(managed = false, managingTrust = false, trusted = false).replace("isActiveUnlockRunning=0", "isActiveUnlockRunning=1")
         assertEquals(Status.FAIL, check(Reading.Value(text, source)).run(context).status)
+    }
+
+    @Test
+    fun `managing trust alone does not establish an unlock grant`() = runTest {
+        val text = dump(managed = true, managingTrust = true, trusted = false)
+            .replace("trustState=TRUSTED", "trustState=UNTRUSTED")
+        val result = check(Reading.Value(text, source)).run(context)
+        assertEquals(Status.UNKNOWN, result.status)
+        assertEquals("managing trust without a current grant", result.evidence.single { it.label == "Trust agent" }.note)
     }
 
     @Test

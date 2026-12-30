@@ -9,6 +9,7 @@ import io.github.capitan0n.droynis.checks.adb.Dumpsys
 import io.github.capitan0n.droynis.checks.adb.RunningService
 import io.github.capitan0n.droynis.checks.adb.ServicesDump
 import io.github.capitan0n.droynis.checks.adb.adbChecks
+import io.github.capitan0n.droynis.checks.base.SafetyCenterDump
 import io.github.capitan0n.droynis.checks.base.baseChecks
 import io.github.capitan0n.droynis.checks.root.rootChecks
 import io.github.capitan0n.droynis.checks.shizuku.shizukuChecks
@@ -189,6 +190,19 @@ class AndroidPlatformTest {
                 entry.iconCoverage?.let { assertTrue("${app.packageName}: $it", it in 0.0..1.0) }
             }
         }
+    }
+
+    @Test
+    fun safetyCenterSourceKeysParseOnAndroid() {
+        val dump = """
+            SafetyCenterService{mDeviceSupportsSafetyCenter=true, mConfigAvailable=true}
+            safety_center_is_enabled=true
+            SOURCE DATA (1)
+              [10] SafetySourceKey{mSourceId='AndroidLockScreen', mUserId=0} -> SafetySourceData{mStatus=SafetySourceStatus{mTitle=Screen lock, mSummary=PIN, mSeverityLevel=200, mPendingIntent=null, mIconAction=null, mEnabled=true}, mIssues=[]}
+        """.trimIndent()
+        val result = SafetyCenterDump.parse(Reading.Value(dump, Source("dumpsys safety_center")), uid = 10123)
+        assertTrue(result is Reading.Value)
+        assertEquals("PIN", (result as Reading.Value).value.lockType)
     }
 
     /** The parsers' patterns compile on Android's regex engine (ICU), which is stricter than the JVM's. */

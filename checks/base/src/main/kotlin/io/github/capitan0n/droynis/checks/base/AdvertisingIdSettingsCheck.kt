@@ -41,7 +41,7 @@ class AdvertisingIdSettingsCheck(private val packages: PackageInventory) : Check
             }
             val evidence = listOf(Evidence("Google Play services package", state, read.source))
             if (provider?.isEnabled == true) {
-                Outcome.unknown("Advertising ID state could not be verified", evidence)
+                Outcome.manualReview("Check the Advertising ID setting in Privacy › Ads", evidence)
             } else {
                 Outcome.unsupported("Google Play services is unavailable in this profile", evidence)
             }
