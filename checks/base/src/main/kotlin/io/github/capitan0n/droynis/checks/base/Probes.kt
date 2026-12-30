@@ -680,6 +680,10 @@ interface BaseProbes : SafetyCenterProbe {
     val inputMethods: InputMethodProbe
     val autofill: AutofillProbe
     val properties: SystemProperties
+    /** Only the fixed hardening keys may also be read by a connected shell. */
+    val hardeningProperties: SystemProperties get() = properties
+    /** Optional read on an already authorized root scan. */
+    fun rootStorageLayout(): Reading<StorageLayout>? = null
     val files: FileProbe
     val attestation: AttestationProbe
     val strongBox: StrongBoxProbe

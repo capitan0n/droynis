@@ -230,6 +230,11 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
             Reading.Value(shell.wifiList(), source)
         }
 
+    override fun hardeningProperties(): Reading<String> =
+        call(Source("getprop (hardening properties)", Grant.SHIZUKU)) { shell, source ->
+            Reading.Value(shell.hardeningProperties(), source)
+        }
+
     override fun oemUnlockSwitch(): Reading<String?> =
         call(Source("getprop sys.oem_unlock_allowed", Grant.SHIZUKU)) { shell, source ->
             val api = Source("IOemLockService.isOemUnlockAllowedByUser()", Grant.SHIZUKU)
@@ -298,7 +303,7 @@ class ShizukuShell(context: Context) : PrivilegedShell, ShellAccess {
         const val MANAGER_PACKAGE = "moe.shizuku.privileged.api"
 
         /** Bump when [ShellService] changes, so Shizuku replaces a shell left from an older Droynis. */
-        private const val SERVICE_VERSION = 10
+        private const val SERVICE_VERSION = 11
 
         private const val REQUEST_CODE = 0x0D50
         private const val CONNECT_TIMEOUT_MILLIS = 10_000L

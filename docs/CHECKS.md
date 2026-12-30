@@ -3,7 +3,7 @@
 <!-- Generated from the check definitions by CatalogDocTest. Don't edit by hand: after
      changing a check, run UPDATE_CHECKS_DOC=1 ./gradlew :checks-adb:test -->
 
-144 checks. Each one's full explanation and fix are in the app: tap the check.
+150 checks. Each one's full explanation and fix are in the app: tap the check.
 
 - A check passes only on a value it read. Unverified results are marked Unknown or Not available.
 - A failure weighs by severity (critical 10, warning 5, notice 2, info 0); any critical failure caps the score at 40.
@@ -11,13 +11,13 @@
 
 | Category | Base | ADB | Shizuku | Root | All |
 |---|---|---|---|---|---|
-| [Device integrity](#device-integrity) | 16 | 1 | 2 | 5 | 24 |
-| [Access control](#access-control) | 19 | 2 | 2 | 3 | 26 |
+| [Device integrity](#device-integrity) | 21 | 1 | 2 | 5 | 29 |
+| [Access control](#access-control) | 20 | 2 | 2 | 3 | 27 |
 | [App security](#app-security) | 20 | 9 | 2 | 5 | 36 |
 | [Privacy](#privacy) | 10 | 6 | 1 | – | 17 |
 | [Suspicious apps](#suspicious-apps) | 9 | 5 | – | – | 14 |
 | [Network and radios](#network-and-radios) | 13 | 9 | 3 | 2 | 27 |
-| **All** | 87 | 32 | 10 | 15 | 144 |
+| **All** | 93 | 32 | 10 | 15 | 150 |
 
 ## Device integrity
 
@@ -35,6 +35,11 @@
 | INTG-1041 | OEM unlocking | Base | Notice | the OEM unlocking switch is on (not applicable once the bootloader is unlocked) |
 | INTG-1050 | Root access | Base | Critical | an su binary is found or Droynis was given a root shell |
 | INTG-1060 | Android build | Base | Warning | it's a userdebug or eng build, signed with the public test keys, or ro.debuggable=1 (critical when ro.adb.secure=0 lets adb in without authorization) |
+| INTG-1061 | Privileged app permission allowlist | Base | Info | never (reports the allowlist enforcement mode) |
+| INTG-1062 | Storage metadata encryption (Android 9+) | Base | Info | never (reports metadata encryption evidence) |
+| INTG-1063 | Partition verification (dm-verity) | Base | Info | never (reports dm-verity mode or active targets) |
+| INTG-1064 | Compiled system code verification (odsign) (Android 12+) | Base | Info | never (reports odsign completion and result) |
+| INTG-1065 | Memory Tagging Extension (MTE) (Android 13+) | Base | Info | never (reports MTE boot controls and selected overrides) |
 | INTG-1070 | WebView updates | Base | Warning | WebView hasn't been updated for more than 60 days, or its Chromium version is older than that |
 | INTG-1080 | Time since restart | Base | Info | never (reports time since restart) |
 | INTG-1090 | Storage space | Base | Notice | more than 80% of the internal storage is in use |
@@ -68,6 +73,7 @@
 | ACCS-2014 | Unlock required after app pinning | Base | Notice | app pinning is on and unpinning does not require unlocking |
 | ACCS-2015 | Add users from the lock screen | Base | Notice | the lock-screen switch for adding users is on and the profile can add users |
 | ACCS-2016 | 3GPP AT command blocking (Samsung) | Base | Notice | Samsung's AT-command blocking flag is explicitly off |
+| ACCS-2017 | Screen sharing protections (Android 15+) | Base | Info | never (reports the screen sharing protection override) |
 | ACCS-2020 | Remote lock and erase | Base | Notice | no known remote recovery service or device admin with lock and erase permissions is detected |
 | ACCS-2021 | Theft Detection Lock (Android 10+) | Base | Info | a supported device explicitly reports Theft Detection Lock off |
 | ACCS-2022 | Parental supervision | Base | Info | Android reports active supervision or the Family Link profile owner is active (information only) |

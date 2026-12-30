@@ -2,6 +2,7 @@ package io.github.capitan0n.droynis.platform.shizuku
 
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import io.github.capitan0n.droynis.platform.HARDENING_COMMAND
 import io.github.capitan0n.droynis.platform.SHELL_DUMPSYS_COMMANDS
 import io.github.capitan0n.droynis.platform.TelephonyReader
 import io.github.capitan0n.droynis.platform.UsageReader
@@ -48,6 +49,9 @@ class ShellService : IShellService.Stub() {
 
     override fun wifiList(): String =
         run(listOf("/system/bin/cmd", "wifi", "list-networks"))
+
+    override fun hardeningProperties(): String =
+        run(listOf("/system/bin/sh", "-c", HARDENING_COMMAND))
 
     // Shizuku runs this getter in its own shell process. Android still checks the caller's permission.
     @android.annotation.SuppressLint("PrivateApi", "DiscouragedPrivateApi", "SoonBlockedPrivateApi", "BlockedPrivateApi")
@@ -129,7 +133,7 @@ class ShellService : IShellService.Stub() {
         return read
     }
 
-    /** Starts [command] without a shell and kills it if it runs longer than [timeoutSeconds]. */
+    /** Starts the fixed [command] and kills it if it runs longer than [timeoutSeconds]. */
     private fun start(command: List<String>, timeoutSeconds: Long): Process {
         val process = try {
             ProcessBuilder(command).redirectErrorStream(true).start()

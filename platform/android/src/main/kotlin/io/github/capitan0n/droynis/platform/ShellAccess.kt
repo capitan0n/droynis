@@ -20,6 +20,9 @@ interface ShellAccess {
 
     fun oemUnlockSwitch(): Reading<String?>
 
+    /** Fixed list of system hardening properties, filtered before leaving the shell. */
+    fun hardeningProperties(): Reading<String>
+
     fun selinuxMode(): Reading<String>
 
     /** `/proc/cmdline`: the boot parameters the bootloader passed, which apps can't read. */

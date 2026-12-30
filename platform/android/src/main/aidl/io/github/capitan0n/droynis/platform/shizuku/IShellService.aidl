@@ -45,4 +45,7 @@ interface IShellService {
 
     /** Read-only saved Wi-Fi network table; no arguments or configuration changes. */
     String wifiList() = 10;
+
+    /** Selected system hardening properties. No caller-supplied arguments. */
+    String hardeningProperties() = 11;
 }
